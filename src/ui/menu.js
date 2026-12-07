@@ -9,3 +9,8 @@ const bindTap=(el,fn)=>{let t=0;el.addEventListener('pointerup',e=>{if(e.pointer
 const rbGo=rb.onclick,mdGo=md.onclick;
 bindTap(document.querySelector('#menuBtn'),openMenu);bindTap(resumeB,closeMenu);bindTap(document.querySelector('#howBtn'),()=>howEl.classList.toggle('hide'));
 bindTap(rb,()=>{rbGo();closeMenu();});bindTap(md,()=>{mdGo();closeMenu();});
+
+const hairPreview=document.querySelector('#hairPreview');
+function showHairPreview(){hairPreview.textContent='Blue #5 hair: '+({brown:'Dark brown crew',blond:'Blond crew',bald:'Bald'})[blueFiveHair];}
+bindTap(hairPreview,()=>{const choices=['brown','blond','bald'];blueFiveHair=choices[(choices.indexOf(blueFiveHair)+1)%choices.length];showHairPreview();});
+showHairPreview();
