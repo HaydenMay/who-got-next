@@ -1,0 +1,562 @@
+{
+ "CFG": {
+  "winScore": 7,
+  "pointsInside": 1,
+  "pointsOutside": 2,
+  "shotClock": 14,
+  "readyTime": 1,
+  "checkHold": 0.45,
+  "goFlash": 0.45,
+  "deadBallPause": 0.85,
+  "defenseStartUp": 48,
+  "meterTime": 0.92,
+  "shotCenter": 0.69,
+  "shotAutoFire": 1.12,
+  "shotFlightTime": 0.45,
+  "shotArc": 55,
+  "shotNearDist": 90,
+  "shotMaxRange": 237,
+  "shotWinNear": 0.19,
+  "shotWinMid": 0.13,
+  "shotWinDeep": 0.075,
+  "shotWinMin": 0.0163,
+  "heaveBand": [
+   [
+    270,
+    0.035
+   ],
+   [
+    330,
+    0.0175
+   ]
+  ],
+  "movingJumperPenalty": 0.15,
+  "moveContestStack": 0.73,
+  "cutoffMult": 0.33,
+  "contestRange": 70,
+  "contestFullDist": 20,
+  "contestSide": 0.35,
+  "contestShrink": 0.6,
+  "contestedPressure": 0.25,
+  "cutContestPressure": 0.5,
+  "gatherMinSpeed": 30,
+  "gatherCarry": 0.41,
+  "gatherTime": 0.6,
+  "gatherMaxDist": 18,
+  "layupRange": 80,
+  "layupMinSpeed": 45,
+  "forwardDot": 0.55,
+  "stickMaxSpeed": 165,
+  "stickCurve": 1.6,
+  "stickRadius": 46,
+  "stickDead": 7,
+  "stickKnob": 30,
+  "stickZoneW": 0.62,
+  "stickZoneTop": 0.42,
+  "tapMaxPx": 13,
+  "tapMaxMs": 260,
+  "tapPickRadius": 27,
+  "tapPickYOffset": 6,
+  "landTime": 0.25,
+  "landCap": 30,
+  "recoverTime": 0.3,
+  "bodyRadius": 19,
+  "handlerVelSmooth": 12,
+  "handOffset": {
+   "x": 12,
+   "y": 4
+  },
+  "passSpeed": 620,
+  "catchRadius": 9,
+  "maxStep": 0.04,
+  "timestampMaxSkewMs": 1000,
+  "keys": {
+   "move": {
+    "ArrowUp": [
+     0,
+     -1
+    ],
+    "ArrowDown": [
+     0,
+     1
+    ],
+    "ArrowLeft": [
+     -1,
+     0
+    ],
+    "ArrowRight": [
+     1,
+     0
+    ],
+    "w": [
+     0,
+     -1
+    ],
+    "s": [
+     0,
+     1
+    ],
+    "a": [
+     -1,
+     0
+    ],
+    "d": [
+     1,
+     0
+    ]
+   },
+   "shoot": " ",
+   "pass": [
+    "1",
+    "2",
+    "3"
+   ]
+  },
+  "cutAlongMin": 14,
+  "cutAlongMax": 34,
+  "cutLateral": 13,
+  "cutHold": 0.08,
+  "cutSetSpeed": 110,
+  "cutMinLen": 2,
+  "cutReact": 0.35,
+  "cutPassOpenDist": 60,
+  "cutFx": 0.8,
+  "blockedSpeed": 1,
+  "driveMinSpeed": 40,
+  "redReadLag": 0.25,
+  "redShade": 0.6,
+  "redShadeMinDot": -0.2,
+  "onBallGap": 29,
+  "onBallSpeed": 82,
+  "denyGap": 32,
+  "denySpeed": 88,
+  "nailRange": 124,
+  "nailWidth": 183,
+  "nailDepth": 0.26,
+  "nailUp": 24,
+  "nailSpeed": 105,
+  "helpRange": 160,
+  "helpSpeed": 105,
+  "helpDepth": 0.55,
+  "aiCloseoutSpeed": 55,
+  "offBallSpeed": 46,
+  "swayUp": 20,
+  "swayAmp": 16,
+  "swayRate": 1.52,
+  "swayPhase": 1.8,
+  "redDriveSpeed": 75,
+  "attackDrive": {
+   "dx": 65,
+   "y": 115
+  },
+  "beatenDrive": {
+   "dx": 22,
+   "y": 98
+  },
+  "beatLateral": 26,
+  "beatDist": 60,
+  "beatAlongMin": 4,
+  "beatAlongPad": 10,
+  "laneFlipEvery": 4,
+  "laneFlipAt": 1,
+  "cornerInset": 30,
+  "cornerY": 95,
+  "cornerCutSpeed": 90,
+  "cornerArriveDist": 14,
+  "cornerOpenDist": 75,
+  "laneClearDist": 18,
+  "laneSkip": 24,
+  "attackTime": 0.9,
+  "attackRange": 150,
+  "finishRange": 55,
+  "pressureCheck": 1.45,
+  "pressureDist": 40,
+  "aiShotTime": 2,
+  "shotWindup": 0.3,
+  "cornerWindup": 0.6,
+  "contestDist": 42,
+  "aiMakeRange": 215,
+  "clearMargin": 16,
+  "clearSpeed": 75,
+  "stealGrace": 0.035,
+  "stealRadius": 15,
+  "rebShortRange": 140,
+  "rebShortDist": 40,
+  "rebLongFrac": 0.55,
+  "rebLongMax": 130,
+  "rebShortArea": 70,
+  "rebInsideBonus": 30,
+  "rebBlockLane": 16,
+  "rebBlockPenalty": 40,
+  "rebTime": 0.38,
+  "rebArc": 34,
+  "version": "0.18",
+  "storageHowto": "wgn-howto-seen",
+  "ghostClickMs": 600,
+  "winMenuDelayMs": 1300
+ },
+ "COLORS": {
+  "ui": {
+   "page": "#131b25",
+   "text": "#fff",
+   "button": "#ffd672",
+   "buttonInk": "#0e1721",
+   "secondary": "#34465b",
+   "secondaryInk": "#fff",
+   "shootOn": "#ffcf4d",
+   "shootGlow": "rgba(255,214,114,.38)",
+   "shootShadow": "rgba(255,190,60,.35)",
+   "shootOff": "#4c5767",
+   "shootOffInk": "#d6dde6",
+   "overlay": "rgba(9,14,21,.74)",
+   "panel": "#1c2633",
+   "panelShadow": "#0008",
+   "menuSub": "#b8c6d6",
+   "howText": "#e0e8f3",
+   "tip": "#e0e8f3",
+   "diag": "#7d8fa3",
+   "subtitle": "#9fb0c4",
+   "scoreBlue": "#7bafff",
+   "scoreRed": "#ff8d8d",
+   "courtBg": "#edbe83",
+   "knobShadow": "#0007"
+  },
+  "team2d": {
+   "blue": "#2365dd",
+   "red": "#d63745"
+  },
+  "court2d": {
+   "floor": "#e9bb88",
+   "grain": "#f9e0bd",
+   "lines": "#60412d",
+   "board": "#fdf2d7",
+   "rim": "#973520",
+   "shadow": "#0002",
+   "ball": "#f27c32",
+   "ballLine": "#552b1c",
+   "hudText": "#1c1d23"
+  },
+  "cues": {
+   "open": "#1f9d55",
+   "covered": "#8a7462",
+   "contest": "#c8323c",
+   "lane": "#122238",
+   "clear": "#ffd672",
+   "controlRing": "#fff8c2",
+   "targetRing": "#142238",
+   "qOpen": "#1f9d55",
+   "qCont": "#c98a12",
+   "qCut": "#c8323c",
+   "cueStroke": "#fff8",
+   "check": "#fff6d8",
+   "checkInk": "#1c1d23",
+   "cut": "#ffe14d",
+   "cutInk": "#1c1d23"
+  },
+  "meter": {
+   "frame": "#182331",
+   "track": "#3a4656",
+   "trackHard": "#5a2e35",
+   "green": "#79f397",
+   "tick": "#ffe9a8",
+   "marker": "#fff",
+   "labelStroke": "#182331"
+  },
+  "stick": {
+   "ring": "rgba(255,248,194,.95)",
+   "fill": "rgba(255,248,194,.14)",
+   "knob": "#fff8c2",
+   "zone": "rgba(255,248,194,.10)",
+   "zoneText": "rgba(60,40,25,.55)"
+  },
+  "scene": {
+   "asphalt": "#7f8a80",
+   "asphaltWarm": "#8a8a7c",
+   "speck": "#6c766c",
+   "patch": "#727d73",
+   "crack": "#4c544d",
+   "paint": "#8a6a5c",
+   "line": "#efe6cf",
+   "walk": "#a9a597",
+   "walkJoint": "#8d8a7d",
+   "grass": "#6f7f52",
+   "fence": "#9aa1a6",
+   "fenceWire": "rgba(210,215,220,.85)",
+   "post": "#5b6166",
+   "lamp": "#3d4247",
+   "blue": "#2f63d6",
+   "red": "#d23f35",
+   "sole": "#f2e9d8",
+   "sock": "#f3ecdc",
+   "skin": [
+    "#b07448",
+    "#7a4a2c"
+   ],
+   "hair": "#2a211d",
+   "num": "#f6efe0",
+   "eye": "#1d1715",
+   "nose": "#c25a35",
+   "rim": "#e0602a",
+   "net": "#f3efe6",
+   "board": "#f4f1ea",
+   "boardLine": "#cf5b33",
+   "pole": "#3b4148",
+   "ball": "#e8792f",
+   "seam": "#3a2216",
+   "halo": "#fff4d6",
+   "control": "#fff1a0",
+   "target": "#142238",
+   "shadow": "#22301f",
+   "light": "#ffcf98",
+   "sky": "#cdd6e3",
+   "ground": "#5f6a58"
+  }
+ },
+ "LAYOUT": {
+  "fonts": {
+   "small": "bold 10px system-ui",
+   "medium": "bold 11px system-ui",
+   "hud": "bold 13px system-ui",
+   "check": "800 12px system-ui",
+   "cut": "900 18px system-ui"
+  },
+  "court": {
+   "grainStep": 24,
+   "lineW": 2,
+   "clearLineW": 5,
+   "boardLineW": 5,
+   "rimLineW": 3
+  },
+  "zoneText": {
+   "x": 16,
+   "bottom": 16
+  },
+  "hudText": {
+   "x": 17,
+   "y": 21
+  },
+  "corner": {
+   "r": 20,
+   "lineW": 2.5,
+   "dash": [
+    5,
+    4
+   ],
+   "labelDx": 10,
+   "labelDy": 33
+  },
+  "passLane": {
+   "lineW": 3,
+   "dash": [
+    7,
+    4
+   ],
+   "stopShort": 19,
+   "head": 12,
+   "headAngle": 0.42
+  },
+  "windup": {
+   "ringDy": -2,
+   "lineW": 2,
+   "dash": [
+    4,
+    4
+   ],
+   "arcR": 24,
+   "arcDy": -4,
+   "arcW": 4,
+   "labelDy": -34,
+   "labelClamp": 40
+  },
+  "aiShot": {
+   "r": 23,
+   "dy": -4,
+   "lineW": 3,
+   "labelDy": 31,
+   "labelClamp": 40
+  },
+  "player": {
+   "shadowDy": 9,
+   "shadowRx": 16,
+   "shadowRy": 5,
+   "ringR": 20,
+   "ringDy": -4,
+   "ringW": 3,
+   "bodyW": 18,
+   "bodyH": 16,
+   "bodyDy": -4,
+   "headDy": -12,
+   "headR": 8
+  },
+  "ball": {
+   "r": 5.7,
+   "outlineW": 1.5,
+   "pickedDist": 14,
+   "pickedDy": 2
+  },
+  "check": {
+   "lead": 10,
+   "arc": 14,
+   "labelDx": 46,
+   "labelClampX": 52,
+   "labelDy": -10,
+   "labelMinY": 40,
+   "labelBottom": 10,
+   "fadeTo": 0.6,
+   "stroke": 3
+  },
+  "meter": {
+   "w": 90,
+   "h": 9,
+   "dx": -45,
+   "dy": -40,
+   "minX": 12,
+   "rightPad": 102,
+   "minY": 36,
+   "bottomPad": 16,
+   "frame": 2,
+   "markerW": 3,
+   "tickW": 1.2,
+   "tickH": 3,
+   "tickGap": 0.2,
+   "hardMinPx": 8,
+   "labelDy": -6,
+   "labelStroke": 3
+  },
+  "cue": {
+   "dy": 30,
+   "clampX": 40,
+   "stroke": 3
+  },
+  "cutFx": {
+   "rise": 30,
+   "ringR": 14,
+   "ringGrow": 22,
+   "lineW": 3,
+   "clampX": 52,
+   "minY": 48,
+   "bottom": 10,
+   "fade": 2.2,
+   "stroke": 4
+  }
+ },
+ "COURT": {
+  "W": 410,
+  "H": 400,
+  "hoop": {
+   "x": 205,
+   "y": 65
+  },
+  "arc": 170,
+  "clearPad": 4,
+  "spots": [
+   {
+    "x": 205,
+    "y": 285
+   },
+   {
+    "x": 62,
+    "y": 165
+   },
+   {
+    "x": 348,
+    "y": 175
+   }
+  ],
+  "bounds": {
+   "minX": 19,
+   "maxX": 391,
+   "minY": 53,
+   "maxY": 376
+  },
+  "lines": {
+   "outer": [
+    10,
+    33,
+    390,
+    355
+   ],
+   "lane": [
+    151,
+    33,
+    108,
+    132
+   ],
+   "ft": {
+    "x": 205,
+    "y": 165,
+    "r": 41
+   },
+   "board": [
+    180,
+    230,
+    52
+   ],
+   "rimR": 11
+  }
+ },
+ "VIS": {
+  "pitchDeg": 60,
+  "threeURL": "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+  "loadTimeout": 9000,
+  "rimH": 66,
+  "maxPixelRatio": 2,
+  "dribbleHz": 2.3,
+  "strideRad": 0.12,
+  "crouch": 0.72,
+  "scale": 1.2,
+  "torsoTurn": 0.55,
+  "headTurn": 0.85,
+  "offBallDrift": 50,
+  "layupRange": 80,
+  "layupMinSpeed": 45,
+  "layupDot": 0.55,
+  "faceMinDist": 14,
+  "lookMinDist": 16,
+  "settle": 5
+ },
+ "ROSTER": [
+  {
+   "name": "Blue 1",
+   "jersey": 5,
+   "hair": 1,
+   "skin": 0,
+   "ratings": null
+  },
+  {
+   "name": "Blue 2",
+   "jersey": 3,
+   "hair": 0,
+   "skin": 1,
+   "ratings": null
+  },
+  {
+   "name": "Blue 3",
+   "jersey": 11,
+   "hair": 0,
+   "skin": 0,
+   "ratings": null
+  },
+  {
+   "name": "Red 1",
+   "jersey": 12,
+   "hair": 0,
+   "skin": 1,
+   "ratings": null
+  },
+  {
+   "name": "Red 2",
+   "jersey": 8,
+   "hair": 1,
+   "skin": 0,
+   "ratings": null
+  },
+  {
+   "name": "Red 3",
+   "jersey": 24,
+   "hair": 0,
+   "skin": 1,
+   "ratings": null
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "who-got-next",
+  "version": "0.18.0",
+  "private": true,
+  "description": "3v3 half-court streetball for phones. Plain browser JavaScript, no framework, no runtime or dev dependencies.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "build:preset": "node tools/build.mjs --preset",
+    "docs": "node tools/gen-docs.mjs",
+    "test": "node tools/build.mjs && node --test \"tests/*.test.cjs\""
+  }
+}

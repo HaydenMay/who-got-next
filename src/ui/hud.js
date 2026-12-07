@@ -1,0 +1,8 @@
+'use strict';
+// HUD: score line, rules subtitle, buttons, note, tip. Plus applyText(): fills static page text from TEXT.
+function renderHud(){const drill=g.mode==='drill';scoreEl.innerHTML=drill?TEXT.hud.drillScore(g.drill.stops,g.drill.buckets):TEXT.hud.gameScore(g.score[0],g.score[1]);rules.textContent=drill?TEXT.hud.rulesDrill:TEXT.hud.rulesGame();sb.classList.toggle('hide',!g.active||drill);md.textContent=!g.active?TEXT.btn.drill:drill?TEXT.btn.threeOnThree:TEXT.btn.drillShort;note.textContent=g.msg;sb.disabled=!g.active||g.win||g.wait>0||g.ready>0||g.possession!==0||!!g.flight||g.mustClear;sb.textContent=g.possession===0?(g.mustClear?TEXT.btn.clearIt:TEXT.btn.holdToShoot):TEXT.btn.defending;rb.textContent=g.win?TEXT.btn.rematch:g.active?(drill?TEXT.btn.restartDrill:TEXT.btn.restart):TEXT.btn.startGame;tip.textContent=drill&&g.active?TEXT.tips.drill:!g.active||g.win?TEXT.tips.idle:gestPoss()===0?TEXT.tips.off:TEXT.tips.def;}
+function applyText(){const q=s=>document.querySelector(s),set=(s,t)=>{const e=q(s);if(e)e.textContent=t;};
+  document.title=TEXT.title+' v'+CFG.version;set('#gameName',TEXT.gameName);set('#menuTitle',TEXT.gameName);set('#menuSub',TEXT.menu.idle());set('#rules',TEXT.hud.rulesGame());
+  set('#resume',TEXT.btn.resume);set('#restart',TEXT.btn.startGame);set('#mode',TEXT.btn.drill);set('#howBtn',TEXT.btn.howTo);set('#shoot',TEXT.btn.holdToShoot);set('#gfx',TEXT.gfx.prefix+TEXT.gfx.loading);
+  const mb=q('#menuBtn');if(mb){mb.textContent=TEXT.btn.menu;if(mb.setAttribute)mb.setAttribute('aria-label',TEXT.btn.menuAria);}if(canvas.setAttribute)canvas.setAttribute('aria-label',TEXT.aria.court);
+  const ul=q('#how ul');if(ul)ul.innerHTML=TEXT.howTo().map(([b,t])=>'<li><b>'+b+'</b> '+t+'</li>').join('');}

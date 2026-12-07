@@ -1,0 +1,35 @@
+// Config validation: bad presets fail clearly; every shipped preset is valid; defaults stay the v0.17 baseline.
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
+const ROOT=path.join(__dirname,'..');
+const WGN=(()=>{const ctx=vm.createContext({});for(const f of ['namespace','court','tuning','colors','layout','roster','visuals','presets'])vm.runInContext(fs.readFileSync(path.join(ROOT,'src/config',f+'.js'),'utf8'),ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT,'src/config/resolve.js'),'utf8').split('WGN.config=')[0],ctx);return vm.runInContext('WGN',ctx);})();
+const bad=(o,re)=>assert.throws(()=>WGN.resolveConfig('v0.17',o),e=>{assert.match(e.message,re);return true;});
+test('every shipped preset resolves',()=>{for(const n of Object.keys(WGN.presets))WGN.resolveConfig(n,null);});
+test('baseline v0.17 = golden values (edit presets, not defaults)',()=>{const golden=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.17-config.json'),'utf8'));
+  const c=WGN.resolveConfig('v0.17',null);const now=JSON.parse(JSON.stringify({CFG:c.CFG,COLORS:c.COLORS,LAYOUT:c.LAYOUT,COURT:c.COURT,VIS:c.VIS,ROSTER:c.ROSTER}));delete now.CFG.version;delete golden.CFG.version;
+  assert.deepEqual(now,golden);});
+test('malformed values fail with the name, value and allowed range',()=>{
+  bad({shooting:{shotWinDeep:.5}},/shooting\.shotWinDeep = 0\.5: must be 0\.005\.\.0\.31 meter½/);
+  bad({movement:{stickMaxSpeed:'fast'}},/movement\.stickMaxSpeed = "fast": must be a number/);
+  bad({movement:{stickMaxSpeed:NaN}},/stickMaxSpeed/);
+  bad({shooting:{shotWinDep:.06}},/shooting\.shotWinDep: unknown tuning name/);
+  bad({defense:{stickMaxSpeed:100}},/defense\.stickMaxSpeed: unknown tuning name \(it lives in movement\)/);
+  bad({shooting:{heaveBand:[[300]]}},/heaveBand/);
+  bad({colors:{meter:{green:5}}},/colors\.meter\.green = 5: must be a string/);
+  bad({colors:{meter:{gren:'#fff'}}},/colors\.meter\.gren: unknown name/);
+  bad({speling:{}},/unknown section "speling"/);
+  bad({roster:{2:{jersey:150}}},/roster\.2\.jersey must be a whole number 0\.\.99/);});
+test('relationships between values are checked',()=>{
+  bad({shooting:{shotWinMid:.2}},/shotWinNear >= shotWinMid/);
+  bad({shooting:{contestFullDist:80}},/contestFullDist must be < contestRange/);
+  bad({movement:{stickRadius:20,stickDead:25}},/stickDead must be < stickRadius/);
+  bad({match:{checkHold:1.5}},/checkHold must be < readyTime/);
+  bad({shooting:{heaveBand:[[200,.03]]}},/heaveBand ranges must increase and start beyond shotMaxRange/);
+  bad({shooting:{shotAutoFire:.6}},/shotAutoFire must come after/);});
+test('all problems are reported at once',()=>{assert.throws(()=>WGN.resolveConfig('v0.17',{shooting:{shotWinDeep:9},movement:{stickDead:-1}}),e=>e.message.split('\n - ').length===3);});
+test('roster ratings slot: null by default, validated if filled, not read by the sim yet',()=>{
+  assert.ok(WGN.resolveConfig('v0.17',null).ROSTER.every(p=>p.ratings===null));
+  WGN.resolveConfig('v0.17',{roster:{0:{ratings:{three:80,defense:40}}}});
+  bad({roster:{0:{ratings:{dunk:99}}}},/roster\.0\.ratings\.dunk: unknown rating/);bad({roster:{0:{ratings:{three:120}}}},/three must be 0\.\.100/);
+  const src=fs.readdirSync(path.join(ROOT,'src/game')).map(f=>fs.readFileSync(path.join(ROOT,'src/game',f),'utf8')).join('');assert.ok(!/ratings/.test(src),'sim does not read ratings');});
+test('unknown preset name is a clear error',()=>assert.throws(()=>WGN.resolveConfig('nope',null),/unknown preset "nope"/));

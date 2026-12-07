@@ -1,0 +1,58 @@
+/* Layout + structure. Every color is a CSS variable fed from src/config/colors.js (COLORS.ui) by src/ui/theme.js. */
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--page);color:var(--text);font:16px system-ui,sans-serif}
+main{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));gap:7px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+header{display:flex;align-items:center;justify-content:space-between;width:min(100%,530px);gap:8px}
+h1{font-size:17px;margin:0;letter-spacing:.04em;line-height:1.1}
+.hr{display:flex;align-items:center;gap:10px}
+#menuBtn{min-height:38px;padding:6px 11px;font-size:14px;letter-spacing:-.1em;background:var(--secondary);color:var(--secondaryInk)}
+#tip{display:none!important}
+main>footer{justify-content:flex-end}
+#shoot{width:min(150px,calc(38vw - 14px));padding-left:6px;padding-right:6px;white-space:nowrap}
+@media(max-width:360px){#shoot{font-size:14px}
+}
+#shoot.hide{display:inline-block!important;visibility:hidden}
+#menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:var(--overlay);padding:16px}
+#menu.hide{display:none!important}
+#menu .panel{width:min(100%,360px);max-height:94dvh;overflow:auto;background:var(--panel);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:9px;box-shadow:0 12px 40px var(--panelShadow)}
+#menu h2{margin:0;font-size:20px;letter-spacing:.04em}
+#menuSub{margin:0 0 4px;color:var(--menuSub);font-weight:700}
+#menu button{width:100%}
+#how ul{margin:2px 0;padding-left:18px;font-size:14px;line-height:1.4;color:var(--howText)}
+#how li{margin:4px 0}
+.diag{margin:4px 0 0;font-size:11px;color:var(--diag)}
+h1 small{display:block;font-size:11px;font-weight:700;color:var(--subtitle);letter-spacing:.08em}
+#score{font-weight:850;white-space:nowrap}
+.blue{color:var(--scoreBlue)}
+.red{color:var(--scoreRed)}
+#note{min-height:24px;text-align:center;font-weight:700}
+#stage{position:relative;display:block;width:min(100%,530px,calc((100dvh - 190px)*1.025));border-radius:9px;overflow:hidden;touch-action:none}
+#court{position:relative;z-index:1;display:block;width:100%;height:auto;touch-action:none;background:var(--courtBg)}
+#stage.gl #court{background:transparent}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:0}
+#shoot:not([disabled]){background:var(--shootOn);box-shadow:0 0 0 3px var(--shootGlow),0 6px 16px var(--shootShadow)}
+#shoot[disabled]{background:var(--shootOff);color:var(--shootOffInk)}
+footer{display:flex;align-items:center;justify-content:center;gap:8px;width:min(100%,530px);flex-wrap:wrap}
+button{font:800 16px system-ui;border:0;border-radius:9px;padding:12px 15px;min-height:46px;cursor:pointer;color:var(--buttonInk);background:var(--button);touch-action:none;user-select:none}
+button.secondary{background:var(--secondary);color:var(--secondaryInk)}
+button[disabled]{opacity:.45;cursor:default}
+.hide{display:none!important}
+@media(max-width:360px){button{padding:12px 10px;font-size:15px}
+}
+#tip{margin:0;text-align:center;font-size:14px;color:var(--tip);max-width:520px;line-height:1.35;min-height:38px}
+
+#stick{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;display:none;z-index:5}
+#stick>div{position:absolute;left:0;top:0;border-radius:50%;transform:translate(-50%,-50%)}
+#ring{border:3px solid var(--ring);background:var(--fill)}
+#dz{border:1.5px dashed var(--ring)}
+#knob{background:var(--knob);box-shadow:0 2px 6px var(--knobShadow)}
+
+@media(max-height:510px) and (orientation:landscape){main{gap:3px;padding:3px}
+#stage{width:min(100%,490px,calc((100dvh - 77px)*1.025))}
+#tip{display:none}
+#note{min-height:20px;font-size:14px}
+footer{position:absolute;right:8px;bottom:8px;width:auto;max-width:24%}
+header{width:min(100%,400px)}
+button{padding:8px}
+}
+

@@ -1,0 +1,41 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Who Got Next</title>
+<link rel=stylesheet href="src/styles.css">
+<!-- Dev entry: open this file directly (no server needed). `npm run build` inlines everything below into dist/who-got-next.html. -->
+<!-- Text is filled from src/config/text.js at boot; colors come from src/config/colors.js. -->
+<main><header><h1><span id=gameName></span><small id=rules></small></h1><div class=hr><div id=score aria-live=polite></div><button id=menuBtn></button></div></header><div id=stage><canvas id=court width=410 height=400></canvas></div><div id=note aria-live=polite></div><footer><button id=shoot disabled></button></footer><p id=tip></p></main>
+<div id=menu role=dialog aria-modal=true aria-labelledby=menuTitle><div class=panel>
+<h2 id=menuTitle></h2><p id=menuSub></p>
+<button id=resume></button><button id=restart></button><button id=mode class=secondary></button><button id=howBtn class=secondary></button>
+<div id=how class=hide><ul></ul></div>
+<p id=gfx class=diag></p></div></div>
+<div id=stick aria-hidden=true><div id=ring></div><div id=dz></div><div id=knob></div></div>
+<!-- build:game (order matters: config -> core -> game -> render -> input/ui -> main) -->
+<script src="src/config/namespace.js"></script>
+<script src="src/config/court.js"></script>
+<script src="src/config/tuning.js"></script>
+<script src="src/config/colors.js"></script>
+<script src="src/config/layout.js"></script>
+<script src="src/config/roster.js"></script>
+<script src="src/config/visuals.js"></script>
+<script src="src/config/presets.js"></script>
+<script src="src/config/resolve.js"></script>
+<script src="src/config/text.js"></script>
+<script src="src/core/util.js"></script>
+<script src="src/core/state.js"></script>
+<script src="src/core/dom.js"></script>
+<script src="src/game/flow.js"></script>
+<script src="src/game/rebounds.js"></script>
+<script src="src/game/shot.js"></script>
+<script src="src/game/ai.js"></script>
+<script src="src/game/update.js"></script>
+<script src="src/render/draw2d.js"></script>
+<script src="src/ui/theme.js"></script>
+<script src="src/ui/hud.js"></script>
+<script src="src/input/input.js"></script>
+<script src="src/ui/menu.js"></script>
+<script src="src/main.js"></script>
+<!-- /build:game -->
+<!-- build:gfx (separate block: if the 3D layer fails, the game keeps running in 2D) -->
+<script src="src/render/gl3d.js"></script>
+<!-- /build:gfx -->
+</html>

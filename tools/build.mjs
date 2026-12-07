@@ -1,0 +1,21 @@
+// Zero-dependency build: inlines index.html's stylesheet and scripts into ONE standalone HTML file (for phones / sharing).
+//   node tools/build.mjs                      -> dist/who-got-next.html (active preset, see src/config/presets.js)
+//   node tools/build.mjs --preset tight-deep  -> dist/who-got-next-tight-deep.html (that preset baked in)
+// Every preset is validated first; the build fails with the full error list if any is invalid.
+import fs from 'node:fs';import path from 'node:path';import {ROOT,loadConfig} from './config-node.mjs';
+const arg=process.argv.indexOf('--preset'),preset=arg>0?process.argv[arg+1]:null;
+const WGN=loadConfig();let bad=0;
+for(const name of Object.keys(WGN.presets)){try{WGN.resolveConfig(name,null);}catch(e){bad++;console.error(e.message);}}
+if(bad){console.error(`build failed: ${bad} invalid preset(s)`);process.exit(1);}
+if(preset&&!(preset in WGN.presets)){console.error(`unknown preset "${preset}". Known: ${Object.keys(WGN.presets).join(', ')}`);process.exit(1);}
+const cfg=WGN.resolveConfig(preset||WGN.ACTIVE,null);
+let html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+const read=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
+html=html.replace(/<link rel=stylesheet href="([^"]+)">/,(_,f)=>'<style>\n'+read(f)+'</style>');
+const block=(name,prefix='')=>{html=html.replace(new RegExp(`<!-- build:${name}[\\s\\S]*?-->([\\s\\S]*?)<!-- /build:${name} -->`),(_,body)=>{
+  const files=[...body.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]);
+  return '<script>\n'+prefix+files.map(f=>`// ---- ${f} ----\n`+read(f).replace(/<\/script/gi,'<\\/script')).join('\n')+'</script>';});};
+block('game',preset?`var WGN_PRESET=${JSON.stringify(preset)};\n`:'');block('gfx');
+html=html.replace(/<!--[\s\S]*?-->\n?/g,'').replace('<title>Who Got Next</title>',`<title>Who Got Next v${cfg.CFG.version}</title>`);
+fs.mkdirSync(path.join(ROOT,'dist'),{recursive:true});const out=path.join(ROOT,'dist',preset?`who-got-next-${preset}.html`:'who-got-next.html');
+fs.writeFileSync(out,html);console.log(`built ${path.relative(ROOT,out)} (${(html.length/1024).toFixed(1)} KB, preset ${cfg.preset})`);

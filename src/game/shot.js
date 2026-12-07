@@ -1,0 +1,23 @@
+'use strict';
+// Blue shooting: window size from distance + contest (windowFor), hold/release timing on the sim clock, shot class, post-shot recovery.
+// A release is a make exactly when |meter position - center| <= half-width (meter position = hold seconds / CFG.meterTime).
+function shotBand(range){const a=CFG.shotNearDist,c=CFG.shotMaxRange;if(range<=a)return CFG.shotWinNear;if(range<=arc)return CFG.shotWinNear+(CFG.shotWinMid-CFG.shotWinNear)*(range-a)/(arc-a);if(range<=c)return CFG.shotWinMid+(CFG.shotWinDeep-CFG.shotWinMid)*(range-arc)/(c-arc);const P=[[c,CFG.shotWinDeep],...CFG.heaveBand];for(let i=1;i<P.length;i++)if(range<=P[i][0])return P[i-1][1]+(P[i][1]-P[i-1][1])*(range-P[i-1][0])/(P[i][0]-P[i-1][0]);return P[P.length-1][1];}
+function contestOf(p){const L=dist(p,h)||1,ux=(h.x-p.x)/L,uy=(h.y-p.y)/L;let best=0;for(const o of g.p){if(o.off||o.team===p.team)continue;const rx=o.x-p.x,ry=o.y-p.y,d=Math.hypot(rx,ry)||1e-6,prox=clamp((CFG.contestRange-d)/(CFG.contestRange-CFG.contestFullDist),0,1);if(!prox)continue;
+  const cs=(rx*ux+ry*uy)/d,w=cs>=0?CFG.contestSide+(1-CFG.contestSide)*cs**1.5:CFG.contestSide*(1+cs);best=Math.max(best,w*prox);}return best;} // opponents only; teammates never contest
+function pressureBy(p,o){if(!o||o.off||o.team===p.team)return 0;const L=dist(p,h)||1,ux=(h.x-p.x)/L,uy=(h.y-p.y)/L,rx=o.x-p.x,ry=o.y-p.y,d=Math.hypot(rx,ry)||1e-6,prox=clamp((CFG.contestRange-d)/(CFG.contestRange-CFG.contestFullDist),0,1),cs=(rx*ux+ry*uy)/d;return prox*(cs>=0?CFG.contestSide+(1-CFG.contestSide)*cs**1.5:CFG.contestSide*(1+cs));}
+function windowFor(p,cls){let nearest=Math.min(...g.p.filter(o=>o.team!==p.team&&!o.off).map(o=>dist(o,p))),range=dist(p,h);const pressure=contestOf(p),far=range>CFG.shotMaxRange,cutoff=!far&&g.possession===0&&g.pickedUp&&p===g.p[g.carry]&&pressureBy(p,g.p[g.carry+3])>=CFG.cutContestPressure;
+  const moving=cls==='pull'||cls==='fade',tier=far?'heave':cutoff?'cutoff':pressure>=CFG.contestedPressure?'contested':'open';return {center:CFG.shotCenter,moving,width:Math.max(CFG.shotWinMin,shotBand(range)*(1-CFG.contestShrink*pressure)*(moving?(1-CFG.movingJumperPenalty)*(1-CFG.moveContestStack*pressure):1)*(cutoff?CFG.cutoffMult:1)),nearest,range,pressure,far,cutoff,tier,label:TEXT.tier[tier],band:TEXT.band[range<=CFG.shotNearDist?'close':range<arc?'mid':'deep']};}
+const qText=q=>q.cutoff||q.far?q.label:q.label+TEXT.sep+q.band;
+const qCol=q=>q.far||q.cutoff?COLORS.cues.qCut:q.tier==='contested'?COLORS.cues.qCont:COLORS.cues.qOpen;
+// Shot timing on the SIM clock with sub-frame precision: hold = sim time accumulated since the press, minus the part of the first step before the press,
+// plus the part of the current step before the release (from event timestamps, scaled by the last step's sim/real ratio). Exact at full frame rate.
+const evTS=ts=>typeof ts==='number'&&simTS.t!=null&&Math.abs(ts-simTS.t)<CFG.timestampMaxSkewMs?ts:null;
+const subFrame=ts=>{const v=evTS(ts);return v==null?0:clamp((v-simTS.t)/1000*simTS.scale,0,CFG.maxStep);};
+function holdTime(s,ts){return Math.max(0,s.time-(s.pressOff||0)+subFrame(ts));}
+function beginShot(ts){if(sb.disabled||g.shot)return;const a=g.p[g.carry],v=g.cv||{x:0,y:0},sp=Math.hypot(v.x,v.y),dx=h.x-a.x,dy=h.y-a.y,d=Math.hypot(dx,dy)||1,dot=sp?(v.x*dx+v.y*dy)/(sp*d):0;
+  const moving=!g.pickedUp&&sp>=CFG.gatherMinSpeed,cls=!moving?'planted':dot>=CFG.forwardDot?(d<=CFG.layupRange&&sp>=CFG.layupMinSpeed?'layup':'pull'):'fade';
+  g.shot={time:0,cls,mv:moving?{x:v.x*CFG.gatherCarry,y:v.y*CFG.gatherCarry}:null,drift:0,pressOff:subFrame(ts),press:{x:a.x,y:a.y,sp:+sp.toFixed(1),dot:+dot.toFixed(2),d:+d.toFixed(1),picked:!!g.pickedUp}};g.target=null;g.boost=null;}
+function recovCap(){const r=g.recov,L=CFG.landTime,v1=Math.max(r.v,CFG.landCap);if(r.t<L)return r.v+(v1-r.v)*(r.t/L);const k=clamp((r.t-L)/CFG.recoverTime,0,1);return v1+(CFG.stickMaxSpeed-v1)*k*k*(3-2*k);}
+const clsText=c=>TEXT.cls[c]||'';
+function fire(ts){if(!g.shot)return;const time=holdTime(g.shot,ts),cls=g.shot.cls;{const s=g.shot,T=CFG.gatherTime,m=s.mv;g.recov={i:g.control,t:0,v:m?Math.hypot(m.x,m.y)*Math.pow(1-Math.min(T,s.time)/T,2):0};}g.shot=null;let p=g.p[g.carry], q=windowFor(p,cls),r=time/CFG.meterTime;g.pickedUp=false;g.rCutHold=0;const far=q.far,make=Math.abs(r-q.center)<=q.width,why=TEXT.why.miss(r<q.center,q.tier);
+g.flight={kind:'shot',x:p.x,y:p.y,ox:p.x,oy:p.y,elapsed:0,duration:CFG.shotFlightTime,make,why,points:q.range>=arc?CFG.pointsOutside:CFG.pointsInside,r,w:q.width,c:q.center,meterR:g.meterR,meterWin:g.meterWin};g.meterR=null;g.meterWin=null;g.msg=TEXT.msg.shotUp;renderHud();}
