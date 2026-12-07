@@ -7,6 +7,10 @@ on:
         description: Include the crew-cut preview
         type: boolean
         default: false
+      ots_camera:
+        description: Include the OTS camera and passing preview
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -29,7 +33,7 @@ jobs:
       - run: npm test
       - run: install -D dist/who-got-next.html site/index.html
       - name: Verify current live root for preview deployment
-        if: ${{ inputs.crew_cut }}
+        if: ${{ inputs.crew_cut || inputs.ots_camera }}
         run: echo "086480b8dbbee2a8f0b920f7d590d6f3f74150615f0d4d683f3c44e22d15d54c  site/index.html" | sha256sum -c
       - uses: actions/checkout@v4
         if: ${{ inputs.crew_cut }}
@@ -40,6 +44,11 @@ jobs:
       - name: Add crew-cut preview
         if: ${{ inputs.crew_cut }}
         run: install -D crew-preview/preview-artifact/crew-cut.html site/previews/crew-cut/index.html
+      - name: Add OTS camera and passing preview
+        if: ${{ inputs.ots_camera }}
+        run: |
+          install -D preview-artifact/ots-camera.html site/previews/ots-camera/index.html
+          echo "d8771af4bdbba4f01c8d717041876c6ed4fa5aa12028934813ecc167cdcd930b  site/previews/ots-camera/index.html" | sha256sum -c
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

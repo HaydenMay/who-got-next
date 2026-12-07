@@ -1,0 +1,1020 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Who Got Next v0.18</title>
+<style>
+/* Layout + structure. Every color is a CSS variable fed from src/config/colors.js (COLORS.ui) by src/ui/theme.js. */
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--page);color:var(--text);font:16px system-ui,sans-serif}
+main{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));gap:7px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+header{display:flex;align-items:center;justify-content:space-between;width:min(100%,530px);gap:8px}
+h1{font-size:17px;margin:0;letter-spacing:.04em;line-height:1.1}
+.hr{display:flex;align-items:center;gap:10px}
+#menuBtn{min-height:38px;padding:6px 11px;font-size:14px;letter-spacing:-.1em;background:var(--secondary);color:var(--secondaryInk)}
+#tip{display:none!important}
+main>footer{justify-content:flex-end}
+#shoot{width:min(150px,calc(38vw - 14px));padding-left:6px;padding-right:6px;white-space:nowrap}
+@media(max-width:360px){#shoot{font-size:14px}
+}
+#shoot.hide{display:inline-block!important;visibility:hidden}
+#menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:var(--overlay);padding:16px}
+#menu.hide{display:none!important}
+#menu .panel{width:min(100%,360px);max-height:94dvh;overflow:auto;background:var(--panel);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:9px;box-shadow:0 12px 40px var(--panelShadow)}
+#menu h2{margin:0;font-size:20px;letter-spacing:.04em}
+#menuSub{margin:0 0 4px;color:var(--menuSub);font-weight:700}
+#menu button{width:100%}
+#how ul{margin:2px 0;padding-left:18px;font-size:14px;line-height:1.4;color:var(--howText)}
+#how li{margin:4px 0}
+.diag{margin:4px 0 0;font-size:11px;color:var(--diag)}
+h1 small{display:block;font-size:11px;font-weight:700;color:var(--subtitle);letter-spacing:.08em}
+#score{font-weight:850;white-space:nowrap}
+.blue{color:var(--scoreBlue)}
+.red{color:var(--scoreRed)}
+#note{min-height:24px;text-align:center;font-weight:700}
+#stage{position:relative;display:block;width:min(100%,530px,calc((100dvh - 190px)*1.025));border-radius:9px;overflow:hidden;touch-action:none}
+#court{position:relative;z-index:1;display:block;width:100%;height:auto;touch-action:none;background:var(--courtBg)}
+#stage.gl #court{background:transparent}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:0}
+#shoot:not([disabled]){background:var(--shootOn);box-shadow:0 0 0 3px var(--shootGlow),0 6px 16px var(--shootShadow)}
+#shoot[disabled]{background:var(--shootOff);color:var(--shootOffInk)}
+footer{display:flex;align-items:center;justify-content:center;gap:8px;width:min(100%,530px);flex-wrap:wrap}
+button{font:800 16px system-ui;border:0;border-radius:9px;padding:12px 15px;min-height:46px;cursor:pointer;color:var(--buttonInk);background:var(--button);touch-action:none;user-select:none}
+button.secondary{background:var(--secondary);color:var(--secondaryInk)}
+button[disabled]{opacity:.45;cursor:default}
+.hide{display:none!important}
+@media(max-width:360px){button{padding:12px 10px;font-size:15px}
+}
+#tip{margin:0;text-align:center;font-size:14px;color:var(--tip);max-width:520px;line-height:1.35;min-height:38px}
+
+#stick{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;display:none;z-index:5}
+#stick>div{position:absolute;left:0;top:0;border-radius:50%;transform:translate(-50%,-50%)}
+#ring{border:3px solid var(--ring);background:var(--fill)}
+#dz{border:1.5px dashed var(--ring)}
+#knob{background:var(--knob);box-shadow:0 2px 6px var(--knobShadow)}
+
+@media(max-height:510px) and (orientation:landscape){main{gap:3px;padding:3px}
+#stage{width:min(100%,490px,calc((100dvh - 77px)*1.025))}
+#tip{display:none}
+#note{min-height:20px;font-size:14px}
+footer{position:absolute;right:8px;bottom:8px;width:auto;max-width:24%}
+header{width:min(100%,400px)}
+button{padding:8px}
+}
+
+</style>
+<main><header><h1><span id=gameName></span><small id=rules></small></h1><div class=hr><div id=score aria-live=polite></div><button id=menuBtn></button></div></header><div id=stage><canvas id=court width=410 height=400></canvas></div><div id=note aria-live=polite></div><footer><button id=shoot disabled></button></footer><p id=tip></p></main>
+<div id=menu role=dialog aria-modal=true aria-labelledby=menuTitle><div class=panel>
+<h2 id=menuTitle></h2><p id=menuSub></p>
+<button id=resume></button><button id=cameraMode class=secondary></button><button id=restart></button><button id=mode class=secondary></button><button id=howBtn class=secondary></button>
+<div id=how class=hide><ul></ul></div>
+<p id=gfx class=diag></p></div></div>
+<div id=stick aria-hidden=true><div id=ring></div><div id=dz></div><div id=knob></div></div>
+<script>
+// ---- src/config/namespace.js ----
+'use strict';
+// Single global namespace for configuration data. Every file in src/config/ adds one section to it;
+// src/config/resolve.js merges the active preset over these defaults, validates, and exposes the
+// resolved globals (CFG, COLORS, LAYOUT, COURT, ROSTER) that the game reads.
+const WGN={};
+// A number with documentation: default, unit, safe min/max (validated), what it does.
+WGN.n=(v,unit,min,max,doc)=>({v,unit,min,max,doc});
+// Any other value (array/object): default, unit description, validator (returns an error string or ''), doc.
+WGN.x=(v,unit,check,doc)=>({v,unit,check,doc});
+
+// ---- src/config/court.js ----
+'use strict';
+// ============================================================================================
+// COURT GEOMETRY (court units, 410 x 400). The sim, the 2D fallback and the 3D court texture all read this.
+// Changing it changes gameplay distances, so treat it like tuning (presets may override it under "court").
+// ============================================================================================
+WGN.court={
+  W:410, H:400,                      // court size; the canvas is drawn at this resolution
+  hoop:{x:205,y:65},                 // rim center
+  arc:170,                           // 2-point arc radius around the rim
+  clearPad:4,                        // past arc + this = cleared (after a defensive rebound / steal)
+  spots:[{x:205,y:285},{x:62,y:165},{x:348,y:175}],  // home spots for player 1/2/3 of each team (top, left wing, right wing)
+  bounds:{minX:19,maxX:391,minY:53,maxY:376},          // where player centers may go
+  lines:{outer:[10,33,390,355],lane:[151,33,108,132],ft:{x:205,y:165,r:41},board:[180,230,52],rimR:11},  // painted lines (x,y,w,h) / circle / backboard x0,x1,y
+};
+
+// ---- src/config/tuning.js ----
+'use strict';
+// ============================================================================================
+// GAMEPLAY TUNING: every designer-facing gameplay number lives here, once.
+// These defaults ARE the "v0.17" baseline. Do not edit them to try a change; add a preset in
+// presets.js instead, so v0.17 stays reproducible (tests/parity.test.js fails if a default moves).
+//
+// Units used below:
+//   px      court units. The court is 410 x 400 units; a player body is about 19 units in radius.
+//   px/s    court units per second.        s   seconds (simulation time).   ms  milliseconds.
+//   frac    fraction 0..1.                  x   multiplier.                  css px  screen pixels.
+//   meter   position on the shot meter (0 = press, 1 = full; the meter fills in meterTime seconds).
+//   meter½  HALF-width of a green window on the meter. Total window in ms = 2 * value * meterTime * 1000.
+//           Example: 0.075 half-width with meterTime 0.92 = 138 ms total.  (docs/TUNING.md lists every one in ms.)
+// ============================================================================================
+(()=>{const n=WGN.n,x=WGN.x;
+const pairList=(minLen)=>v=>!Array.isArray(v)||v.length<minLen||v.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))?'must be a list of at least '+minLen+' [number, number] pairs':'';
+const vec=keys=>v=>v&&typeof v==='object'&&keys.every(k=>Number.isFinite(v[k]))?'':'must be an object with numeric '+keys.join(', ');
+const keyMap=v=>{if(!v||typeof v!=='object')return 'must be an object';if(!v.move||typeof v.move!=='object')return 'needs move: {key:[dx,dy]}';
+  for(const [k,d] of Object.entries(v.move))if(!Array.isArray(d)||d.length!==2||!d.every(Number.isFinite))return 'move.'+k+' must be [dx, dy]';
+  if(typeof v.shoot!=='string'||!v.shoot)return 'shoot must be a key name';if(!Array.isArray(v.pass)||v.pass.length!==3||v.pass.some(s=>typeof s!=='string'))return 'pass must be 3 key names (teammates 1-3)';return '';};
+
+WGN.tuning={
+// ---------------------------------------------------------------- match rules
+match:{
+  winScore:        n(7,   'points',1,50,  'First team to this many points wins.'),
+  pointsInside:    n(1,   'points',0,10,  'Points for a make inside the arc.'),
+  pointsOutside:   n(2,   'points',0,10,  'Points for a make from the arc or deeper.'),
+  shotClock:       n(14,  's',3,60,       'Shot clock per possession.'),
+  readyTime:       n(1.0, 's',.2,5,       'Dead-ball check: time from lineup until the ball is live.'),
+  checkHold:       n(.45, 's',0,4.9,      'Part of readyTime the checker holds the ball before tossing it in. Must be < readyTime.'),
+  goFlash:         n(.45, 's',0,2,        'Ball-in flash after the check (presentation timing).'),
+  deadBallPause:   n(.85, 's',0,5,        'Pause after a make or violation before the next check.'),
+  defenseStartUp:  n(48,  'px',0,150,     'Defenders line up this much closer to the rim than their man at a check.'),
+},
+// ---------------------------------------------------------------- shooting + contest
+shooting:{
+  meterTime:       n(.92, 's',.3,3,       'Seconds for the shot meter to go from 0 to 1. Scales every window in ms.'),
+  shotCenter:      n(.69, 'meter',.2,.95, 'Center of every green window.'),
+  shotAutoFire:    n(1.12,'s',.5,5,       'Holding Shoot this long releases automatically (late).'),
+  shotFlightTime:  n(.45, 's',.1,2,       'Ball flight time to the rim (Blue and Red).'),
+  shotArc:         n(55,  'px',0,200,     'Height of the 2D shot arc. The sim tracks this path.'),
+  shotNearDist:    n(90,  'px',10,169,    'CLOSE band ends here (must be inside the arc, 170).'),
+  shotMaxRange:    n(237, 'px',171,400,   'Normal range ends here; beyond it the shot is a HEAVE.'),
+  shotWinNear:     n(.19, 'meter½',.005,.31,'Open window half-width at shotNearDist or closer (.19 = 350 ms total).'),
+  shotWinMid:      n(.13, 'meter½',.005,.31,'Open window half-width at the arc (.13 = 239 ms).'),
+  shotWinDeep:     n(.075,'meter½',.005,.31,'Open window half-width at shotMaxRange (.075 = 138 ms).'),
+  shotWinMin:      n(.0163,'meter½',.002,.31,'Floor: no legal shot is ever narrower (.0163 = 30 ms).'),
+  heaveBand:       x([[270,.035],[330,.0175]],'[px, meter½] pairs',pairList(1),'Beyond shotMaxRange the half-width falls from shotWinDeep through these points (flat after the last). Starts implicitly at [shotMaxRange, shotWinDeep].'),
+  movingJumperPenalty:n(.15,'frac',0,.9,  'Pull-ups and fades: open window x(1 - this).'),
+  moveContestStack:n(.73, 'frac',0,1,     'Moving jumpers under pressure p: window also x(1 - this*p).'),
+  cutoffMult:      n(.33, 'x',.05,1,      'CONTESTED · CUT OFF window multiplier.'),
+  contestRange:    n(70,  'px',10,300,    'Defenders farther than this apply no pressure.'),
+  contestFullDist: n(20,  'px',0,299,     'Full proximity at this distance or closer. Must be < contestRange.'),
+  contestSide:     n(.35, 'frac',0,1,     'Pressure weight from beside the shooter (1 = straight in front, 0 behind).'),
+  contestShrink:   n(.6,  'frac',0,.95,   'Window shrinks by up to this fraction at full pressure.'),
+  contestedPressure:n(.25,'frac',0,1,     'Pressure at or above this is labelled CONTESTED.'),
+  cutContestPressure:n(.5,'frac',0,1,     'After a cut-off pickup, the same defender pressuring this hard = CUT OFF tier.'),
+  gatherMinSpeed:  n(30,  'px/s',0,165,   'Slower than this on Shoot press = planted (no drift).'),
+  gatherCarry:     n(.41, 'frac',0,1,     'Fraction of velocity carried into the gather drift.'),
+  gatherTime:      n(.6,  's',.05,2,      'Drift eases to zero over this time.'),
+  gatherMaxDist:   n(18,  'px',0,80,      'Hard cap on gather drift distance.'),
+  layupRange:      n(80,  'px',0,200,     'Close + fast + toward the rim = layup class.'),
+  layupMinSpeed:   n(45,  'px/s',0,165,   'Minimum speed for the layup class.'),
+  forwardDot:      n(.55, 'frac',-1,1,    'Direction toward the rim (cosine) needed for layup/pull-up vs fade.'),
+},
+// ---------------------------------------------------------------- movement + input
+movement:{
+  stickMaxSpeed:   n(165, 'px/s',20,600,  'Full-tilt stick speed for the controlled player.'),
+  stickCurve:      n(1.6, 'x',.5,4,       'Stick response curve; >1 = finer control near center.'),
+  stickRadius:     n(46,  'css px',10,150,'Thumb travel for full deflection.'),
+  stickDead:       n(7,   'css px',0,40,  'Dead zone. Must be < stickRadius.'),
+  stickKnob:       n(30,  'css px',8,80,  'Drawn knob size.'),
+  stickZoneW:      n(.62, 'frac',.2,1,    'Stick zone: left part of the screen width.'),
+  stickZoneTop:    n(.42, 'frac',0,.95,   'Stick zone starts this far down the court.'),
+  tapMaxPx:        n(13,  'css px',2,60,  'A tap may travel at most this far.'),
+  tapMaxMs:        n(260, 'ms',80,1000,   'A quick touch in the stick zone counts as a tap if shorter than this.'),
+  tapHitCss:       n(24,  'css px',8,60,  'Tap target: a tap within this distance of a teammate\'s body AS DRAWN (feet-to-head line, any camera) reaches him.'),
+  tapAimKeep:      n(10,  'css px',0,40,  'Overlap guard: a tap that reaches the aimed teammate confirms him unless another teammate is this much closer.'),
+  tapMissKeep:     n(2,   'x',1,5,        'Near-miss guard: a tap within this many tap radii of a teammate never cancels the aim.'),
+  landTime:        n(.25, 's',0,2,        'After a Blue release: landing window with capped speed.'),
+  landCap:         n(30,  'px/s',0,600,   'Speed cap reached by the end of landTime.'),
+  recoverTime:     n(.3,  's',0,2,        'Then speed eases to full over this time.'),
+  bodyRadius:      n(19,  'px',4,40,      'Player collision distance (no walking through defenders).'),
+  handlerVelSmooth:n(12,  '1/s',1,60,     'Smoothing rate of the handler velocity used for shot class.'),
+  handOffset:      x({x:12,y:4},'px',vec(['x','y']),'Ball position relative to the holder (2D and rebound catch point).'),
+  passSpeed:       n(620, 'px/s',100,2000,'Pass travel speed.'),
+  catchRadius:     n(9,   'px',1,40,      'Pass is caught within this distance.'),
+  maxStep:         n(.04, 's',.01,.1,     'Longest simulation step per frame (slow frames are capped).'),
+  timestampMaxSkewMs:n(1000,'ms',50,5000, 'Touch timestamps farther than this from the frame clock are ignored (frame timing used).'),
+  keys:            x({move:{ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]},shoot:' ',pass:['1','2','3']},'key names',keyMap,'Keyboard: move, shoot (hold), pass/switch to teammate 1-3.'),
+},
+// ---------------------------------------------------------------- cameras (presentation; the sim never reads these)
+camera:{
+  camLowerPitch:   n(50,  'deg',30,60,    'Camera 2 (Slightly Lower) pitch. Original uses visuals.pitchDeg (60).'),
+  camOtsPitch:     n(45,  'deg',30,60,    'Camera 4 (Centered Over-the-Shoulder) pitch.'),
+  camOtsZoom:      n(.85, 'x',.6,1,       'Camera 4 zoom (<1 shows more court).'),
+  camMaxShift:     n(35,  'px',0,120,     'Camera 4 follows the focus player sideways by at most this.'),
+  camEdgeMargin:   n(20,  'px',0,80,      'Camera 4 keeps every Blue player at least this far inside the frame when possible (far wing / corner).'),
+  camFollowTime:   n(.35, 's',.05,2,      'Camera 4 follow smoothing (critically damped: no snaps, no speed jumps).'),
+},
+// ---------------------------------------------------------------- defense + Red AI
+defense:{
+  cutAlongMin:     n(14,  'px',0,100,     'Cutoff: defender must be at least this far ahead of the driver on the drive line. < cutAlongMax.'),
+  cutAlongMax:     n(34,  'px',1,150,     '...and at most this far.'),
+  cutLateral:      n(13,  'px',1,60,      '...and within this of the drive line.'),
+  cutHold:         n(.08, 's',0,1,        '...held this long.'),
+  cutSetSpeed:     n(110, 'px/s',0,600,   '...with sideways speed at or under this (feet set).'),
+  cutMinLen:       n(2,   'px',0,20,      'Ignore drives shorter than this.'),
+  cutReact:        n(.35, 's',0,3,        'Red reaction time after being cut off.'),
+  cutPassOpenDist: n(60,  'px',0,300,     'Red outlet must have no Blue within this.'),
+  cutFx:           n(.8,  's',0,3,        'CUT OFF! flash duration.'),
+  blockedSpeed:    n(1,   'px/s',0,40,    'Handler slower than this while pushing = blocked (still counts for a cutoff).'),
+  driveMinSpeed:   n(40,  'px/s',0,165,   'Blue counts as driving above this speed.'),
+  redReadLag:      n(.25, 's',.01,2,      'Red smooths Blue\'s observed movement over this time.'),
+  redShade:        n(.6,  'frac',0,1,     'How much Red\'s on-ball defender shades toward the drive.'),
+  redShadeMinDot:  n(-.2, 'frac',-1,1,    'Only shades for drives not pointing away from the rim more than this.'),
+  onBallGap:       n(29,  'px',5,80,      'AI on-ball defender stands this far toward the rim.'),
+  onBallSpeed:     n(82,  'px/s',10,400,  'AI on-ball defender speed.'),
+  denyGap:         n(32,  'px',5,80,      'Off-ball defenders sit this far toward the rim from their man.'),
+  denySpeed:       n(88,  'px/s',10,400,  'Off-ball defender speed.'),
+  nailRange:       n(124, 'px',0,300,     'Ball this close to the rim: nearest wing defender sags to help.'),
+  nailWidth:       n(183, 'px',0,410,     '...if his man is within this horizontally of the ball.'),
+  nailDepth:       n(.26, 'frac',0,1,     '...positioned this fraction of the way toward his man.'),
+  nailUp:          n(24,  'px',0,100,     '...and this far above the ball.'),
+  nailSpeed:       n(105, 'px/s',10,400,  '...at this speed.'),
+  helpRange:       n(160, 'px',0,400,     'Red weak-side help: only when the ball is beating its man inside this range.'),
+  helpSpeed:       n(105, 'px/s',10,400,  'Help speed.'),
+  helpDepth:       n(.55, 'frac',0,1,     'Help position along ball→rim.'),
+  aiCloseoutSpeed: n(55,  'px/s',10,400,  'AI defender recovering to a kicked-to corner shooter.'),
+  offBallSpeed:    n(46,  'px/s',0,300,   'Off-ball offense idle drift speed.'),
+  swayUp:          n(20,  'px',-100,100,  'Off-ball idle spot is this far above the base spot.'),
+  swayAmp:         n(16,  'px',0,100,     'Idle sway amplitude.'),
+  swayRate:        n(1.52,'rad/s',0,10,   'Idle sway rate.'),
+  swayPhase:       n(1.8, 'rad',0,6.3,    'Phase offset between players.'),
+  redDriveSpeed:   n(75,  'px/s',10,400,  'Red ball handler drive speed.'),
+  attackDrive:     x({dx:65,y:115},'px from rim x / court y',vec(['dx','y']),'Red drive target while his man is in front.'),
+  beatenDrive:     x({dx:22,y:98},'px from rim x / court y',vec(['dx','y']),'Red drive target once he has beaten his man.'),
+  beatLateral:     n(26,  'px',0,100,     'On-ball defender counts as beaten when this far off the ball-rim line...'),
+  beatDist:        n(60,  'px',0,200,     '...or farther than this from the handler.'),
+  beatAlongMin:    n(4,   'px',0,50,      '...or less than this ahead of him.'),
+  beatAlongPad:    n(10,  'px',0,50,      'Defender may be up to this far past the rim line.'),
+  laneFlipEvery:   n(4,   'turns',1,20,   'Red attacks to the left once every this many possessions...'),
+  laneFlipAt:      n(1,   'turn',0,19,    '...on this turn of the cycle. Must be < laneFlipEvery.'),
+  cornerInset:     n(30,  'px',10,100,    'Corner spot distance from the sideline.'),
+  cornerY:         n(95,  'px',53,376,    'Corner spot court y.'),
+  cornerCutSpeed:  n(90,  'px/s',10,400,  'Weak-side Red cutting to the corner.'),
+  cornerArriveDist:n(14,  'px',1,60,      'Counts as arrived in the corner within this.'),
+  cornerOpenDist:  n(75,  'px',0,300,     'Corner is OPEN when no Blue is within this.'),
+  laneClearDist:   n(18,  'px',0,100,     'Pass lane is clear when no Blue is within this of it.'),
+  laneSkip:        n(24,  'px',0,100,     'Ignore defenders this close to the passer when checking the lane.'),
+  attackTime:      n(.9,  's',0,10,       'Red never kicks out before this much possession time.'),
+  attackRange:     n(150, 'px',0,400,     '...and only once the drive is this close to the rim.'),
+  finishRange:     n(55,  'px',0,200,     'Red goes up when he has beaten his man this close.'),
+  pressureCheck:   n(1.45,'s',0,14,       'Red top handler checks pressure once after this time.'),
+  pressureDist:    n(40,  'px',0,200,     '...and passes if a Blue is this close.'),
+  aiShotTime:      n(2.0, 's',0,14,       'Red pulls up after this much possession time. Must be > attackTime.'),
+  shotWindup:      n(.3,  's',0,3,        'Red gather time before release.'),
+  cornerWindup:    n(.6,  's',0,3,        'Red corner catch-and-shoot gather (closeout window).'),
+  contestDist:     n(42,  'px',0,200,     'Red shot misses if a Blue is within this at release.'),
+  aiMakeRange:     n(215, 'px',0,400,     'Red misses from beyond this range.'),
+  clearMargin:     n(16,  'px',0,100,     'Red clears to this far past the arc after a live change.'),
+  clearSpeed:      n(75,  'px/s',10,400,  'Red clearing speed.'),
+  stealGrace:      n(.035,'s',0,1,        'A pass cannot be stolen in its first this-many seconds.'),
+  stealRadius:     n(15,  'px',0,60,      'A defender within this of the ball in flight steals it.'),
+},
+// ---------------------------------------------------------------- rebounds
+rebounds:{
+  rebShortRange:   n(140, 'px',0,400,     'Shots from within this range miss SHORT; farther = LONG.'),
+  rebShortDist:    n(40,  'px',0,200,     'Short miss lands this far off the rim toward the shooter.'),
+  rebLongFrac:     n(.55, 'frac',0,2,     'Long miss: this fraction of shot range, mirrored to the far side...'),
+  rebLongMax:      n(130, 'px',0,400,     '...capped at this.'),
+  rebShortArea:    n(70,  'px',0,300,     'Short board: inside position counts within this of the landing spot...'),
+  rebInsideBonus:  n(30,  'px',0,200,     '...worth this head start.'),
+  rebBlockLane:    n(16,  'px',0,100,     'An opponent within this of your path to the spot (and nearer to it)...'),
+  rebBlockPenalty: n(40,  'px',0,300,     '...costs you this much.'),
+  rebTime:         n(.38, 's',.05,3,      'Rebound ball travel time.'),
+  rebArc:          n(34,  'px',0,200,     'Rebound arc height.'),
+},
+// ---------------------------------------------------------------- app (not gameplay)
+app:{
+  version:         x('0.18-ots','text',v=>typeof v==='string'&&v?'':'must be a non-empty string','Shown in the title.'),
+  storageHowto:    x('wgn-howto-seen','key',v=>typeof v==='string'&&v?'':'must be a non-empty string','localStorage key: How-to-play already shown.'),
+  ghostClickMs:    n(600, 'ms',0,2000,    'Ignore the synthetic click this long after a touch tap.'),
+  winMenuDelayMs:  n(1300,'ms',0,10000,   'Menu opens this long after a game is won.'),
+},
+};
+// Cross-value rules: [message, test]. test(c, k) must be true; c = flat resolved tuning, k = resolved court.
+WGN.tuningRules=[
+  ['checkHold must be < readyTime', (c)=>c.checkHold<c.readyTime],
+  ['need shotNearDist < court arc < shotMaxRange', (c,k)=>c.shotNearDist<k.arc&&k.arc<c.shotMaxRange],
+  ['need shotWinNear >= shotWinMid >= shotWinDeep >= shotWinMin', c=>c.shotWinNear>=c.shotWinMid&&c.shotWinMid>=c.shotWinDeep&&c.shotWinDeep>=c.shotWinMin],
+  ['shotCenter ± shotWinNear must stay inside the meter (0..1)', c=>c.shotCenter-c.shotWinNear>=0&&c.shotCenter+c.shotWinNear<=1],
+  ['shotAutoFire must come after the widest green ends ((shotCenter+shotWinNear)*meterTime)', c=>c.shotAutoFire>(c.shotCenter+c.shotWinNear)*c.meterTime],
+  ['heaveBand ranges must increase and start beyond shotMaxRange', c=>c.heaveBand.every((p,i)=>p[0]>(i?c.heaveBand[i-1][0]:c.shotMaxRange))],
+  ['heaveBand half-widths must be in (0, 0.31]', c=>c.heaveBand.every(p=>p[1]>0&&p[1]<=.31)],
+  ['contestFullDist must be < contestRange', c=>c.contestFullDist<c.contestRange],
+  ['stickDead must be < stickRadius', c=>c.stickDead<c.stickRadius],
+  ['cutAlongMin must be < cutAlongMax', c=>c.cutAlongMin<c.cutAlongMax],
+  ['laneFlipAt must be < laneFlipEvery', c=>c.laneFlipAt<c.laneFlipEvery],
+  ['attackTime must be < aiShotTime', c=>c.attackTime<c.aiShotTime],
+  ['winScore, laneFlipEvery, laneFlipAt must be whole numbers', c=>Number.isInteger(c.laneFlipEvery)&&Number.isInteger(c.laneFlipAt)&&Number.isInteger(c.winScore)],
+];
+})();
+
+// ---- src/config/colors.js ----
+'use strict';
+// ============================================================================================
+// THEME: every color in the game, once. Any CSS color string works ('#rgb', '#rrggbb', '#rrggbbaa', rgba()).
+// ui.*      page / HUD / menu. Fed to CSS as variables (--name), see src/ui/theme.js and src/styles.css.
+// team2d    2D fallback player bodies.            court2d  2D fallback court + ball + HUD text.
+// cues      on-court markers and labels.           meter    shot meter.      stick  floating joystick.
+// scene     3D presentation (Three.js layer). skin is a list; roster.js picks an index.
+// ============================================================================================
+WGN.colors={
+  ui:{page:'#131b25',text:'#fff',button:'#ffd672',buttonInk:'#0e1721',secondary:'#34465b',secondaryInk:'#fff',
+    shootOn:'#ffcf4d',shootGlow:'rgba(255,214,114,.38)',shootShadow:'rgba(255,190,60,.35)',shootOff:'#4c5767',shootOffInk:'#d6dde6',
+    overlay:'rgba(9,14,21,.74)',panel:'#1c2633',panelShadow:'#0008',menuSub:'#b8c6d6',howText:'#e0e8f3',tip:'#e0e8f3',diag:'#7d8fa3',
+    subtitle:'#9fb0c4',scoreBlue:'#7bafff',scoreRed:'#ff8d8d',courtBg:'#edbe83',knobShadow:'#0007'},
+  team2d:{blue:'#2365dd',red:'#d63745'},
+  court2d:{floor:'#e9bb88',grain:'#f9e0bd',lines:'#60412d',board:'#fdf2d7',rim:'#973520',shadow:'#0002',ball:'#f27c32',ballLine:'#552b1c',hudText:'#1c1d23'},
+  cues:{open:'#1f9d55',covered:'#8a7462',contest:'#c8323c',lane:'#122238',clear:'#ffd672',controlRing:'#fff8c2',targetRing:'#142238',
+    qOpen:'#1f9d55',qCont:'#c98a12',qCut:'#c8323c',cueStroke:'#fff8',check:'#fff6d8',checkInk:'#1c1d23',cut:'#ffe14d',cutInk:'#1c1d23'},
+  meter:{frame:'#182331',track:'#3a4656',trackHard:'#5a2e35',green:'#79f397',tick:'#ffe9a8',marker:'#fff',labelStroke:'#182331'},
+  stick:{ring:'rgba(255,248,194,.95)',fill:'rgba(255,248,194,.14)',knob:'#fff8c2',zone:'rgba(255,248,194,.10)',zoneText:'rgba(60,40,25,.55)'},
+  scene:{asphalt:'#7f8a80',asphaltWarm:'#8a8a7c',speck:'#6c766c',patch:'#727d73',crack:'#4c544d',paint:'#8a6a5c',line:'#efe6cf',walk:'#a9a597',walkJoint:'#8d8a7d',grass:'#6f7f52',
+    fence:'#9aa1a6',fenceWire:'rgba(210,215,220,.85)',post:'#5b6166',lamp:'#3d4247',blue:'#2f63d6',red:'#d23f35',sole:'#f2e9d8',sock:'#f3ecdc',
+    skin:['#b07448','#7a4a2c'],hair:'#2a211d',num:'#f6efe0',eye:'#1d1715',nose:'#c25a35',rim:'#e0602a',net:'#f3efe6',board:'#f4f1ea',boardLine:'#cf5b33',pole:'#3b4148',
+    ball:'#e8792f',seam:'#3a2216',halo:'#fff4d6',control:'#fff1a0',target:'#142238',shadow:'#22301f',light:'#ffcf98',sky:'#cdd6e3',ground:'#5f6a58'},
+};
+
+// ---- src/config/layout.js ----
+'use strict';
+// ============================================================================================
+// LAYOUT: sizes and offsets for everything drawn on the 2D canvas layer (overlays, labels, meter, and the
+// 2D fallback court/players). Units are court px unless noted. Presentation only: never affects gameplay.
+// ============================================================================================
+WGN.layout={
+  fonts:{small:'bold 10px system-ui',medium:'bold 11px system-ui',hud:'bold 13px system-ui',check:'800 12px system-ui',cut:'900 18px system-ui'},
+  court:{grainStep:24,lineW:2,clearLineW:5,boardLineW:5,rimLineW:3},
+  zoneText:{x:16,bottom:16},
+  hudText:{x:17,y:21},
+  corner:{r:20,lineW:2.5,dash:[5,4],labelDx:10,labelDy:33},
+  passLane:{lineW:3,dash:[7,4],stopShort:19,head:12,headAngle:.42},
+  windup:{ringDy:-2,lineW:2,dash:[4,4],arcR:24,arcDy:-4,arcW:4,labelDy:-34,labelClamp:40},
+  aiShot:{r:23,dy:-4,lineW:3,labelDy:31,labelClamp:40},
+  player:{shadowDy:9,shadowRx:16,shadowRy:5,ringR:20,ringDy:-4,ringW:3,bodyW:18,bodyH:16,bodyDy:-4,headDy:-12,headR:8},
+  ball:{r:5.7,outlineW:1.5,pickedDist:14,pickedDy:2},
+  check:{lead:10,arc:14,labelDx:46,labelClampX:52,labelDy:-10,labelMinY:40,labelBottom:10,fadeTo:.6,stroke:3},
+  // shot meter: w x h track above the shooter; total green px = 2 * w * half-width
+  meter:{w:90,h:9,dx:-45,dy:-40,minX:12,rightPad:102,minY:36,bottomPad:16,frame:2,markerW:3,tickW:1.2,tickH:3,tickGap:.2,hardMinPx:8,labelDy:-6,labelStroke:3},
+  cue:{dy:30,clampX:40,stroke:3},
+  cutFx:{rise:30,ringR:14,ringGrow:22,lineW:3,clampX:52,minY:48,bottom:10,fade:2.2,stroke:4},
+};
+
+// ---- src/config/roster.js ----
+'use strict';
+// ============================================================================================
+// ROSTER: the six players. Index 0-2 = Blue (you), 3-5 = Red. Index 0 and 3 start with the ball.
+// jersey  number printed on the 3D jersey.   hair  0 short crop, 1 curls.   skin  index into colors.scene.skin.
+// ratings RESERVED for per-player attributes (future). Must stay null for now: nothing reads it yet, and the
+//         sim treats every player the same. Planned shape (0-100 each), documented in docs/TUNING.md:
+//           { three: 50, inside: 50, finishing: 50, defense: 50 }
+// ============================================================================================
+WGN.roster=[
+  {name:'Blue 1',jersey:5, hair:1,skin:0,ratings:null},
+  {name:'Blue 2',jersey:3, hair:0,skin:1,ratings:null},
+  {name:'Blue 3',jersey:11,hair:0,skin:0,ratings:null},
+  {name:'Red 1', jersey:12,hair:0,skin:1,ratings:null},
+  {name:'Red 2', jersey:8, hair:1,skin:0,ratings:null},
+  {name:'Red 3', jersey:24,hair:0,skin:1,ratings:null},
+];
+WGN.ratingKeys=['three','inside','finishing','defense'];   // the future rating slot's allowed keys
+
+// ---- src/config/visuals.js ----
+'use strict';
+// ============================================================================================
+// 3D PRESENTATION (Three.js layer). Read-only view of the game: nothing here changes gameplay.
+// Colors are in colors.js (scene), players' looks in roster.js. Mesh part dimensions live with the model
+// in src/render/gl3d.js (they are model geometry, like a mesh file).
+// ============================================================================================
+WGN.visuals={
+  pitchDeg:60,                       // camera pitch down from horizontal
+  threeURL:'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', loadTimeout:9000,   // ms before falling back to 2D
+  rimH:66, maxPixelRatio:2,
+  dribbleHz:2.3, strideRad:.12, crouch:.72, scale:1.2,   // body scale: ~32px tall on a 410px-wide court; feet stay registered
+  torsoTurn:.55, headTurn:.85, offBallDrift:50,          // off-ball look-at limits (rad) / drift speed under which off-ball players square up
+  layupRange:80, layupMinSpeed:45, layupDot:.55,         // visual layup selector for Red (Blue uses the shot class)
+  faceMinDist:14, lookMinDist:16, settle:5,              // never face/look at a target closer than this; neutral settle rate
+};
+
+// ---- src/config/presets.js ----
+'use strict';
+// ============================================================================================
+// PRESETS: named sets of overrides on top of the v0.17 defaults. A preset lists ONLY what it changes.
+// Sections: match, shooting, movement, defense, rebounds, app (tuning groups), plus colors, layout, court, visuals, roster.
+// Unknown names, wrong types and out-of-range values are rejected with a clear error (see resolve.js).
+//
+// Pick the active preset with ACTIVE below, or per page load with ?preset=name in the URL.
+// Tests use the exact same mechanism: resolveConfig('v0.17', {shooting:{shotWinDeep:.06}}).
+// ============================================================================================
+WGN.presets={
+  'v0.17':{},                                     // baseline: exact v0.17 behavior (locked by tests/parity.test.js)
+  // Examples (not used by default):
+  'tight-deep':{shooting:{shotWinDeep:.06}},                                   // smaller deep green (heave band starts from it)
+  'high-contrast-meter':{colors:{meter:{track:'#000000',green:'#00ff66'}}},                    // theme-only change
+};
+WGN.ACTIVE='v0.17';
+
+// ---- src/config/resolve.js ----
+'use strict';
+// ============================================================================================
+// Resolves the active preset over the defaults, validates everything, and exposes the globals the game reads:
+//   CFG     flat gameplay tuning (CFG.shotWinDeep, CFG.stickMaxSpeed, ...): the groups in tuning.js merged
+//   COLORS  LAYOUT  COURT  VIS  ROSTER   the data files, with any preset overrides applied
+// Preset name: global WGN_PRESET (tests) > ?preset= in the URL > WGN.ACTIVE. Extra overrides: global WGN_OVERRIDES.
+// A bad preset throws one error listing every problem, e.g.
+//   Who Got Next config "mine" is invalid:
+//    - shooting.shotWinDeep = 0.5: must be 0.005..0.31 meter½
+//    - need shotWinNear >= shotWinMid >= shotWinDeep >= shotWinMin
+// ============================================================================================
+WGN.resolveConfig=function(name,extra){
+  const errs=[],clone=v=>v===undefined?v:JSON.parse(JSON.stringify(v)),isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  if(!Object.prototype.hasOwnProperty.call(WGN.presets,name))throw new Error('Who Got Next: unknown preset "'+name+'". Known: '+Object.keys(WGN.presets).join(', '));
+  const groups=WGN.tuning,flat={},owner={};
+  for(const gname in groups)for(const k in groups[gname]){if(k in flat)errs.push('tuning key "'+k+'" is defined in both '+owner[k]+' and '+gname);flat[k]=clone(groups[gname][k].v);owner[k]=gname;}
+  const data={colors:clone(WGN.colors),layout:clone(WGN.layout),court:clone(WGN.court),visuals:clone(WGN.visuals),roster:clone(WGN.roster)};
+  const merge=(base,over,path)=>{for(const k in over){const p=path+'.'+k,b=base[k],o=over[k];
+    if(!(k in base)){errs.push(p+': unknown name');continue;}
+    if(Array.isArray(b)){if(!Array.isArray(o)){errs.push(p+': must be a list');continue;}base[k]=clone(o);}
+    else if(isObj(b)){if(!isObj(o)){errs.push(p+': must be an object');continue;}merge(b,o,p);}
+    else if(b===null){base[k]=clone(o);}                       // open slot (roster ratings): validated below
+    else if(typeof o!==typeof b||(typeof o==='number'&&!Number.isFinite(o))){errs.push(p+' = '+JSON.stringify(o)+': must be a '+typeof b);}
+    else base[k]=o;}};
+  for(const [label,layer] of [['preset "'+name+'"',WGN.presets[name]],['overrides',extra]]){if(layer==null)continue;
+    if(!isObj(layer)){errs.push(label+' must be an object');continue;}
+    for(const sec in layer){const o=layer[sec];
+      if(sec in groups){if(!isObj(o)){errs.push(sec+': must be an object');continue;}
+        for(const k in o){if(!(k in groups[sec])){errs.push(sec+'.'+k+': unknown tuning name'+(k in owner?' (it lives in '+owner[k]+')':''));continue;}flat[k]=clone(o[k]);}}
+      else if(sec==='roster'){if(!isObj(o)){errs.push('roster: override as {index: {...}}, e.g. {3:{jersey:9}}');continue;}
+        for(const i in o){if(!data.roster[i]){errs.push('roster.'+i+': no such player (0-5)');continue;}if(!isObj(o[i])){errs.push('roster.'+i+': must be an object');continue;}merge(data.roster[i],o[i],'roster.'+i);}}
+      else if(sec in data){if(!isObj(o)){errs.push(sec+': must be an object');continue;}merge(data[sec],o,sec);}
+      else errs.push(label+': unknown section "'+sec+'" (use '+Object.keys(groups).concat(Object.keys(data)).join(', ')+')');}}
+  // per-value checks
+  for(const k in flat){const s=groups[owner[k]][k],v=flat[k],p=owner[k]+'.'+k;
+    if(s.check){const m=s.check(v);if(m)errs.push(p+' = '+JSON.stringify(v)+': '+m);}
+    else if(typeof v!=='number'||!Number.isFinite(v))errs.push(p+' = '+JSON.stringify(v)+': must be a number ('+s.unit+')');
+    else if(v<s.min||v>s.max)errs.push(p+' = '+v+': must be '+s.min+'..'+s.max+' '+s.unit);}
+  const K=data.court,B=K.bounds;
+  if(!(B.minX<B.maxX&&B.minY<B.maxY&&B.minX>=0&&B.maxX<=K.W&&B.minY>=0&&B.maxY<=K.H))errs.push('court.bounds must be inside the court with min < max');
+  if(K.spots.length!==3||K.spots.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)))errs.push('court.spots must be 3 {x, y} points');
+  if(!(K.arc>0&&K.arc<Math.max(K.W,K.H)))errs.push('court.arc must be > 0 and fit the court');
+  // roster
+  const R=data.roster,skins=data.colors.scene.skin;
+  if(R.length!==6)errs.push('roster must have exactly 6 players (3 Blue, 3 Red)');
+  R.forEach((p,i)=>{const q='roster.'+i;
+    if(!(Number.isInteger(p.jersey)&&p.jersey>=0&&p.jersey<=99))errs.push(q+'.jersey must be a whole number 0..99');
+    if(p.hair!==0&&p.hair!==1)errs.push(q+'.hair must be 0 (short) or 1 (curls)');
+    if(!(Number.isInteger(p.skin)&&p.skin>=0&&p.skin<skins.length))errs.push(q+'.skin must index colors.scene.skin (0..'+(skins.length-1)+')');
+    if(p.ratings!==null){if(!isObj(p.ratings))errs.push(q+'.ratings must be null or {'+WGN.ratingKeys.join(', ')+'}');
+      else for(const k in p.ratings){if(!WGN.ratingKeys.includes(k))errs.push(q+'.ratings.'+k+': unknown rating (allowed: '+WGN.ratingKeys.join(', ')+')');
+        else if(!(Number.isFinite(p.ratings[k])&&p.ratings[k]>=0&&p.ratings[k]<=100))errs.push(q+'.ratings.'+k+' must be 0..100');}}});
+  // colors: every leaf a non-empty string
+  const leaf=(o,p)=>{for(const k in o){const v=o[k];if(Array.isArray(v)||isObj(v))leaf(v,p+'.'+k);else if(typeof v!=='string'||!v.trim())errs.push(p+'.'+k+' must be a CSS color string');}};leaf(data.colors,'colors');
+  if(!errs.length)for(const [msg,ok] of WGN.tuningRules)if(!ok(flat,K))errs.push(msg);
+  if(errs.length)throw new Error('Who Got Next config "'+name+'" is invalid:\n - '+errs.join('\n - '));
+  return {CFG:Object.freeze(flat),COLORS:data.colors,LAYOUT:data.layout,COURT:data.court,VIS:data.visuals,ROSTER:data.roster,preset:name};
+};
+WGN.presetName=()=>{if(typeof WGN_PRESET==='string'&&WGN_PRESET)return WGN_PRESET;
+  try{const q=typeof location!=='undefined'&&location.search&&location.search.match(/[?&]preset=([^&]+)/);if(q)return decodeURIComponent(q[1]);}catch(_){}return WGN.ACTIVE;};
+WGN.config=(()=>{try{return WGN.resolveConfig(WGN.presetName(),typeof WGN_OVERRIDES==='object'?WGN_OVERRIDES:null);}
+  catch(e){try{const d=document.createElement('pre');d.textContent=e.message;d.style.cssText='position:fixed;inset:0;z-index:99;margin:0;padding:16px;background:#2a0f14;color:#ffd7d7;font:13px/1.4 monospace;white-space:pre-wrap';document.body.appendChild(d);}catch(_){}throw e;}})();
+const {CFG,COLORS,LAYOUT,COURT,VIS,ROSTER}=WGN.config;
+
+// ---- src/config/text.js ----
+'use strict';
+// ============================================================================================
+// TEXT: every player-facing string. Functions build the ones that include numbers or team names,
+// so rule changes (CFG.winScore, points) show up in the copy automatically.
+// ============================================================================================
+const TEXT={
+  title:'Who Got Next', gameName:'WHO GOT NEXT',
+  team:['Blue','Red'], teamCaps:['BLUE','RED'], sep:' · ',
+  tier:{open:'OPEN',contested:'CONTESTED',cutoff:'CONTESTED · CUT OFF',heave:'HEAVE'},
+  band:{close:'CLOSE',mid:'MID',deep:'DEEP'},
+  cls:{pull:' · PULL-UP',fade:' · FADE',layup:' · LAYUP'},
+  why:{tooFar:'Too far',closedOut:'Closed out',contested:'Contested',
+    miss:(early,tier)=>(early?'Early':'Late')+({heave:', heave',cutoff:', cut off',contested:', contested'}[tier]||'')},
+  msg:{
+    intro:()=>CFG.pointsInside+' inside the arc, '+CFG.pointsOutside+' outside. First to '+CFG.winScore+'.',
+    drillStart:'Defense drill · check ball', nextRep:'Next rep · check ball', check:t=>'Check ball · '+TEXT.team[t]+' ball', live:'Ball in · live',
+    win:t=>TEXT.team[t]+' wins. Run it back?', mustClear:' · clear it past the arc', stopped:m=>'Stopped! '+m,
+    rebound:(m,t,offensive)=>m+' · '+TEXT.team[t]+(offensive?' offensive':'')+' rebound',
+    passConfirm:'Tap that teammate again to pass', passBlue:'Pass in motion', passRed:'Red moves the ball',
+    shotUp:'Shot up', shotClock:'Shot-clock violation', clearedBlue:'Cleared. Your move.', clearedRed:'Red cleared it',
+    blueCutOff:'CUT OFF · picked up: pass or shoot', redCutOff:'CUT OFF · Red picks it up',
+    redOutlet:'Cut off · Red finds the open man', redForced:'Cut off · Red forced to shoot',
+    redKick:'Help left the corner · Red kicks out', redBeat:'Red beat his man · going up', redPullUp:'Red pulls up',
+    redShootsOpen:'Red lets it fly, open', redShootsContested:'Red shoots, contested', openCornerTag:'Open corner · ',
+    blueSteal:'Blue steals it!', redSteal:'Red jumped the pass', redCatch:'Red caught it', blueCatch:'Catch. Your move.', cornerCatch:'Corner catch… close out!',
+    scores:(tag,t,pts)=>tag+TEXT.team[t]+' scores +'+pts, misses:(why,t)=>why+' · '+TEXT.team[t]+' misses'},
+  hud:{gameScore:(b,r)=>'<span class=blue>'+TEXT.teamCaps[0]+' '+b+'</span> : <span class=red>'+r+' '+TEXT.teamCaps[1]+'</span>',
+    drillScore:(s,k)=>'<span class=blue>STOPS '+s+'</span> · <span class=red>'+k+' BUCKETS</span>',
+    rulesGame:()=>'FIRST TO '+CFG.winScore, rulesDrill:'DEFENSE DRILL · 1V1', ballClock:(t,s)=>TEXT.teamCaps[t]+' BALL · '+s+'s'},
+  btn:{holdToShoot:'Hold to shoot',clearIt:'Clear it',defending:'Defending',drill:'Defense drill',drillShort:'Drill',threeOnThree:'3v3',
+    rematch:'Rematch',restart:'Restart',restartDrill:'Restart drill',startGame:'Start game',resume:'Resume',howTo:'How to play',menu:'❚❚',menuAria:'Pause and menu'},
+  menu:{idle:()=>'Streetball · first to '+CFG.winScore,pausedDrill:(s,k)=>'Paused · defense drill ('+s+' stops, '+k+' buckets)',pausedGame:(b,r)=>'Paused · Blue '+b+' – '+r+' Red'},
+  howTo:()=>[['Move:','touch the lower-left of the court and slide. A stick appears where you touch; lift to stop. Same on offense and defense.'],
+    ['Pass:','tap a teammate to aim, tap him again to throw.'],
+    ['Shoot:','hold the Shoot button, release in the green. Closer and more open = bigger window.'],
+    ['Defend:','tap a teammate to switch. Beat a driver to his spot to cut him off.'],
+    ['Score:',CFG.pointsInside+' inside the arc, '+CFG.pointsOutside+' outside, first to '+CFG.winScore+'. After a defensive rebound or steal, clear the arc.']],
+  canvas:{zone:'HOLD HERE TO MOVE',open:'OPEN',corner:'CORNER',closeOut:'CLOSE OUT!',shooting:'SHOOTING',contested:'CONTESTED',check:'CHECK BALL',cutOff:'CUT OFF!'},
+  tips:{idle:'You’re blue. Touch lower-left to plant a stick and move, on offense and defense. Tap-tap a teammate to pass, hold Shoot and release in green.',
+    off:'Offense: touch anywhere lower-left to plant a stick, slide to move, lift to stop. Tap a teammate to aim, tap again to pass. Hold Shoot, release in green.',
+    def:'Defense: touch anywhere lower-left to plant a stick, slide to move, lift to stop. Tap a blue teammate to switch.',
+    drill:'Defense drill: plant the stick lower-left and beat Red to his spot. Get your body in his lane to cut the drive off.'},
+  gfx:{prefix:'Graphics: ',loading:'2D · loading 3D…',on:r=>'3D · three r'+r,noWebGL:'2D fallback (no WebGL)',lost:'2D fallback (WebGL lost)',libFail:why=>'2D fallback (3D library '+why+')'},
+  aria:{court:'Streetball half court'},
+};
+
+// ---- src/core/util.js ----
+'use strict';
+// Small math helpers shared by the sim and the renderers.
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function stepTo(p,x,y,n){const d=Math.hypot(x-p.x,y-p.y);if(d>0.1){p.x+=((x-p.x)/d)*Math.min(n,d);p.y+=((y-p.y)/d)*Math.min(n,d);}}
+function segDist(p,a,b,skip=0){const L=dist(a,b);if(L<1e-6)return dist(p,a);const ux=(b.x-a.x)/L,uy=(b.y-a.y)/L;const t=clamp((p.x-a.x)*ux+(p.y-a.y)*uy,Math.min(skip,L),L);return Math.hypot(p.x-(a.x+ux*t),p.y-(a.y+uy*t));}
+
+// ---- src/core/state.js ----
+'use strict';
+// Runtime state. g = the whole game state (positions, possession, shot, flight...). Everything else is input/loop bookkeeping.
+// Court aliases (W, H, h = hoop, arc, bases, BND) are read-only views of COURT from src/config/court.js.
+const W=COURT.W,H=COURT.H,h=COURT.hoop,arc=COURT.arc,bases=COURT.spots,BND=COURT.bounds;
+let cameraMode='original',cameraShift=0;
+try{const saved=localStorage.getItem('wgn-camera-mode');if(['original','lower','ots'].includes(saved))cameraMode=saved;}catch(_){}
+const cameraSpec=()=>cameraMode==='lower'?{pitch:CFG.camLowerPitch,zoom:1}:cameraMode==='ots'?{pitch:CFG.camOtsPitch,zoom:CFG.camOtsZoom}:{pitch:VIS.pitchDeg,zoom:1};
+// court -> canvas transform of the 3D camera for ground points (the 2D overlay layer uses it so markers sit on the 3D players)
+const cameraView=()=>{if(!GL||cameraMode==='original')return {sx:1,sy:1,tx:0,ty:0};const {pitch,zoom}=cameraSpec(),sy=zoom*Math.sin(pitch*Math.PI/180)/Math.sin(VIS.pitchDeg*Math.PI/180);return {sx:zoom,sy,tx:W/2-zoom*(W/2+cameraShift),ty:H/2-sy*H/2};};
+// Camera 4 follow target: the controlled player, or the receiver while a Blue pass is in the air (the pan starts with the throw,
+// not on the catch). Clamped so every Blue player stays in frame when possible. Never rotates; the hoop stays straight up-court.
+let camVel=0,camMid=0,camMidVel=0;
+function camGoal(){if(!g.p)return 0;const f=g.flight,focus=f&&f.kind==='pass'&&g.possession===0?g.p[f.to]:g.p[g.control],half=(W/2)/CFG.camOtsZoom,m=CFG.camEdgeMargin;
+  let goal=clamp(focus.x-W/2,-CFG.camMaxShift,CFG.camMaxShift),lo=-Infinity,hi=Infinity;
+  for(const p of g.p.slice(0,3))if(!p.off){lo=Math.max(lo,p.x+m-W/2-half);hi=Math.min(hi,p.x-m-W/2+half);}
+  return lo<=hi?clamp(goal,lo,hi):goal;}
+// two critically damped stages (each half of camFollowTime): the pan eases in AND out; position, speed and acceleration stay continuous
+const damp=(cur,vel,goal,T,dt)=>{const w=2/T,x=w*dt,e=1/(1+x+.48*x*x+.235*x*x*x),ch=cur-goal,tmp=(vel+w*ch)*dt;return [goal+(ch+tmp)*e,(vel-w*tmp)*e];};
+function updateCamera(dt){if(cameraMode!=='ots'||!g.p){cameraShift=camMid=0;camVel=camMidVel=0;return;}
+  const T=CFG.camFollowTime/2;[camMid,camMidVel]=damp(camMid,camMidVel,camGoal(),T,dt);[cameraShift,camVel]=damp(cameraShift,camVel,camMid,T,dt);}
+let GL=null; // set by the 3D presentation layer when Three.js + WebGL are up; null = 2D rendering
+const g={}; let prev=0,ptr=null,shotPointer=null;const taps=new Map(),held=new Set();
+let simTS={t:null,scale:1};   // last sim step: frame timestamp + sim/real time ratio (shot timing, see game/shot.js)
+let PAUSED=false,winAt=0;
+const MANUAL=typeof location!=='undefined'&&location.hash==='#test'; // test hook: freeze sim, draw only
+
+// ---- src/core/dom.js ----
+'use strict';
+// DOM handles used by the game.
+const canvas=document.querySelector('#court'), c=canvas.getContext('2d'), app=document.querySelector('main');
+const scoreEl=document.querySelector('#score'), note=document.querySelector('#note'), sb=document.querySelector('#shoot'), rb=document.querySelector('#restart'), tip=document.querySelector('#tip'), md=document.querySelector('#mode'), rules=document.querySelector('#rules');
+const stickEl=document.querySelector('#stick'), ringEl=document.querySelector('#ring'), dzEl=document.querySelector('#dz'), knobEl=document.querySelector('#knob');
+const menu=document.querySelector('#menu'),resumeB=document.querySelector('#resume'),howEl=document.querySelector('#how'),menuSub=document.querySelector('#menuSub');
+
+// ---- src/game/flow.js ----
+'use strict';
+// Match flow: new game, lineups, checks, dead balls, live changes of possession, passes, teammate picks.
+function fresh(mode='game'){ptr=null;taps.clear();hideStick();Object.assign(g,{mode,deadTurn:0,drill:{stops:0,buckets:0,cuts:0},score:[0,0],active:false,win:false,msg:TEXT.msg.intro(), possession:0, carry:0, control:0,target:null,flight:null,shot:null,turn:0,wait:0,ready:0,goFlash:0,clock:CFG.shotClock,think:0,boost:null,canBurst:0,stick:null,windup:null,mustClear:false,kicked:false,pressureDone:false,pickedUp:false,cutHold:0,cutT:0,cutFx:null,cPrev:null});lineup(mode==='drill'?1:0);renderHud();}
+function lineup(team){g.recov=null;g.possession=team;g.carry=team*3;g.control=0;g.target=null;g.flight=null;g.shot=null;shotPointer=null;g.boost=null;g.canBurst=0;g.clock=CFG.shotClock;g.think=0;g.windup=null;g.mustClear=false;g.kicked=false;g.pressureDone=false;g.ready=CFG.readyTime;g.goFlash=0;g.pickedUp=false;g.cutHold=0;g.cutT=0;g.cutFx=null;g.cPrev=null;g.rCutHold=0;g.obsV={x:0,y:0};g.obsFor=-1;g.aPrev=null;g.dPrev=null;g.dLast=null;g.drv=null;g.cv={x:0,y:0};g.p=Array.from({length:6},(_,i)=>{const z=bases[i%3],shift=i<3&&team===1||i>=3&&team===0;return {x:z.x,y:z.y-(shift?CFG.defenseStartUp:0),team:Math.floor(i/3),off:g.mode==='drill'&&i%3!==0};});}
+function reset(mode='game'){fresh(mode);g.active=true;g.msg=mode==='drill'?TEXT.msg.drillStart:TEXT.msg.check(0);renderHud();}
+// Dead-ball check (presentation of the Ready window): the carrier's matchup holds the ball at the top, then tosses it in. Catch = g.ready hits 0.
+function checkPhase(){if(!(g.ready>0)||g.wait||g.win)return null;const e=CFG.readyTime-g.ready,hold=CFG.checkHold,checker=g.carry<3?g.carry+3:g.carry-3;if(g.p[checker].off)return null;
+  return {checker,handler:g.carry,toss:e>hold,k:e<=hold?0:Math.min(1,(e-hold)/(CFG.readyTime-hold))};}
+// Dead ball (make / violation): pause, then a check-ball lineup (see checkPhase).
+function next(msg,points=0){let t=g.possession;if(g.mode==='drill'){if(points)g.drill.buckets++;else g.drill.stops++;}else if(points)g.score[t]+=points;g.msg=msg;g.shot=null;shotPointer=null;g.flight=null;g.target=null;g.boost=null;g.windup=null;g.pickedUp=false;if(g.mode!=='drill'&&g.score[t]>=CFG.winScore){g.win=true;g.msg=TEXT.msg.win(t);}else{g.turn++;g.wait=CFG.deadBallPause;}g.deadTurn++;killIfStale();renderHud();}
+// Live change (rebound / steal): no pause, players stay where they are, new offense must clear the arc.
+function liveFlip(team,idx,msg){const changed=team!==g.possession;g.possession=team;g.carry=idx;if(team===0)g.control=idx;g.target=null;g.flight=null;g.shot=null;shotPointer=null;g.boost=null;g.canBurst=0;g.windup=null;g.clock=CFG.shotClock;g.think=0;g.kicked=false;g.pressureDone=false;g.pickedUp=false;g.cutHold=0;g.cutT=0;g.rCutHold=0;g.turn++;g.mustClear=changed&&dist(g.p[idx],h)<arc+COURT.clearPad;g.msg=msg+(g.mustClear?TEXT.msg.mustClear:'');killIfStale();renderHud();}
+const live=()=>g.active&&!g.win&&!g.wait&&!g.ready;
+function pick(i){if(!live()||g.flight||g.shot||i<0||i>2)return;if(g.possession===1){switchDef(i);return;}if(i===g.carry){g.target=null;return;}if(g.target===i){pass(i);return;}g.target=i;g.msg=TEXT.msg.passConfirm;renderHud();}
+function switchDef(i){if(!g.active||g.win||g.wait||i<0||i>2||g.p[i].off)return;g.control=i;g.boost=null;}
+function pass(i){g.pickedUp=false;g.rCutHold=0;const p=g.p[g.carry];g.flight={kind:'pass',x:p.x,y:p.y,to:i,elapsed:0};g.target=null;g.boost=null;g.msg=g.possession===0?TEXT.msg.passBlue:TEXT.msg.passRed;g.think=0;renderHud();}
+const nextPoss=()=>g.mode==='drill'?1:1-g.possession, gestPoss=()=>g.wait>0&&!g.win?nextPoss():g.possession;
+
+// ---- src/game/rebounds.js ----
+'use strict';
+// Missed shots: deterministic landing spot, then the best-placed player on either team catches it.
+function rebLanding(f){const o={x:f.ox,y:f.oy},range=dist(o,h),d=range||1,ux=(o.x-h.x)/d,uy=(o.y-h.y)/d;   // from the rim back toward the shooter
+  if(range<=CFG.rebShortRange)return {kind:'short',x:h.x+ux*CFG.rebShortDist,y:h.y+Math.abs(uy)*CFG.rebShortDist};
+  const L=Math.min(CFG.rebLongMax,range*CFG.rebLongFrac);return {kind:'long',x:clamp(h.x-ux*L,BND.minX,BND.maxX),y:clamp(h.y+Math.abs(uy)*L,BND.minY,BND.maxY)};}   // long: mirrored to the far side
+function rebCost(i,L){const p=g.p[i];let c=dist(p,L);
+  if(L.kind==='short'&&dist(p,L)<=CFG.rebShortArea&&dist(p,h)<=dist(L,h))c-=CFG.rebInsideBonus;            // inside position, only in the short-board area
+  const len=dist(p,L)||1,ux=(L.x-p.x)/len,uy=(L.y-p.y)/len;
+  if(g.p.some(o=>{if(o.off||o.team===p.team)return false;const t=(o.x-p.x)*ux+(o.y-p.y)*uy;return t>0&&t<len&&Math.abs((o.x-p.x)*uy-(o.y-p.y)*ux)<CFG.rebBlockLane;}))c+=CFG.rebBlockPenalty; // an opponent BETWEEN you and the spot
+  return c;}
+function rebound(msg,f){if(g.mode==='drill'){next(TEXT.msg.stopped(msg));return;}const L=rebLanding(f),def=1-g.possession;
+  const i=[0,1,2,3,4,5].filter(i=>!g.p[i].off).map(i=>({i,c:rebCost(i,L),d:g.p[i].team===def?0:1})).sort((a,b)=>a.c-b.c||a.d-b.d||a.i-b.i)[0].i,t=g.p[i].team;
+  g.target=null;g.msg=msg;g.rebL=L;g.flight={kind:'reb',sx:h.x,sy:h.y,x:h.x,y:h.y,elapsed:0,duration:CFG.rebTime,team:t,to:i,msg:TEXT.msg.rebound(msg,t,t===g.possession)};renderHud();} // possession flips (or stays) on the catch
+
+// ---- src/game/shot.js ----
+'use strict';
+// Blue shooting: window size from distance + contest (windowFor), hold/release timing on the sim clock, shot class, post-shot recovery.
+// A release is a make exactly when |meter position - center| <= half-width (meter position = hold seconds / CFG.meterTime).
+function shotBand(range){const a=CFG.shotNearDist,c=CFG.shotMaxRange;if(range<=a)return CFG.shotWinNear;if(range<=arc)return CFG.shotWinNear+(CFG.shotWinMid-CFG.shotWinNear)*(range-a)/(arc-a);if(range<=c)return CFG.shotWinMid+(CFG.shotWinDeep-CFG.shotWinMid)*(range-arc)/(c-arc);const P=[[c,CFG.shotWinDeep],...CFG.heaveBand];for(let i=1;i<P.length;i++)if(range<=P[i][0])return P[i-1][1]+(P[i][1]-P[i-1][1])*(range-P[i-1][0])/(P[i][0]-P[i-1][0]);return P[P.length-1][1];}
+function contestOf(p){const L=dist(p,h)||1,ux=(h.x-p.x)/L,uy=(h.y-p.y)/L;let best=0;for(const o of g.p){if(o.off||o.team===p.team)continue;const rx=o.x-p.x,ry=o.y-p.y,d=Math.hypot(rx,ry)||1e-6,prox=clamp((CFG.contestRange-d)/(CFG.contestRange-CFG.contestFullDist),0,1);if(!prox)continue;
+  const cs=(rx*ux+ry*uy)/d,w=cs>=0?CFG.contestSide+(1-CFG.contestSide)*cs**1.5:CFG.contestSide*(1+cs);best=Math.max(best,w*prox);}return best;} // opponents only; teammates never contest
+function pressureBy(p,o){if(!o||o.off||o.team===p.team)return 0;const L=dist(p,h)||1,ux=(h.x-p.x)/L,uy=(h.y-p.y)/L,rx=o.x-p.x,ry=o.y-p.y,d=Math.hypot(rx,ry)||1e-6,prox=clamp((CFG.contestRange-d)/(CFG.contestRange-CFG.contestFullDist),0,1),cs=(rx*ux+ry*uy)/d;return prox*(cs>=0?CFG.contestSide+(1-CFG.contestSide)*cs**1.5:CFG.contestSide*(1+cs));}
+function windowFor(p,cls){let nearest=Math.min(...g.p.filter(o=>o.team!==p.team&&!o.off).map(o=>dist(o,p))),range=dist(p,h);const pressure=contestOf(p),far=range>CFG.shotMaxRange,cutoff=!far&&g.possession===0&&g.pickedUp&&p===g.p[g.carry]&&pressureBy(p,g.p[g.carry+3])>=CFG.cutContestPressure;
+  const moving=cls==='pull'||cls==='fade',tier=far?'heave':cutoff?'cutoff':pressure>=CFG.contestedPressure?'contested':'open';return {center:CFG.shotCenter,moving,width:Math.max(CFG.shotWinMin,shotBand(range)*(1-CFG.contestShrink*pressure)*(moving?(1-CFG.movingJumperPenalty)*(1-CFG.moveContestStack*pressure):1)*(cutoff?CFG.cutoffMult:1)),nearest,range,pressure,far,cutoff,tier,label:TEXT.tier[tier],band:TEXT.band[range<=CFG.shotNearDist?'close':range<arc?'mid':'deep']};}
+const qText=q=>q.cutoff||q.far?q.label:q.label+TEXT.sep+q.band;
+const qCol=q=>q.far||q.cutoff?COLORS.cues.qCut:q.tier==='contested'?COLORS.cues.qCont:COLORS.cues.qOpen;
+// Shot timing on the SIM clock with sub-frame precision: hold = sim time accumulated since the press, minus the part of the first step before the press,
+// plus the part of the current step before the release (from event timestamps, scaled by the last step's sim/real ratio). Exact at full frame rate.
+const evTS=ts=>typeof ts==='number'&&simTS.t!=null&&Math.abs(ts-simTS.t)<CFG.timestampMaxSkewMs?ts:null;
+const subFrame=ts=>{const v=evTS(ts);return v==null?0:clamp((v-simTS.t)/1000*simTS.scale,0,CFG.maxStep);};
+function holdTime(s,ts){return Math.max(0,s.time-(s.pressOff||0)+subFrame(ts));}
+function beginShot(ts){if(sb.disabled||g.shot)return;const a=g.p[g.carry],v=g.cv||{x:0,y:0},sp=Math.hypot(v.x,v.y),dx=h.x-a.x,dy=h.y-a.y,d=Math.hypot(dx,dy)||1,dot=sp?(v.x*dx+v.y*dy)/(sp*d):0;
+  const moving=!g.pickedUp&&sp>=CFG.gatherMinSpeed,cls=!moving?'planted':dot>=CFG.forwardDot?(d<=CFG.layupRange&&sp>=CFG.layupMinSpeed?'layup':'pull'):'fade';
+  g.shot={time:0,cls,mv:moving?{x:v.x*CFG.gatherCarry,y:v.y*CFG.gatherCarry}:null,drift:0,pressOff:subFrame(ts),press:{x:a.x,y:a.y,sp:+sp.toFixed(1),dot:+dot.toFixed(2),d:+d.toFixed(1),picked:!!g.pickedUp}};g.target=null;g.boost=null;}
+function recovCap(){const r=g.recov,L=CFG.landTime,v1=Math.max(r.v,CFG.landCap);if(r.t<L)return r.v+(v1-r.v)*(r.t/L);const k=clamp((r.t-L)/CFG.recoverTime,0,1);return v1+(CFG.stickMaxSpeed-v1)*k*k*(3-2*k);}
+const clsText=c=>TEXT.cls[c]||'';
+function fire(ts){if(!g.shot)return;const time=holdTime(g.shot,ts),cls=g.shot.cls;{const s=g.shot,T=CFG.gatherTime,m=s.mv;g.recov={i:g.control,t:0,v:m?Math.hypot(m.x,m.y)*Math.pow(1-Math.min(T,s.time)/T,2):0};}g.shot=null;let p=g.p[g.carry], q=windowFor(p,cls),r=time/CFG.meterTime;g.pickedUp=false;g.rCutHold=0;const far=q.far,make=Math.abs(r-q.center)<=q.width,why=TEXT.why.miss(r<q.center,q.tier);
+g.flight={kind:'shot',x:p.x,y:p.y,ox:p.x,oy:p.y,elapsed:0,duration:CFG.shotFlightTime,make,why,points:q.range>=arc?CFG.pointsOutside:CFG.pointsInside,r,w:q.width,c:q.center,meterR:g.meterR,meterWin:g.meterWin};g.meterR=null;g.meterWin=null;g.msg=TEXT.msg.shotUp;renderHud();}
+
+// ---- src/game/ai.js ----
+'use strict';
+// Red reads: corner kick-out, beaten on-ball defender, cutoffs (both directions), outlets, windup + release.
+const laneFor=()=>g.turn%CFG.laneFlipEvery===CFG.laneFlipAt?-1:1, weakIdx=l=>l>0?4:5, strongIdx=l=>l>0?5:4, cornerSpot=l=>({x:l>0?CFG.cornerInset:W-CFG.cornerInset,y:CFG.cornerY});
+function cornerRead(){const l=laneFor(),wi=weakIdx(l),spot=cornerSpot(l),p=g.p[wi],car=g.p[g.carry],blues=g.p.slice(0,3).filter(o=>!o.off);
+  const nearest=Math.min(...blues.map(o=>dist(o,p))),laneGap=Math.min(...blues.map(o=>segDist(o,car,p,CFG.laneSkip))),arrived=dist(p,spot)<=CFG.cornerArriveDist;
+  return {wi,spot,arrived,nearest,laneGap,cornerOpen:arrived&&nearest>CFG.cornerOpenDist,open:g.mode!=='drill'&&g.possession===1&&g.carry!==wi&&arrived&&nearest>CFG.cornerOpenDist&&laneGap>CFG.laneClearDist};}
+function onBallBeaten(){const a=g.p[g.carry],d=g.p[g.carry-3],L=dist(a,h)||1,ux=(h.x-a.x)/L,uy=(h.y-a.y)/L,rx=d.x-a.x,ry=d.y-a.y,along=rx*ux+ry*uy,lat=Math.abs(rx*uy-ry*ux);
+  return !(along>CFG.beatAlongMin&&along<L+CFG.beatAlongPad&&lat<CFG.beatLateral&&Math.hypot(rx,ry)<CFG.beatDist);}
+function cutCheck(a,tgt,dt){const c=g.p[g.control],L=dist(a,tgt);if(L<CFG.cutMinLen||c.off){g.cutHold=0;return false;}const ux=(tgt.x-a.x)/L,uy=(tgt.y-a.y)/L,rx=c.x-a.x,ry=c.y-a.y,along=rx*ux+ry*uy,lat=Math.abs(rx*uy-ry*ux);
+  const pc=g.cPrev||c,slide=Math.abs((c.x-pc.x)*uy-(c.y-pc.y)*ux)/Math.max(dt,1e-6);
+  if(along>CFG.cutAlongMin&&along<CFG.cutAlongMax&&lat<CFG.cutLateral&&slide<=CFG.cutSetSpeed)g.cutHold+=dt;else g.cutHold=0;return g.cutHold>=CFG.cutHold-1e-9;}
+function bestOutlet(){const a=g.p[g.carry],blues=g.p.slice(0,3).filter(o=>!o.off);let best=null,bd=CFG.cutPassOpenDist;for(const i of [3,4,5]){const p=g.p[i];if(i===g.carry||p.off)continue;const near=Math.min(...blues.map(o=>dist(o,p))),gap=Math.min(...blues.map(o=>segDist(o,a,p,CFG.laneSkip)));if(near>bd&&gap>CFG.laneClearDist){bd=near;best=i;}}return best;}
+function redCutCheck(dt){const a=g.p[g.carry],d=g.p[g.carry+3],dp=g.dLast||g.dPrev,v=g.drv;if(!v||!dp||d.off||!(dt>0)){g.rCutHold=0;return false;}
+  const sp=Math.hypot(a.x-g.aPrev.x,a.y-g.aPrev.y)/dt,blocked=sp<CFG.blockedSpeed;if(!blocked&&sp<CFG.driveMinSpeed){g.rCutHold=0;return false;} // blocked = pushing into the defender
+  const ux=v.ux,uy=v.uy,rx=d.x-a.x,ry=d.y-a.y,along=rx*ux+ry*uy,lat=Math.abs(rx*uy-ry*ux),slide=Math.abs((d.x-dp.x)*uy-(d.y-dp.y)*ux)/dt;
+  if(along>CFG.cutAlongMin&&along<CFG.cutAlongMax&&lat<CFG.cutLateral&&slide<=CFG.cutSetSpeed)g.rCutHold+=dt;else g.rCutHold=0;return g.rCutHold>=CFG.cutHold-1e-9;}
+function startWindup(corner,msg){g.windup={t:0,need:corner?CFG.cornerWindup:CFG.shotWindup,corner};g.msg=msg;renderHud();}
+function aiRelease(){const corner=g.windup.corner;g.windup=null;let p=g.p[g.carry],q=windowFor(p);const open=q.nearest>CFG.contestDist,inRange=q.range<CFG.aiMakeRange,make=open&&inRange;
+g.flight={kind:'shot',x:p.x,y:p.y,ox:p.x,oy:p.y,elapsed:0,duration:CFG.shotFlightTime,make,why:!inRange?TEXT.why.tooFar:corner?TEXT.why.closedOut:TEXT.why.contested,points:q.range>=arc?CFG.pointsOutside:CFG.pointsInside,open,tag:corner&&make?TEXT.msg.openCornerTag:''};g.msg=open?TEXT.msg.redShootsOpen:TEXT.msg.redShootsContested;renderHud();}
+
+// ---- src/game/update.js ----
+'use strict';
+// One simulation step of dt seconds. The only place game state advances.
+function update(dt){if(!g.active||g.win)return;killIfStale();
+if(g.wait){g.wait=Math.max(0,g.wait-dt);if(!g.wait){lineup(nextPoss());g.msg=g.mode==='drill'?TEXT.msg.nextRep:TEXT.msg.check(g.possession);killIfStale();renderHud();}return;}
+if(g.ready){g.ready=Math.max(0,g.ready-dt);if(!g.ready){g.goFlash=CFG.goFlash;g.msg=TEXT.msg.live;renderHud();}return;}
+g.goFlash=Math.max(0,g.goFlash-dt);if(g.cutFx){g.cutFx.t-=dt;if(g.cutFx.t<=0)g.cutFx=null;}const cc=g.p[g.control];g.cPrev={x:cc.x,y:cc.y};if(g.possession===0){const ca=g.p[g.carry],cr=g.p[g.carry+3];g.aPrev={x:ca.x,y:ca.y};g.dPrev={x:cr.x,y:cr.y};if(g.obsFor!==g.carry){g.obsFor=g.carry;g.obsV={x:0,y:0};g.cv={x:0,y:0};g.rCutHold=0;g.dLast=null;}}
+g.clock-=dt;if(g.clock<=0&&!g.flight&&!g.windup){next(TEXT.msg.shotClock);return;}g.think+=dt;g.canBurst=Math.max(0,g.canBurst-dt);if(g.shot){g.shot.time+=dt;if(g.shot.time>CFG.shotAutoFire)fire();}
+const a=g.p[g.carry];
+if(g.recov){if(g.recov.i!==g.control||g.recov.t>CFG.landTime+CFG.recoverTime)g.recov=null;else g.recov.t+=dt;}
+{g.drv=null;const sv=ptr&&!ptr.dead&&g.stick?g.stick:keyVec();if(sv&&!(g.possession===0&&(g.shot||g.pickedUp))){const {dx,dy}=sv,d=Math.hypot(dx,dy);if(d>CFG.stickDead){if(g.possession===0)g.drv={ux:dx/d,uy:dy/d}; // same stick model on offense and defense
+  const m=clamp((d-CFG.stickDead)/(CFG.stickRadius-CFG.stickDead),0,1)**CFG.stickCurve,v=(g.recov&&g.recov.i===g.control?Math.min(CFG.stickMaxSpeed*m,recovCap()):CFG.stickMaxSpeed*m)*dt,p=g.p[g.control],nx=clamp(p.x+dx/d*v,BND.minX,BND.maxX),ny=clamp(p.y+dy/d*v,BND.minY,BND.maxY);
+  if(g.possession!==0||!g.p.slice(3).some(o=>!o.off&&Math.hypot(o.x-nx,o.y-ny)<CFG.bodyRadius&&dist(o,p)>Math.hypot(o.x-nx,o.y-ny))){p.x=nx;p.y=ny;}}}}
+if(g.possession===0&&g.shot&&g.shot.mv){const s=g.shot,m=s.mv,a2=g.p[g.carry];   // gather momentum: decays, capped, blocked by bodies/lines, never steered
+  const T=CFG.gatherTime,t0=s.mt||0,t1=Math.min(T,s.time),D=t=>1-Math.pow(1-t/T,3),v0=Math.hypot(m.x,m.y);s.mt=t1;   // smooth ease-out: exact distance between t0 and t1
+  if(t0>=T||s.drift>=CFG.gatherMaxDist||!v0)s.mv=null;else{const L0=v0*T/3*(D(t1)-D(t0));let sx=m.x/v0*L0,sy=m.y/v0*L0,L=L0;if(s.drift+L>CFG.gatherMaxDist){const k=(CFG.gatherMaxDist-s.drift)/L;sx*=k;sy*=k;L*=k;}
+    const nx=a2.x+sx,ny=a2.y+sy,inB=nx>=BND.minX&&nx<=BND.maxX&&ny>=BND.minY&&ny<=BND.maxY,blk=g.p.slice(3).some(o=>!o.off&&Math.hypot(o.x-nx,o.y-ny)<CFG.bodyRadius&&dist(o,a2)>Math.hypot(o.x-nx,o.y-ny));
+    if(!inB||blk)s.mv=null;else{a2.x=nx;a2.y=ny;s.drift+=L;}}}
+if(g.possession===0&&g.aPrev&&dt>0){const ka=Math.min(1,dt*CFG.handlerVelSmooth);g.cv=g.cv||{x:0,y:0};g.cv.x+=((a.x-g.aPrev.x)/dt-g.cv.x)*ka;g.cv.y+=((a.y-g.aPrev.y)/dt-g.cv.y)*ka;}else if(g.possession!==0)g.cv={x:0,y:0};
+if(g.possession===0&&g.aPrev&&dt>0){const k=Math.min(1,dt/CFG.redReadLag);g.obsV.x+=((a.x-g.aPrev.x)/dt-g.obsV.x)*k;g.obsV.y+=((a.y-g.aPrev.y)/dt-g.obsV.y)*k;}
+if(g.possession===0&&g.mustClear&&dist(a,h)>=arc+COURT.clearPad){g.mustClear=false;g.msg=TEXT.msg.clearedBlue;renderHud();}
+if(!g.flight){const l=laneFor(),wi=weakIdx(l),spot=cornerSpot(l),beat=g.possession===1&&onBallBeaten();
+for(let i=0;i<3;i++){
+let oi=g.possession*3+i,off=g.p[oi],def=g.p[(1-g.possession)*3+i];if(off.off)continue;
+if(off!==a){if(g.possession===1&&oi===wi&&!g.mustClear)stepTo(off,spot.x,spot.y,CFG.cornerCutSpeed*dt);else{let z=bases[i];stepTo(off,z.x,z.y-CFG.swayUp+CFG.swayAmp*Math.sin(g.think*CFG.swayRate+i*CFG.swayPhase+g.turn),CFG.offBallSpeed*dt);}}
+if(g.possession===1&&i===g.control)continue;
+if(off===a){let d=dist(h,off)||1,bx=(h.x-off.x)/d,by=(h.y-off.y)/d;if(g.possession===0&&g.obsV){const v=g.obsV,vs=Math.hypot(v.x,v.y);if(vs>CFG.driveMinSpeed){const mx=v.x/vs,my=v.y/vs;if(mx*bx+my*by>CFG.redShadeMinDot){const w=CFG.redShade;bx=bx*(1-w)+mx*w;by=by*(1-w)+my*w;const n=Math.hypot(bx,by)||1;bx/=n;by/=n;}}}stepTo(def,off.x+bx*CFG.onBallGap,off.y+by*CFG.onBallGap,(g.possession===1&&g.kicked&&oi===wi?CFG.aiCloseoutSpeed:CFG.onBallSpeed)*dt);}
+else if(g.possession===1&&oi===wi&&!g.mustClear&&beat&&dist(a,h)<CFG.helpRange){stepTo(def,a.x+(h.x-a.x)*CFG.helpDepth,a.y+(h.y-a.y)*CFG.helpDepth,CFG.helpSpeed*dt);} // help only when the ball is beating its man
+else if(dist(a,h)<CFG.nailRange&&Math.abs(off.x-a.x)<CFG.nailWidth&&i===(a.x<h.x?1:2)){stepTo(def,a.x+(off.x-a.x)*CFG.nailDepth,a.y-CFG.nailUp,CFG.nailSpeed*dt);}
+else{let d=dist(h,off)||1;stepTo(def,off.x+(h.x-off.x)*CFG.denyGap/d,off.y+(h.y-off.y)*CFG.denyGap/d,CFG.denySpeed*dt);}
+}
+if(g.possession===0&&!g.pickedUp&&!g.shot&&redCutCheck(dt)){const d=g.p[g.carry+3];g.pickedUp=true;g.rCutHold=0;g.goFlash=0;g.cutFx={x:(a.x+d.x)/2,y:Math.min(a.y,d.y)-LAYOUT.cutFx.rise,t:CFG.cutFx};g.msg=TEXT.msg.blueCutOff;renderHud();}
+if(g.possession===0){const cr=g.p[g.carry+3];g.dLast={x:cr.x,y:cr.y};}
+if(g.possession===1){
+  if(g.windup){g.windup.t+=dt;if(g.windup.t>=g.windup.need)aiRelease();}
+  else if(g.mustClear){const d=dist(a,h)||1,k=(arc+CFG.clearMargin)/d;stepTo(a,h.x+(a.x-h.x)*k,h.y+(a.y-h.y)*k,CFG.clearSpeed*dt);if(dist(a,h)>=arc+COURT.clearPad){g.mustClear=false;g.think=0;g.msg=TEXT.msg.clearedRed;renderHud();}}
+  else if(g.pickedUp){g.cutT+=dt;if(g.cutT>=CFG.cutReact){const o=bestOutlet();if(o!==null){if(o===wi)g.kicked=true;g.pickedUp=false;pass(o);g.msg=TEXT.msg.redOutlet;renderHud();}else{g.pickedUp=false;startWindup(false,TEXT.msg.redForced);}}}
+  else if(!(g.carry===wi&&g.kicked)){const tgt=beat?{x:h.x+l*CFG.beatenDrive.dx,y:CFG.beatenDrive.y}:{x:h.x+l*CFG.attackDrive.dx,y:CFG.attackDrive.y};
+    if(cutCheck(a,tgt,dt)){const c=g.p[g.control];g.pickedUp=true;g.cutT=0;g.cutHold=0;g.drill.cuts++;g.goFlash=0;g.cutFx={x:(a.x+c.x)/2,y:Math.min(a.y,c.y)-LAYOUT.cutFx.rise,t:CFG.cutFx};g.msg=TEXT.msg.redCutOff;renderHud();}
+    else{stepTo(a,tgt.x,tgt.y,CFG.redDriveSpeed*dt);const rd=cornerRead();
+    if(g.think>=CFG.attackTime&&g.think<CFG.aiShotTime&&dist(a,h)<CFG.attackRange&&rd.open){g.kicked=true;pass(wi);g.msg=TEXT.msg.redKick;renderHud();}
+    else if(beat&&dist(a,h)<CFG.finishRange)startWindup(false,TEXT.msg.redBeat);
+    else if(!g.pressureDone&&g.carry===3&&g.think>CFG.pressureCheck){g.pressureDone=true;if(windowFor(a).nearest<CFG.pressureDist&&!g.p[strongIdx(l)].off)pass(strongIdx(l));}
+    else if(g.think>CFG.aiShotTime)startWindup(false,TEXT.msg.redPullUp);}}}
+}else{let f=g.flight;f.elapsed+=dt;if(f.kind==='pass'){let p=g.p[f.to];stepTo(f,p.x,p.y,CFG.passSpeed*dt);const thief=f.elapsed>CFG.stealGrace?g.p.findIndex(o=>!o.off&&o.team!==g.possession&&dist(o,f)<CFG.stealRadius):-1;if(thief>=0){liveFlip(1-g.possession,thief,g.possession?TEXT.msg.blueSteal:TEXT.msg.redSteal);}else if(dist(p,f)<CFG.catchRadius){g.flight=null;g.carry=f.to;if(g.possession===0)g.control=f.to;g.msg=g.possession?TEXT.msg.redCatch:TEXT.msg.blueCatch;g.think=0;g.pickedUp=false;g.cutT=0;g.cutHold=0;killIfStale();if(g.possession===1&&g.kicked&&f.to===weakIdx(laneFor()))startWindup(true,TEXT.msg.cornerCatch);renderHud();}}
+else if(f.kind==='reb'){const p=g.p[f.to],tx=p.x+CFG.handOffset.x,ty=p.y+CFG.handOffset.y,k=clamp(f.elapsed/f.duration,0,1);f.x=f.sx+(tx-f.sx)*k;f.y=f.sy+(ty-f.sy)*k-CFG.rebArc*Math.sin(k*Math.PI);if(k===1)liveFlip(f.team,f.to,f.msg);}
+else{let k=clamp(f.elapsed/f.duration,0,1);f.x=f.ox+(h.x-f.ox)*k;f.y=f.oy+(h.y-f.oy)*k-CFG.shotArc*Math.sin(k*Math.PI);if(k===1){const t=g.possession;if(f.make)next(TEXT.msg.scores(f.tag||'',t,f.points),f.points);else rebound(TEXT.msg.misses(f.why,t),f);}}}}
+
+// ---- src/render/draw2d.js ----
+'use strict';
+// 2D canvas layer: always drawn on top (overlays, labels, shot meter, HUD line). When the 3D layer is off it also
+// draws the court, players and ball (2D fallback). Sizes: LAYOUT (src/config/layout.js). Colors: COLORS.
+const circle=(x,y,r)=>{c.beginPath();c.arc(x,y,r,0,2*Math.PI);};
+function checkBall2D(ck){const A=g.p[ck.checker],B=g.p[ck.handler],K=LAYOUT.check,d=Math.hypot(B.x-A.x,B.y-A.y)||1,ax=A.x+(B.x-A.x)/d*K.lead,ay=A.y+(B.y-A.y)/d*K.lead;if(!ck.toss)return {x:ax,y:ay};
+  return {x:ax+(B.x+CFG.handOffset.x-ax)*ck.k,y:ay+(B.y+CFG.handOffset.y-ay)*ck.k-K.arc*Math.sin(Math.PI*ck.k)};}
+function label(text,x,y,font,fill,stroke,strokeW){c.font=font;c.textAlign='center';if(stroke){c.lineWidth=strokeW;c.strokeStyle=stroke;c.strokeText(text,x,y);}c.fillStyle=fill;c.fillText(text,x,y);c.textAlign='left';}
+function draw(){
+const K2=COLORS.court2d,CU=COLORS.cues,Lc=LAYOUT.court,F=LAYOUT.fonts,LN=COURT.lines;
+if(GL)c.clearRect(0,0,W,H);else{c.fillStyle=K2.floor;c.fillRect(0,0,W,H);c.strokeStyle=K2.grain;c.lineWidth=1;for(let i=0;i<W;i+=Lc.grainStep){c.beginPath();c.moveTo(i,0);c.lineTo(i,H);c.stroke();}}
+// stick zone hint
+if(g.active&&!g.win&&!(ptr&&!ptr.dead)){const r=canvas.getBoundingClientRect();if(r.width){const zx=clamp((innerWidth*CFG.stickZoneW-r.left)*W/r.width,0,W),zy=H*CFG.stickZoneTop;c.fillStyle=COLORS.stick.zone;c.fillRect(0,zy,zx,H-zy);c.fillStyle=COLORS.stick.zoneText;c.font=F.medium;c.fillText(TEXT.canvas.zone,LAYOUT.zoneText.x,H-LAYOUT.zoneText.bottom);}}
+const view=cameraView(),cameraTransformed=GL&&cameraMode!=='original';if(cameraTransformed){c.save();c.transform(view.sx,0,0,view.sy,view.tx,view.ty);}
+// court lines (2D) / clear-the-arc highlight (both)
+if(!GL){c.strokeStyle=K2.lines;c.lineWidth=Lc.lineW;c.strokeRect(...LN.outer);c.strokeRect(...LN.lane);if(g.mustClear&&!g.wait){c.strokeStyle=CU.clear;c.lineWidth=Lc.clearLineW;}c.beginPath();c.arc(h.x,h.y,arc,0,Math.PI);c.stroke();c.strokeStyle=K2.lines;c.lineWidth=Lc.lineW;c.beginPath();c.arc(LN.ft.x,LN.ft.y,LN.ft.r,0,Math.PI);c.stroke();}
+else if(g.mustClear&&!g.wait){c.strokeStyle=CU.clear;c.lineWidth=Lc.clearLineW;c.beginPath();c.arc(h.x,h.y,arc,0,Math.PI);c.stroke();}
+if(!GL){c.strokeStyle=K2.board;c.lineWidth=Lc.boardLineW;c.beginPath();c.moveTo(LN.board[0],LN.board[2]);c.lineTo(LN.board[1],LN.board[2]);c.stroke();c.strokeStyle=K2.rim;c.lineWidth=Lc.rimLineW;circle(h.x,h.y,LN.rimR);c.stroke();}
+// Red corner read
+if(g.active&&!g.win&&!g.wait&&g.mode!=='drill'&&g.possession===1&&g.carry!==cornerRead().wi&&!(g.flight&&g.flight.kind==='pass'&&g.kicked)){const rd=cornerRead(),Lk=LAYOUT.corner,col=rd.cornerOpen?CU.open:CU.covered;c.strokeStyle=col;c.lineWidth=Lk.lineW;c.setLineDash(Lk.dash);circle(rd.spot.x,rd.spot.y,Lk.r);c.stroke();c.setLineDash([]);c.fillStyle=col;c.font=F.small;c.textAlign='center';c.fillText(rd.cornerOpen?TEXT.canvas.open:TEXT.canvas.corner,rd.spot.x+(rd.spot.x<h.x?Lk.labelDx:-Lk.labelDx),rd.spot.y+Lk.labelDy);c.textAlign='left';}
+// pass aim
+if(g.target!==null){const P=LAYOUT.passLane,a=g.p[g.carry],b=g.p[g.target],angle=Math.atan2(b.y-a.y,b.x-a.x),x=b.x-P.stopShort*Math.cos(angle),y=b.y-P.stopShort*Math.sin(angle);c.strokeStyle=CU.lane;c.lineWidth=P.lineW;c.setLineDash(P.dash);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(x,y);c.stroke();c.setLineDash([]);c.fillStyle=CU.lane;c.beginPath();c.moveTo(x,y);c.lineTo(x-P.head*Math.cos(angle-P.headAngle),y-P.head*Math.sin(angle-P.headAngle));c.lineTo(x-P.head*Math.cos(angle+P.headAngle),y-P.head*Math.sin(angle+P.headAngle));c.fill();}
+const Wu=LAYOUT.windup;
+if(g.windup){const s=g.p[g.carry],open=windowFor(s).nearest>CFG.contestDist,col=open?CU.open:CU.contest;c.strokeStyle=col;c.lineWidth=Wu.lineW;c.setLineDash(Wu.dash);circle(s.x,s.y+Wu.ringDy,CFG.contestDist);c.stroke();c.setLineDash([]);}
+// 2D players
+if(!GL){const Pl=LAYOUT.player;g.p.forEach((p,i)=>{if(p.off)return;const a=i===g.control; c.fillStyle=K2.shadow;c.beginPath();c.ellipse(p.x,p.y+Pl.shadowDy,Pl.shadowRx,Pl.shadowRy,0,0,7);c.fill();if(a||g.target===i){c.strokeStyle=a?CU.controlRing:CU.targetRing;c.lineWidth=Pl.ringW;circle(p.x,p.y+Pl.ringDy,Pl.ringR);c.stroke();}c.fillStyle=p.team?COLORS.team2d.red:COLORS.team2d.blue;c.fillRect(p.x-Pl.bodyW/2,p.y+Pl.bodyDy,Pl.bodyW,Pl.bodyH);circle(p.x,p.y+Pl.headDy,Pl.headR);c.fill();});}
+if(g.windup){const s=g.p[g.carry],open=windowFor(s).nearest>CFG.contestDist,col=open?CU.open:CU.contest;c.strokeStyle=col;c.lineWidth=Wu.arcW;c.beginPath();c.arc(s.x,s.y+Wu.arcDy,Wu.arcR,-Math.PI/2,-Math.PI/2+2*Math.PI*clamp(g.windup.t/g.windup.need,0,1));c.stroke();c.fillStyle=col;c.font=F.medium;c.textAlign='center';c.fillText(g.windup.corner?TEXT.canvas.closeOut:TEXT.canvas.shooting,clamp(s.x,Wu.labelClamp,W-Wu.labelClamp),s.y+Wu.labelDy);c.textAlign='left';}
+if(g.flight&&g.flight.kind==='shot'&&g.possession===1&&'open' in g.flight){const As=LAYOUT.aiShot,s=g.p[g.carry],col=g.flight.open?CU.open:CU.contest;c.strokeStyle=col;c.lineWidth=As.lineW;circle(s.x,s.y+As.dy,As.r);c.stroke();c.fillStyle=col;c.font=F.medium;c.textAlign='center';c.fillText(g.flight.open?TEXT.canvas.open:TEXT.canvas.contested,clamp(s.x,As.labelClamp,W-As.labelClamp),s.y+As.labelDy);c.textAlign='left';}
+// 2D ball
+const Bl=LAYOUT.ball;
+if(!GL&&!g.wait&&!g.win&&checkPhase()){const q=checkBall2D(checkPhase());c.fillStyle=K2.ball;circle(q.x,q.y,Bl.r);c.fill();c.strokeStyle=K2.ballLine;c.lineWidth=Bl.outlineW;c.stroke();}
+else if(!GL&&!g.wait&&!g.win){const a=g.flight||g.p[g.carry],up=!g.flight&&g.pickedUp,cd=g.possession===0?g.p[g.carry+3]:g.p[g.control],dl=Math.hypot(a.x-cd.x,a.y-cd.y)||1,ox=g.flight?0:up?(a.x-cd.x)/dl*Bl.pickedDist:CFG.handOffset.x,oy=g.flight?0:up?(a.y-cd.y)/dl*Bl.pickedDist+Bl.pickedDy:CFG.handOffset.y;c.fillStyle=K2.ball;circle(a.x+ox,a.y+oy,Bl.r);c.fill();c.strokeStyle=K2.ballLine;c.lineWidth=Bl.outlineW;c.stroke();}
+// shot meter: dark track, ONLY the exact hittable interval green (true width), ticks outside tiny windows
+if(g.shot){const M=LAYOUT.meter,MC=COLORS.meter,a=g.p[g.carry],s=windowFor(a,g.shot.cls),x=clamp(a.x+M.dx,M.minX,W-M.rightPad),y=clamp(a.y+M.dy,M.minY,H-M.bottomPad);c.fillStyle=MC.frame;c.fillRect(x-M.frame,y-M.frame,M.w+2*M.frame,M.h+2*M.frame);
+  {const gx=x+M.w*(s.center-s.width),gw=2*M.w*s.width,hard=s.far||s.cutoff||gw<M.hardMinPx;c.fillStyle=hard?MC.trackHard:MC.track;c.fillRect(x,y,M.w,M.h);
+   c.fillStyle=MC.green;c.fillRect(gx,y,gw,M.h);
+   if(hard){const tl=gx-M.tickGap-M.tickW,tr=gx+gw+M.tickGap;c.fillStyle=MC.tick;c.fillRect(tl,y-M.tickH,M.tickW,M.tickH);c.fillRect(tr,y-M.tickH,M.tickW,M.tickH);c.fillRect(tl,y+M.h,M.tickW,M.tickH);c.fillRect(tr,y+M.h,M.tickW,M.tickH);}}
+  {const ht=holdTime(g.shot,typeof performance!=='undefined'?performance.now():null);g.meterR=ht/CFG.meterTime;g.meterWin=[s.center,s.width];c.fillStyle=MC.marker;c.fillRect(x+clamp(ht/CFG.meterTime,0,1)*M.w-(M.markerW-1)/2,y-M.frame,M.markerW,M.h+2*M.frame);}
+  label(qText(s)+clsText(g.shot.cls),x+M.w/2,y+M.labelDy,F.small,qCol(s),MC.labelStroke,M.labelStroke);}
+else if(g.active&&!g.win&&!g.wait&&!g.ready&&g.possession===0&&!g.flight&&!g.mustClear){const Q=LAYOUT.cue,a=g.p[g.carry],s=windowFor(a);label(qText(s),clamp(a.x,Q.clampX,W-Q.clampX),a.y+Q.dy,F.small,qCol(s),CU.cueStroke,Q.stroke);}
+{const ck=checkPhase();if(g.active&&ck){const K=LAYOUT.check,A=g.p[ck.checker],B=g.p[ck.handler],x=clamp((A.x+B.x)/2+K.labelDx,K.labelClampX,W-K.labelClampX),y=clamp(Math.min(A.y,B.y)+K.labelDy,K.labelMinY,H-K.labelBottom);c.globalAlpha=ck.toss?1-ck.k*K.fadeTo:1;label(TEXT.canvas.check,x,y,F.check,CU.check,CU.checkInk,K.stroke);c.globalAlpha=1;}}
+if(g.cutFx&&!g.wait&&!g.shot){const X=LAYOUT.cutFx,k=clamp(g.cutFx.t/CFG.cutFx,0,1),x=clamp(g.cutFx.x,X.clampX,W-X.clampX),y=clamp(g.cutFx.y,X.minY,H-X.bottom);c.globalAlpha=Math.min(1,k*X.fade);c.strokeStyle=CU.cut;c.lineWidth=X.lineW;circle(g.cutFx.x,g.cutFx.y+X.rise,X.ringR+X.ringGrow*(1-k));c.stroke();label(TEXT.canvas.cutOff,x,y,F.cut,CU.cut,CU.cutInk,X.stroke);c.globalAlpha=1;}
+if(cameraTransformed)c.restore();
+c.fillStyle=K2.hudText;c.font=F.hud;c.fillText(TEXT.hud.ballClock(g.possession,Math.ceil(Math.max(0,g.clock))),LAYOUT.hudText.x,LAYOUT.hudText.y);   // screen-space HUD line
+}
+
+// ---- src/ui/theme.js ----
+'use strict';
+// Feeds COLORS.ui to CSS as custom properties: COLORS.ui.shootOn -> var(--shootOn) in src/styles.css.
+function applyTheme(){const r=document.documentElement;if(!r||!r.style)return;for(const [k,v] of Object.entries(COLORS.ui))r.style.setProperty('--'+k,v);}
+
+// ---- src/ui/hud.js ----
+'use strict';
+// HUD: score line, rules subtitle, buttons, note, tip. Plus applyText(): fills static page text from TEXT.
+function renderHud(){const drill=g.mode==='drill';scoreEl.innerHTML=drill?TEXT.hud.drillScore(g.drill.stops,g.drill.buckets):TEXT.hud.gameScore(g.score[0],g.score[1]);rules.textContent=drill?TEXT.hud.rulesDrill:TEXT.hud.rulesGame();sb.classList.toggle('hide',!g.active||drill);md.textContent=!g.active?TEXT.btn.drill:drill?TEXT.btn.threeOnThree:TEXT.btn.drillShort;note.textContent=g.msg;sb.disabled=!g.active||g.win||g.wait>0||g.ready>0||g.possession!==0||!!g.flight||g.mustClear;sb.textContent=g.possession===0?(g.mustClear?TEXT.btn.clearIt:TEXT.btn.holdToShoot):TEXT.btn.defending;rb.textContent=g.win?TEXT.btn.rematch:g.active?(drill?TEXT.btn.restartDrill:TEXT.btn.restart):TEXT.btn.startGame;tip.textContent=drill&&g.active?TEXT.tips.drill:!g.active||g.win?TEXT.tips.idle:gestPoss()===0?TEXT.tips.off:TEXT.tips.def;}
+function applyText(){const q=s=>document.querySelector(s),set=(s,t)=>{const e=q(s);if(e)e.textContent=t;};
+  document.title=TEXT.title+' v'+CFG.version;set('#gameName',TEXT.gameName);set('#menuTitle',TEXT.gameName);set('#menuSub',TEXT.menu.idle());set('#rules',TEXT.hud.rulesGame());
+  set('#resume',TEXT.btn.resume);set('#restart',TEXT.btn.startGame);set('#mode',TEXT.btn.drill);set('#howBtn',TEXT.btn.howTo);set('#shoot',TEXT.btn.holdToShoot);set('#gfx',TEXT.gfx.prefix+TEXT.gfx.loading);
+  const mb=q('#menuBtn');if(mb){mb.textContent=TEXT.btn.menu;if(mb.setAttribute)mb.setAttribute('aria-label',TEXT.btn.menuAria);}if(canvas.setAttribute)canvas.setAttribute('aria-label',TEXT.aria.court);
+  const ul=q('#how ul');if(ul)ul.innerHTML=TEXT.howTo().map(([b,t])=>'<li><b>'+b+'</b> '+t+'</li>').join('');}
+
+// ---- src/input/input.js ----
+'use strict';
+// Touch, mouse and keyboard.
+// ONE floating stick for offense and defense: touch in the lower-left zone plants it at that point; slide = move (proportional); lift/cancel = stop.
+// Taps (on the court, or a quick still touch in the zone): offense = aim / confirm pass; defense = switch. A tap that travels is a drag: nothing.
+// Two touches at once are fine: one stick + one tap, each tracked by pointer id.
+const stickStale=p=>!g.active||g.win||p.dt!==g.deadTurn||(!g.wait&&p.ctrl!==g.control);   // never steer a different player
+const tapStale=p=>!g.active||g.win||p.dt!==g.deadTurn||p.turn!==g.turn||p.poss!==g.possession||p.carry!==g.carry||p.ctrl!==g.control; // never fire a stale action
+function killIfStale(){if(ptr&&!ptr.dead&&stickStale(ptr)){ptr.dead=true;g.stick=null;hideStick();}for(const t of taps.values())if(tapStale(t))t.dead=true;}
+function showStick(x,y,dx,dy){const Rr=CFG.stickRadius,d=Math.hypot(dx,dy),k=d>Rr?Rr/d:1;stickEl.style.display='block';stickEl.style.left=x+'px';stickEl.style.top=y+'px';knobEl.style.left=(dx*k)+'px';knobEl.style.top=(dy*k)+'px';}
+function hideStick(){if(stickEl&&stickEl.style)stickEl.style.display='none';}
+function styleStick(){const s=(el,d)=>{el.style.width=el.style.height=d+'px';};s(ringEl,CFG.stickRadius*2);s(dzEl,CFG.stickDead*2);s(knobEl,CFG.stickKnob);const st=stickEl.style;st.setProperty('--ring',COLORS.stick.ring);st.setProperty('--fill',COLORS.stick.fill);st.setProperty('--knob',COLORS.stick.knob);}
+function inZone(e){const r=canvas.getBoundingClientRect();return e.clientX<innerWidth*CFG.stickZoneW&&e.clientY>r.top+r.height*CFG.stickZoneTop;}
+// Where player i is DRAWN, in CSS px inside the court canvas: feet + head. 3D: real projection of the current camera. 2D: the 2D sprite.
+function bodyScreen(i,b){if(GL&&GL.hitCss)return GL.hitCss(i);const p=g.p[i],kx=b.width/W,ky=b.height/H,L=LAYOUT.player;return {feet:[p.x*kx,(p.y+L.bodyDy+L.bodyH)*ky],head:[p.x*kx,(p.y+L.headDy-L.headR)*ky]};}
+// Tap -> teammate, in screen space, same rules for every camera. Reach = within CFG.tapHitCss of the drawn body (feet-to-head line).
+// Overlaps: a teammate beats the ball handler; the aimed teammate keeps a confirm tap unless another is clearly (tapAimKeep) closer.
+// Near-misses never cancel the aim; only a tap clearly away from everyone does (unchanged two-tap aim + confirm).
+function tapAt(e,offense){const b=canvas.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom){if(offense)g.target=null;return;}
+  const x=e.clientX-b.left,y=e.clientY-b.top,R=CFG.tapHitCss;
+  const all=[0,1,2].filter(i=>!g.p[i].off).map(i=>{const s=bodyScreen(i,b);return {i,d:segDist({x,y},{x:s.feet[0],y:s.feet[1]},{x:s.head[0],y:s.head[1]})};}),hit=all.filter(o=>o.d<=R).sort((a,c)=>a.d-c.d);
+  let i;
+  if(hit.length){i=hit[0].i;if(offense){const mates=hit.filter(o=>o.i!==g.carry);if(mates.length)i=mates[0].i;
+      const aimed=hit.find(o=>o.i===g.target);if(aimed&&i!==aimed.i&&hit.find(o=>o.i===i).d>aimed.d-CFG.tapAimKeep)i=aimed.i;}}
+  g.lastTap={x:+x.toFixed(1),y:+y.toFixed(1),hits:hit.map(o=>[o.i,+o.d.toFixed(1)]),pick:i??null};   // diagnostics (tests / debugging)
+  if(offense){if(i!==undefined)pick(i);else if(!all.some(o=>o.d<=R*CFG.tapMissKeep))g.target=null;}else if(i!==undefined)switchDef(i);}
+function doTap(p,e){if(p.poss===0){if(p.liveAtDown&&live())tapAt(e,true);}else tapAt(e,false);}
+function keyVec(){let x=0,y=0;for(const k of held){const v=CFG.keys.move[k];if(v){x+=v[0];y+=v[1];}}const d=Math.hypot(x,y);return d?{dx:x/d*CFG.stickRadius,dy:y/d*CFG.stickRadius}:null;}
+app.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button'))return;if(!g.active||g.win)return;
+  const kind=(!ptr||ptr.dead)&&inZone(e)?'stick':e.target===canvas?'tap':null;if(!kind)return;
+  try{app.setPointerCapture(e.pointerId);}catch(_){}
+  const p={id:e.pointerId,kind,sx:e.clientX,sy:e.clientY,t0:e.timeStamp,dt:g.deadTurn,ctrl:g.wait?0:g.control,poss:g.possession,turn:g.turn,carry:g.carry,liveAtDown:live(),moved:false,dead:false};
+  if(kind==='stick'){ptr=p;g.stick={dx:0,dy:0};showStick(e.clientX,e.clientY,0,0);}else taps.set(e.pointerId,p);if(e.cancelable)e.preventDefault();});
+app.addEventListener('pointermove',e=>{killIfStale();
+  if(ptr&&ptr.id===e.pointerId){if(ptr.dead)return;const dx=e.clientX-ptr.sx,dy=e.clientY-ptr.sy;if(Math.hypot(dx,dy)>CFG.stickDead)ptr.moved=true;g.stick={dx,dy};showStick(ptr.sx,ptr.sy,dx,dy);return;}
+  const t=taps.get(e.pointerId);if(t&&Math.hypot(e.clientX-t.sx,e.clientY-t.sy)>CFG.tapMaxPx)t.moved=true;});
+const cancelPtr=e=>{if(ptr&&ptr.id===e.pointerId){ptr=null;g.stick=null;hideStick();}taps.delete(e.pointerId);};
+app.addEventListener('pointercancel',cancelPtr);app.addEventListener('lostpointercapture',cancelPtr);
+app.addEventListener('pointerup',e=>{
+  if(ptr&&ptr.id===e.pointerId){const p=ptr;ptr=null;g.stick=null;hideStick();if(!p.dead&&!stickStale(p)&&!p.moved&&e.timeStamp-p.t0<=CFG.tapMaxMs&&!tapStale(p))doTap(p,e);return;}
+  const t=taps.get(e.pointerId);if(!t)return;taps.delete(e.pointerId);if(t.dead||t.moved||tapStale(t)||Math.hypot(e.clientX-t.sx,e.clientY-t.sy)>CFG.tapMaxPx)return;doTap(t,e);});
+sb.onpointerdown=e=>{if(sb.disabled||PAUSED)return;sb.setPointerCapture(e.pointerId);shotPointer=e.pointerId;beginShot(e.timeStamp);};sb.onpointerup=e=>{if(e.pointerId===shotPointer){shotPointer=null;fire(e.timeStamp);}};sb.onpointercancel=()=>{shotPointer=null;g.shot=null;};rb.onclick=()=>reset(g.active?g.mode:'game');md.onclick=()=>reset(!g.active?'drill':g.mode==='drill'?'game':'drill');
+addEventListener('keydown',e=>{if(PAUSED)return;if(e.target===rb&&e.key===CFG.keys.shoot)return;if(CFG.keys.move[e.key]){e.preventDefault();held.add(e.key);}else if(CFG.keys.pass.includes(e.key)&&!e.repeat)pick(CFG.keys.pass.indexOf(e.key));else if(e.key===CFG.keys.shoot){e.preventDefault();if(!e.repeat)beginShot(e.timeStamp);}});
+addEventListener('keyup',e=>{held.delete(e.key);if(PAUSED)return;if(e.key===CFG.keys.shoot&&g.shot){e.preventDefault();fire(e.timeStamp);}});addEventListener('blur',()=>held.clear());
+
+// ---- src/ui/menu.js ----
+'use strict';
+// Pause menu / start menu (presentation + input hygiene only).
+function cancelInputs(){g.recov=null;ptr=null;g.stick=null;hideStick();taps.clear();held.clear();g.shot=null;shotPointer=null;}   // an open menu never leaves a held stick, tap or Shoot hold behind
+function renderMenu(){resumeB.classList.toggle('hide',!g.active||g.win);menuSub.textContent=!g.active?TEXT.menu.idle():g.win?g.msg:g.mode==='drill'?TEXT.menu.pausedDrill(g.drill.stops,g.drill.buckets):TEXT.menu.pausedGame(g.score[0],g.score[1]);}
+function openMenu(){PAUSED=true;cancelInputs();renderHud();renderMenu();menu.classList.remove('hide');}
+function closeMenu(){PAUSED=false;menu.classList.add('hide');howEl.classList.add('hide');try{localStorage.setItem(CFG.storageHowto,'1');}catch(_){}}
+function winMenu(t){if(!g.win){winAt=0;return;}if(PAUSED)return;if(!winAt)winAt=t+CFG.winMenuDelayMs;else if(t>=winAt)openMenu();}
+const bindTap=(el,fn)=>{let t=0;el.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return;t=Date.now();fn();});el.onclick=()=>{if(Date.now()-t<CFG.ghostClickMs)return;fn();};};
+const rbGo=rb.onclick,mdGo=md.onclick;
+bindTap(document.querySelector('#menuBtn'),openMenu);bindTap(resumeB,closeMenu);bindTap(document.querySelector('#howBtn'),()=>howEl.classList.toggle('hide'));
+bindTap(rb,()=>{rbGo();closeMenu();});bindTap(md,()=>{mdGo();closeMenu();});
+
+const cameraButton=document.querySelector('#cameraMode');
+function showCamera(){cameraButton.textContent='Camera: '+({original:'Original',lower:'Slightly Lower',ots:'Centered Over-the-Shoulder'})[cameraMode];}
+bindTap(cameraButton,()=>{const modes=['original','lower','ots'];cameraMode=modes[(modes.indexOf(cameraMode)+1)%modes.length];try{localStorage.setItem('wgn-camera-mode',cameraMode);}catch(_){}showCamera();});
+showCamera();
+
+// ---- src/main.js ----
+'use strict';
+// Frame loop + boot. Loaded last.
+function tick(t){if(!MANUAL&&!PAUSED){const rd=(t-prev)/1000,sd=Math.min(CFG.maxStep,rd);update(sd);simTS={t,scale:rd>0?sd/rd:1};updateCamera(Math.min(.05,Math.max(0,rd)));}prev=t;draw();if(GL)GL.frame(PAUSED||MANUAL);winMenu(t);requestAnimationFrame(tick);}
+applyTheme();applyText();
+styleStick();fresh();requestAnimationFrame(tick);
+{let seen=false;try{seen=!!localStorage.getItem(CFG.storageHowto);}catch(_){}openMenu();if(!seen)howEl.classList.remove('hide');}   // start menu; controls shown once, replayable
+</script>
+<script>
+// ---- src/render/gl3d.js ----
+'use strict';
+// ===== 3D presentation layer (Three.js r128). READS game state only; the sim stays authoritative. =====
+// Camera: fixed orthographic, pitched VIS.pitchDeg down. Ground point (gx,gy) sits exactly where the 2D game draws it;
+// a point at height hh is placed so it still projects onto its game screen position (see G()).
+const gfx=t=>{const e=document.getElementById('gfx');if(e)e.textContent=TEXT.gfx.prefix+t;};
+function startGL(){if(typeof THREE==='undefined'||GL)return false;try{GL=makeGL();document.getElementById('stage').classList.add('gl');gfx(TEXT.gfx.on(THREE.REVISION));return true;}catch(e){console.warn('3D unavailable, using 2D:',e&&e.message);GL=null;gfx(TEXT.gfx.noWebGL);return false;}}
+function stopGL(){gfx(TEXT.gfx.lost);const st=document.getElementById('stage');st.classList.remove('gl');const cv=document.getElementById('gl');if(cv)cv.style.display='none';GL=null;}
+(function load3D(){let done=false;const s=document.createElement('script');s.src=VIS.threeURL;s.crossOrigin='anonymous';s.referrerPolicy='no-referrer';
+  const fail=why=>{if(done)return;done=true;gfx(TEXT.gfx.libFail(why));console.warn('Three.js not loaded ('+why+'): 2D fallback');};
+  s.onload=()=>{if(done)return;done=true;startGL();};s.onerror=()=>fail('error');setTimeout(()=>fail('timeout'),VIS.loadTimeout);document.head.appendChild(s);})();
+function makeGL(){
+  const T=THREE,C=COLORS.scene,st=document.getElementById('stage'),cv=document.createElement('canvas');cv.id='gl';
+  const renderer=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:false,powerPreference:'high-performance'}); // throws without WebGL
+  st.insertBefore(cv,canvas);renderer.setPixelRatio(Math.min(VIS.maxPixelRatio,window.devicePixelRatio||1));
+  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();stopGL();});
+  const pitch=VIS.pitchDeg*Math.PI/180,sinP=Math.sin(pitch),cosP=Math.cos(pitch);
+  const G=(x,y,hh=0)=>new T.Vector3(x,hh,(y+hh*cosP)/sinP);   // projects to game screen (x,y) at height hh
+  const scene=new T.Scene();scene.background=new T.Color(C.asphalt);
+  const cam=new T.OrthographicCamera(-W/2,W/2,H/2,-H/2,1,4000),tgt=new T.Vector3(W/2,0,(H/2)/sinP);
+  cam.position.set(tgt.x,1500*sinP,tgt.z+1500*cosP);cam.up.set(0,1,0);cam.lookAt(tgt);
+  scene.add(new T.HemisphereLight(C.sky,C.ground,.62));const sun=new T.DirectionalLight(C.light,.95);sun.position.set(-520,300,140);scene.add(sun);
+  const mats={};const M=(col,opt={})=>{const k=col+JSON.stringify(opt);return mats[k]||(mats[k]=new T.MeshPhongMaterial(Object.assign({color:col,flatShading:true,shininess:5},opt)));};
+  // --- court: one textured plane drawn with the same geometry as the 2D court
+  const tc=document.createElement('canvas'),S=4;tc.width=W*S;tc.height=H*S;{const x=tc.getContext('2d');x.scale(S,S);let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+    x.fillStyle=C.walk;x.fillRect(0,0,W,H);                                           // sidewalk / apron outside the court
+    x.fillStyle=C.grass;for(let i=0;i<70;i++){const gx=rnd()<.5?rnd()*7:W-rnd()*7,gy=rnd()*H;x.globalAlpha=.35+rnd()*.4;x.fillRect(gx,gy,1+rnd()*2,1.5+rnd()*3);}x.globalAlpha=1;
+    x.strokeStyle=C.walkJoint;x.lineWidth=.6;for(let yy=12;yy<H;yy+=46){x.beginPath();x.moveTo(0,yy);x.lineTo(9,yy);x.moveTo(W-9,yy);x.lineTo(W,yy);x.stroke();}
+    x.fillStyle=C.asphalt;x.fillRect(8,30,W-16,H-36);                                // asphalt slab
+    for(let i=0;i<26;i++){x.globalAlpha=.10+rnd()*.12;x.fillStyle=rnd()<.5?C.asphaltWarm:C.patch;x.beginPath();x.ellipse(15+rnd()*(W-30),40+rnd()*(H-50),14+rnd()*40,8+rnd()*24,rnd()*3,0,7);x.fill();}
+    x.globalAlpha=.55;x.fillStyle=C.patch;x.fillRect(300,300,46,30);x.fillRect(40,250,30,22);x.globalAlpha=1;                   // old patch jobs
+    x.fillStyle=C.speck;for(let i=0;i<3200;i++){x.globalAlpha=.2+rnd()*.35;x.fillRect(8+rnd()*(W-16),30+rnd()*(H-36),.5+rnd(),.5+rnd());}x.globalAlpha=1;
+    x.strokeStyle=C.crack;x.lineWidth=.7;x.globalAlpha=.45;[[22,360,8],[372,60,7],[330,372,6],[30,90,6]].forEach(([cx,cy,n])=>{x.beginPath();x.moveTo(cx,cy);for(let k=0;k<n;k++){cx+=(rnd()-.5)*22;cy+=(rnd()-.5)*16;x.lineTo(cx,cy);}x.stroke();});x.globalAlpha=1;
+    x.globalAlpha=.55;x.fillStyle=C.paint;x.fillRect(...COURT.lines.lane);x.globalAlpha=1;                                             // faded lane paint
+    x.strokeStyle=C.line;x.lineWidth=2.2;x.lineCap='butt';const K=COURT.lines,lines=()=>{x.strokeRect(...K.outer);x.strokeRect(...K.lane);x.beginPath();x.arc(h.x,h.y,arc,0,Math.PI);x.stroke();x.beginPath();x.arc(K.ft.x,K.ft.y,K.ft.r,0,Math.PI);x.stroke();};
+    lines();   // lines stay crisp; wear is drawn as small asphalt flecks over them
+    x.fillStyle=C.asphalt;for(let i=0;i<260;i++){x.globalAlpha=.35+rnd()*.35;const t=rnd();let px,py;
+      if(t<.55){const a=rnd()*Math.PI;px=h.x+Math.cos(a)*arc;py=h.y+Math.sin(a)*arc;}else if(t<.8){px=K.outer[0]+rnd()*K.outer[2];py=rnd()<.5?K.outer[1]:K.outer[1]+K.outer[3];}else{px=rnd()<.5?K.lane[0]:K.lane[0]+K.lane[2];py=K.lane[1]+rnd()*K.lane[3];}x.fillRect(px-.8,py-.8,.7+rnd()*1.2,.7+rnd()*1.2);}x.globalAlpha=1;}
+  const tex=new T.CanvasTexture(tc);tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  const floor=new T.Mesh(new T.PlaneGeometry(W,H/sinP),new T.MeshLambertMaterial({map:tex}));floor.rotation.x=-Math.PI/2;floor.position.set(W/2,0,(H/2)/sinP);scene.add(floor);
+  // --- neighborhood dressing outside the playable area: chain-link fence behind the baseline, a corner light pole
+  {const fc=document.createElement('canvas');fc.width=64;fc.height=64;const x=fc.getContext('2d');x.strokeStyle=C.fenceWire;x.lineWidth=2;for(let k=-64;k<128;k+=16){x.beginPath();x.moveTo(k,0);x.lineTo(k+64,64);x.moveTo(k+64,0);x.lineTo(k,64);x.stroke();}
+    const ft=new T.CanvasTexture(fc);ft.wrapS=ft.wrapT=T.RepeatWrapping;ft.repeat.set(W/14,4);const fz=6/sinP,fh=58;
+    const mesh=new T.Mesh(new T.PlaneGeometry(W,fh),new T.MeshBasicMaterial({map:ft,transparent:true,depthWrite:false,side:T.DoubleSide,color:C.fence}));mesh.position.set(W/2,fh/2,fz);scene.add(mesh);
+    for(let px=4;px<=W;px+=58){const post=new T.Mesh(new T.CylinderGeometry(1.1,1.1,fh+4,5),M(C.post));post.position.set(px,(fh+4)/2,fz);scene.add(post);}
+    const rail=new T.Mesh(new T.BoxGeometry(W,1.6,1.6),M(C.post));rail.position.set(W/2,fh+3,fz);scene.add(rail);
+    const lp=new T.Mesh(new T.CylinderGeometry(1.6,2.2,150,6),M(C.lamp));lp.position.set(14,75,8/sinP);scene.add(lp);}
+  // --- hoop (rim registered to the game rim at (h.x,h.y))
+  const rimC=G(h.x,h.y,VIS.rimH);
+  const rim=new T.Mesh(new T.TorusGeometry(9,1.2,6,18),M(C.rim));rim.rotation.x=Math.PI/2;rim.position.copy(rimC);scene.add(rim);
+  const net=new T.Mesh(new T.CylinderGeometry(8.6,5.4,10,10,1,true),new T.MeshBasicMaterial({color:C.net,wireframe:true,transparent:true,opacity:.75}));net.position.set(rimC.x,rimC.y-5.5,rimC.z);scene.add(net);
+  const bz=rimC.z-11,board=new T.Mesh(new T.BoxGeometry(36,23,1.6),M(C.board));board.position.set(rimC.x,VIS.rimH+9,bz);scene.add(board);
+  const sq=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(13,10,.2)),new T.LineBasicMaterial({color:C.boardLine}));sq.position.set(rimC.x,VIS.rimH+5,bz+.9);scene.add(sq);
+  const edge=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(36,23,1.6)),new T.LineBasicMaterial({color:C.boardLine}));edge.position.copy(board.position);scene.add(edge);
+  const poleBase=new T.Vector3(rimC.x,0,14/sinP),ph=VIS.rimH+16,pole=new T.Mesh(new T.CylinderGeometry(2.2,2.6,ph,8),M(C.pole));pole.position.set(poleBase.x,ph/2,poleBase.z);scene.add(pole);
+  {const a=new T.Vector3(rimC.x,ph-2,poleBase.z),b=new T.Vector3(rimC.x,VIS.rimH+9,bz-1),L=a.distanceTo(b),arm=new T.Mesh(new T.BoxGeometry(3,3,L),M(C.pole));arm.position.copy(a).lerp(b,.5);arm.lookAt(b);scene.add(arm);}
+  // --- one shared modular low-poly body
+  const box=(w,hh,d,col,taper)=>{const gm=new T.BoxGeometry(w,hh,d);if(taper){const p=gm.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)<0){p.setX(i,p.getX(i)*taper[0]);p.setZ(i,p.getZ(i)*taper[1]);}gm.computeVertexNormals();}return new T.Mesh(gm,M(col));};
+  const numTex=n=>{const c2=document.createElement('canvas');c2.width=c2.height=64;const x=c2.getContext('2d');x.fillStyle=C.num;x.font='900 44px system-ui,Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(String(n),32,36);const t=new T.CanvasTexture(c2);return t;};
+  const players=[0,1,2,3,4,5].map(i=>{
+    const ro=ROSTER[i],team=i<3?0:1,jer=team?C.red:C.blue,skin=C.skin[ro.skin];
+    const root=new T.Group(),hips=new T.Group();root.add(hips);hips.position.y=26;
+    const shorts=box(12.6,7.5,7.6,jer,[1.05,1.05]);shorts.position.y=-2.6;hips.add(shorts);
+    const legs=[-1,1].map(sd=>{const hip=new T.Group();hip.position.set(sd*3.3,0,0);hips.add(hip);
+      const sl=box(5.4,6.5,5.6,jer);sl.position.y=-3.2;hip.add(sl);const th=box(4.1,11,4.3,skin,[.9,.9]);th.position.y=-5.5;hip.add(th);
+      const knee=new T.Group();knee.position.y=-11;hip.add(knee);const sh=box(3.6,11,3.8,skin,[.85,.85]);sh.position.y=-5.5;knee.add(sh);
+      const sock=box(3.9,4.4,4.1,C.sock);sock.position.y=-9;knee.add(sock);
+      const ankle=new T.Group();ankle.position.y=-11;knee.add(ankle);const up=box(5.8,3.4,10.2,jer);up.position.set(0,-1.6,1.9);ankle.add(up);
+      const sole=box(6.4,1.7,11.4,C.sole);sole.position.set(0,-3.4,2);ankle.add(sole);return {hip,knee,ankle};});
+    const spine=new T.Group();hips.add(spine);
+    const chest=box(14.6,17,7.6,jer,[.82,.86]);chest.position.y=9;spine.add(chest);
+    const nf=new T.Mesh(new T.PlaneGeometry(6.4,6.4),new T.MeshBasicMaterial({map:numTex(ro.jersey),transparent:true}));nf.position.set(0,9.6,3.95);spine.add(nf);
+    const nb=nf.clone();nb.position.set(0,10.6,-3.95);nb.rotation.y=Math.PI;spine.add(nb);
+    const nk=box(3.4,3.4,3.4,skin);nk.position.y=18.6;spine.add(nk);
+    const head=new T.Group();head.position.y=24.2;spine.add(head);const hd=box(6.6,8,7,skin,[.86,.86]);head.add(hd);
+    [-1,1].forEach(sd=>{const e=box(1.2,.7,.3,C.eye);e.position.set(sd*1.5,.9,3.55);head.add(e);const ear=box(1,2,1.6,skin);ear.position.set(sd*3.5,0,0);head.add(ear);});
+    const nose=box(1,1.6,1,C.nose);nose.position.set(0,-.4,3.8);head.add(nose);
+    if(ro.hair===0){const top=box(7.2,2.4,7.6,C.hair);top.position.y=3.6;head.add(top);const bk=box(7.2,4.5,1.4,C.hair);bk.position.set(0,1.4,-3.5);head.add(bk);}
+    else{[[0,4.6,0],[2.4,4,1.4],[-2.4,4,1.4],[2.6,4.2,-1.6],[-2.6,4.2,-1.6],[0,4.4,-2.8],[0,3.8,2.6],[3.3,2.2,-.6],[-3.3,2.2,-.6],[0,2.2,-3.6]].forEach(q=>{const k=new T.Mesh(new T.IcosahedronGeometry(2.1,0),M(C.hair));k.position.set(...q);head.add(k);});}
+    const arms=[-1,1].map(sd=>{const sh=new T.Group();sh.position.set(sd*8.1,15.6,0);spine.add(sh);const ua=box(3.7,10,3.9,skin,[.85,.85]);ua.position.y=-5;sh.add(ua);
+      const el=new T.Group();el.position.y=-10;sh.add(el);const fa=box(3.3,9,3.5,skin,[.85,.85]);fa.position.y=-4.5;el.add(fa);const hand=box(3.5,3.6,2.8,skin);hand.position.y=-10.4;el.add(hand);return {sh,el,hand};});
+    const blob=new T.Mesh(new T.CircleGeometry(10.5,18),new T.MeshBasicMaterial({color:C.shadow,transparent:true,opacity:.3,depthWrite:false}));blob.rotation.x=-Math.PI/2;blob.position.y=.15;scene.add(blob);
+    root.scale.setScalar(VIS.scale);scene.add(root);
+    return {i,root,hips,spine,head,legs,arms,blob,yaw:team?0:Math.PI,ph:0,dp:i*.7,prev:null,sp:0,vx:0,vy:0,tw:0,hw:0,pose:{c:0,sw:0,out:0,up:0,fwd:0,bend:0,lean:0,hop:0,gat:0,fin:0}};});
+  // --- markers
+  const ring=(r1,r2,col,op)=>{const m=new T.Mesh(new T.RingGeometry(r1,r2,32),new T.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.y=.3;m.renderOrder=2;scene.add(m);return m;};
+  const ctrlRing=ring(11,14.5,C.control,.95),tgtRing=ring(11,13.5,C.target,.9);
+  const chev=new T.Mesh(new T.ConeGeometry(3.4,6,4),new T.MeshBasicMaterial({color:C.control,depthTest:false}));chev.rotation.x=Math.PI;chev.renderOrder=20;scene.add(chev);
+  // --- the one ball
+  const ball=new T.Group(),bm=new T.Mesh(new T.IcosahedronGeometry(5.6,1),M(C.ball,{shininess:12}));ball.add(bm);
+  [0,1].forEach(k=>{const s2=new T.Mesh(new T.TorusGeometry(5.65,.38,4,18),M(C.seam));s2.rotation[k?'y':'x']=Math.PI/2;ball.add(s2);});scene.add(ball);
+  const halo=new T.Mesh(new T.RingGeometry(6.4,7.6,20),new T.MeshBasicMaterial({color:C.halo,transparent:true,opacity:.55,depthTest:false}));halo.renderOrder=19;scene.add(halo); // faint outline keeps the ball findable in a crowd
+  const bshadow=new T.Mesh(new T.CircleGeometry(5.5,14),new T.MeshBasicMaterial({color:C.shadow,transparent:true,opacity:.35,depthWrite:false}));bshadow.rotation.x=-Math.PI/2;bshadow.position.y=.2;scene.add(bshadow);
+  // --- per-frame
+  let last=performance.now(),lastCtrl=-1,ctrlT=9,fl=null,flStart=null,flD0=1,ballPos=new T.Vector3();const v=new T.Vector3(),v2=new T.Vector3();
+  const lerpA=(a,b,k)=>{let d=((b-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return a+d*k;};
+  const yawTo=(dx,dy)=>Math.atan2(dx,dy/sinP);
+  const lay={i:-1,ok:false,rel:false,f:null,snap:null};   // layup selector, decided at gather start, shown at release
+  const clampA=(a,m)=>Math.max(-m,Math.min(m,a)),wrapA=a=>((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
+  const mix=(a,b,w)=>a+(b-a)*w;
+  function pose(P,dt){
+    const p=g.p[P.i];P.root.visible=P.blob.visible=!p.off;if(p.off)return;
+    if(P.prev&&dt>0){const vx=(p.x-P.prev.x)/dt,vy=(p.y-P.prev.y)/dt,k=Math.min(1,dt*10);P.vx+=(vx-P.vx)*k;P.vy+=(vy-P.vy)*k;}P.prev={x:p.x,y:p.y};
+    P.sp=Math.hypot(P.vx,P.vy);const snap=P.sp>400;if(snap){P.sp=0;P.vx=P.vy=0;P.tw=P.hw=0;}   // teleports (resets) are not runs: snap facing, neutral head
+    const live=g.active&&!g.win&&!g.wait,carrier=P.i===g.carry&&!g.wait,def=p.team!==g.possession&&g.active&&!g.win,offBall=!carrier&&p.team===g.possession&&g.active&&!g.win&&!g.wait;
+    const f=g.flight,shooting=carrier&&(!!g.shot||!!g.windup),follow=f&&f.kind==='shot'&&carrier&&f.elapsed<.4,passing=f&&f.kind==='pass'&&carrier&&f.elapsed<.25,
+      catching=f&&(f.kind==='pass'||f.kind==='reb')&&f.to===P.i,ck=checkPhase(),checker=ck&&ck.checker===P.i,handler=ck&&ck.handler===P.i,held=carrier&&!f&&!ck&&(g.pickedUp||!g.active);
+    const isLay=lay.i===P.i&&lay.ok,gather=isLay&&shooting,finish=isLay&&lay.rel&&!!f&&f===lay.f&&f.elapsed<.45,ready=offBall&&P.sp<VIS.offBallDrift&&!catching;
+    const t={c:checker?.05:def?VIS.crouch:carrier&&!shooting&&!held?.22:ready?.15:0,sw:Math.min(1,P.sp/90),out:def&&!checker?1:0,up:(shooting||follow)&&!isLay?1:0,fwd:checker?(ck.toss?1:.7):handler?(ck.toss?.85:.45):passing?1:catching?.85:held||gather?.7:ready?.45:0,
+      bend:shooting&&!isLay?1:0,lean:carrier&&P.sp>20?.25:0,hop:follow&&!isLay?Math.sin(Math.PI*Math.min(1,f.elapsed/.4)):0,gat:gather?1:0,fin:finish?Math.sin(Math.PI*Math.min(1,f.elapsed/.45)):0};
+    if(def)t.sw*=.55;const k=Math.min(1,dt*12);for(const key in t)P.pose[key]+=(t[key]-P.pose[key])*k;const q=P.pose;
+    // hips/feet. Every target is validated: no stale/absent ball, never your own ball, nothing closer than faceMinDist -> hold last facing.
+    const ballLive=ball.visible&&!g.wait&&!g.win,ownBall=!f&&!ck&&P.i===g.carry,bc=g.p[g.carry],mate=g.p[P.i<3?P.i+3:P.i-3],bgx=ballPos.x,bgy=ballPos.z*sinP;
+    let tx=null,ty=null;const tgtIf=(x,y)=>{if(Math.hypot(x-p.x,y-p.y)>=VIS.faceMinDist){tx=x;ty=y;}};
+    if(g.wait||g.win){}                                                                   // dead ball: hold facing
+    else if(checker){tgtIf(bc.x,bc.y);}else if(handler){tgtIf(mate.x,mate.y);}             // check: face each other
+    else if(catching&&f){tgtIf(f.x,f.y);}
+    else if(def){if(P.sp>110)tgtIf(p.x+P.vx,p.y+P.vy);else if(!mate.off)tgtIf(mate.x,mate.y);else tgtIf(bc.x,bc.y);}
+    else if(carrier){if(shooting||follow||finish||P.sp<14)tgtIf(h.x,h.y);else tgtIf(p.x+P.vx,p.y+P.vy);}
+    else if(offBall&&P.sp>=VIS.offBallDrift)tgtIf(p.x+P.vx,p.y+P.vy);
+    else if(ballLive&&!ownBall)tgtIf(bgx,bgy);
+    if(tx!==null)P.yaw=lerpA(P.yaw,yawTo(tx-p.x,ty-p.y),snap?1:Math.min(1,dt*(def?7:10)));P.yaw=wrapA(P.yaw);
+    // upper torso + head: only a visible, not-own, not-too-close ball / hoop on a gather / the pass target; else settle to neutral
+    const px=p.x,pz=p.y/sinP;let look=null;
+    if(!g.wait&&!g.win){if(carrier&&!ck){if(shooting||follow||finish)look=rimC;else if(g.target!==null)look=players[g.target].root.position;else if(passing)look=players[f.to].root.position;}
+      else if(ballLive&&!ownBall&&g.active)look=ballPos;}
+    if(look&&Math.hypot(look.x-px,look.z-pz)<VIS.lookMinDist)look=null;
+    let tw=0,hw=0;if(look){const rel=wrapA(Math.atan2(look.x-px,look.z-pz)-P.yaw);tw=clampA(rel*.45,VIS.torsoTurn);hw=clampA(rel-tw,VIS.headTurn);}
+    const rt=look?4.5+P.i*.55:VIS.settle,rh=look?7+P.i*.7:VIS.settle;P.tw+=(tw-P.tw)*Math.min(1,dt*rt);P.hw+=(hw-P.hw)*Math.min(1,dt*rh);
+    P.ph+=P.sp*dt*VIS.strideRad;P.dp+=dt*2*Math.PI*VIS.dribbleHz*(live?1:0);
+    const drift=carrier&&g.shot&&(g.shot.cls==='pull'||g.shot.cls==='fade'),stepping=Math.min(1,P.sp/50),s=Math.sin(P.ph),sw=q.sw*(.9-.3*q.c)*(drift?.65:1),wl=Math.max(q.gat,q.fin),wlL=q.gat>q.fin?wl*(1-.75*stepping):wl;
+    P.root.position.set(p.x,q.hop*7+q.fin*13,pz);P.root.rotation.y=P.yaw;P.blob.position.set(p.x,.15,pz);P.blob.scale.setScalar(VIS.scale);
+    P.hips.position.y=26-8*q.c+Math.abs(Math.cos(P.ph))*1.2*q.sw;
+    P.spine.rotation.x=.32*q.c+q.lean-.1*q.up+.3*q.gat+.12*q.fin;P.spine.rotation.y=P.tw;P.head.rotation.y=P.hw;{let fz=0,lz=0;if(drift){const fw=P.vx*Math.sin(P.yaw)+(P.vy/sinP)*Math.cos(P.yaw),sd=P.vx*Math.cos(P.yaw)-(P.vy/sinP)*Math.sin(P.yaw);fz=clampA(fw/220,.3);lz=clampA(-sd/220,.25);}P.lx=(P.lx||0)+(fz-(P.lx||0))*Math.min(1,dt*10);P.lz=(P.lz||0)+(lz-(P.lz||0))*Math.min(1,dt*10);P.spine.rotation.x+=P.lx;P.spine.rotation.z=P.lz;}
+    // layup: gather = stride step, ball at chest; finish = right-foot takeoff, left knee drive, right hand up to the rim
+    const LG=[[-.7,.9,0],[.45,.55,.3]],LF=[[-1.55,1.9,0],[.15,.1,.45]],AG=[[-1,-.5,-.15],[-1,-.5,.15]],AF=[[-.9,-.6,-.25],[-2.95,-.1,.1]];
+    P.legs.forEach((L,j)=>{const sd=j?1:-1,a=sd*s*sw*.8;let hx=-.95*q.c+a,kx=1.6*q.c+Math.max(0,sd*Math.cos(P.ph))*.9*sw,ax=-.65*q.c-.2*Math.max(0,-sd*s)*sw;
+      if(wl>.01){const wf=q.fin/(q.fin+q.gat||1),tg=[0,1,2].map(n=>mix(LG[j][n],LF[j][n],wf));hx=mix(hx,tg[0],wlL);kx=mix(kx,tg[1],wlL);ax=mix(ax,tg[2],wlL);}
+      L.hip.rotation.x=hx;L.hip.rotation.z=sd*.16*q.c;L.knee.rotation.x=kx;L.ankle.rotation.x=ax;});
+    P.arms.forEach((A,j)=>{const sd=j?1:-1,dribbler=carrier&&!f&&!held&&!ck&&!shooting&&j===1&&live;
+      let sx=-sd*s*sw*.7-.55*q.out-1.35*q.fwd-2.75*q.up,sz=sd*(.12+.72*q.out),ex=-.75*q.out-.35*q.fwd-1.1*q.bend*(1-q.hop);
+      if(dribbler){sx=-.55;sz=sd*.22;ex=-.7-.35*Math.sin(P.dp);}
+      if(wl>.01){const wf=q.fin/(q.fin+q.gat||1),tg=[0,1,2].map(n=>mix(AG[j][n],AF[j][n],wf));sx=mix(sx,tg[0],wl);ex=mix(ex,tg[1],wl);sz=mix(sz,tg[2],wl);}
+      A.sh.rotation.x=sx;A.sh.rotation.z=sz;A.el.rotation.x=ex;});
+  }
+  function frame(paused,fixedDt){   // fixedDt: test harness only (steps the sim at 1/60 per call); normal play uses real frame time
+    const now=performance.now(),dt=fixedDt||Math.min(.05,(now-last)/1000);last=now;
+    const spec=cameraSpec(),angle=spec.pitch*Math.PI/180;   // pan (cameraShift) is advanced by updateCamera() in the main loop, before the overlay draw
+    cam.zoom=spec.zoom;cam.updateProjectionMatrix();
+    const target=new T.Vector3(W/2+cameraShift,0,(H/2)/sinP);
+    cam.position.set(target.x,1500*Math.sin(angle),target.z+1500*Math.cos(angle));cam.lookAt(target);
+    if(paused){renderer.render(scene,cam);return;}   // menu open: frozen frame
+    // layup selector: decided when the gather starts (Blue holds Shoot / Red winds up) from the shooter's recent visual motion
+    const holder=(g.shot||g.windup)&&!g.wait?g.carry:-1;
+    if(holder>=0&&lay.i!==holder){const P=players[holder],p=g.p[holder],dx=h.x-p.x,dy=h.y-p.y,d=Math.hypot(dx,dy)||1,sp=Math.hypot(P.vx,P.vy),dot=sp?(P.vx*dx+P.vy*dy)/(sp*d):0;
+      Object.assign(lay,{i:holder,ok:g.shot?g.shot.cls==='layup':!g.pickedUp&&d<=VIS.layupRange&&sp>=VIS.layupMinSpeed&&dot>=VIS.layupDot,rel:false,f:null,snap:{d:+d.toFixed(1),sp:+sp.toFixed(1),dot:+dot.toFixed(2),picked:!!g.pickedUp}});}
+    if(lay.i>=0&&!lay.rel&&g.flight&&g.flight.kind==='shot'){lay.rel=true;lay.f=g.flight;}
+    if(lay.i>=0&&((lay.rel&&g.flight!==lay.f)||(!lay.rel&&holder<0&&!(g.flight&&g.flight.kind==='shot'))))Object.assign(lay,{i:-1,ok:false,rel:false,f:null});
+    players.forEach(P=>pose(P,dt));scene.updateMatrixWorld(true);
+    // controlled player: ring + chevron (pulse when control changes, e.g. on a rebound catch)
+    if(g.control!==lastCtrl){lastCtrl=g.control;ctrlT=0;}ctrlT+=dt;
+    const cp=g.p[g.control],show=!cp.off&&!g.win;ctrlRing.visible=chev.visible=show;
+    if(show){const pul=1+.55*Math.max(0,1-ctrlT/.6)*Math.abs(Math.sin(ctrlT*14));ctrlRing.position.set(cp.x,.3,cp.y/sinP);ctrlRing.scale.setScalar(pul);
+      chev.position.set(cp.x,players[g.control].root.position.y+44*VIS.scale+2*Math.sin(now/220),cp.y/sinP);chev.scale.setScalar(pul);}
+    tgtRing.visible=g.target!==null&&!g.win;if(tgtRing.visible){const tp=g.p[g.target];tgtRing.position.set(tp.x,.3,tp.y/sinP);}
+    // ball: flights continue from wherever the ball was drawn last frame; held ball rides the hands
+    const f=g.flight;ball.visible=bshadow.visible=!g.wait&&!g.win;
+    const handOf=(i,j=1)=>players[i].arms[j].hand.getWorldPosition(new T.Vector3());
+    if(f){if(f!==fl){fl=f;flStart=ballPos.clone();flD0=Math.max(1,Math.hypot(f.x-g.p[f.to??g.carry].x,f.y-g.p[f.to??g.carry].y));}
+      let end,k,arcH;if(f.kind==='pass'){end=handOf(f.to);k=1-Math.hypot(f.x-g.p[f.to].x,f.y-g.p[f.to].y)/flD0;arcH=6;}
+      else if(f.kind==='shot'){end=rimC.clone().add(new T.Vector3(0,3,0));k=f.elapsed/f.duration;arcH=lay.ok&&lay.f===f?14:40;}
+      else{end=handOf(f.to);k=f.elapsed/f.duration;arcH=22;}
+      k=Math.max(0,Math.min(1,k));ballPos.copy(flStart).lerp(end,k);ballPos.y+=arcH*Math.sin(Math.PI*k);}
+    else if(checkPhase()){fl=null;const ck=checkPhase(),A=handOf(ck.checker,0).lerp(handOf(ck.checker,1),.5),Bh=handOf(ck.handler,1);
+      if(!ck.toss)ballPos.copy(A);else{ballPos.copy(A).lerp(Bh,ck.k);ballPos.y+=10*Math.sin(Math.PI*ck.k);}}
+    else{fl=null;const P=players[g.carry],p=g.p[g.carry];
+      if(g.pickedUp||g.shot||g.windup||!g.active){const a=handOf(g.carry,0),b=handOf(g.carry,1);ballPos.copy(a).lerp(b,.5);v.set(Math.sin(P.yaw),0,Math.cos(P.yaw)).multiplyScalar(3);ballPos.add(v);if(g.shot||g.windup)ballPos.y+=4;}
+      else{const hd=handOf(g.carry,1);v.set(Math.sin(P.yaw),0,Math.cos(P.yaw)).multiplyScalar(4);ballPos.set(hd.x+v.x,0,hd.z+v.z);const db=5.6+(Math.max(6,hd.y-4)-5.6)*Math.abs(Math.cos(P.dp/2)),bl=g.goFlash>0?g.goFlash/CFG.goFlash:0;ballPos.y=db;if(bl>0){ballPos.lerp(hd,bl);}if(bl>0)P.dp=0;}}
+    ball.position.copy(ballPos);halo.visible=ball.visible;halo.position.copy(ballPos);halo.quaternion.copy(cam.quaternion);ball.rotation.x+=dt*6;bshadow.position.set(ballPos.x,.2,ballPos.z);bshadow.scale.setScalar(Math.max(.45,1-ballPos.y/120));
+    renderer.render(scene,cam);
+  }
+  const fit=()=>{const r=canvas.getBoundingClientRect();if(r.width)renderer.setSize(r.width,r.height,false);};fit();new ResizeObserver(fit).observe(st);
+  // test/diagnostic helpers (read-only): project a world point to CSS px inside the court canvas
+  const toCss=w3=>{const p=w3.clone().project(cam),r=canvas.getBoundingClientRect();return [(p.x+1)/2*r.width,(1-p.y)/2*r.height];};
+  return {frame,renderer,scene,cam,version:'three r'+T.REVISION,
+    feetCss:i=>toCss(new T.Vector3(g.p[i].x,0,g.p[i].y/sinP)),rimCss:()=>toCss(rimC),ballCss:()=>toCss(ball.position),ballWorld:()=>ball.position.clone(),
+    torsoCss:i=>toCss(players[i].spine.localToWorld(new T.Vector3(0,9,0))),visibleBalls:()=>scene.children.filter(o=>o===ball&&o.visible).length,
+    markerCss:()=>ctrlRing.visible?toCss(ctrlRing.position):null,targetCss:()=>tgtRing.visible?toCss(tgtRing.position):null,
+    bodyCss:i=>{const P=players[i],pts=[P.arms[0].sh,P.arms[1].sh,P.arms[0].hand,P.arms[1].hand].map(o=>toCss(o.getWorldPosition(new T.Vector3())));const xs=pts.map(q=>q[0]);return Math.max(...xs)-Math.min(...xs);},
+    yaw:i=>players[i].yaw,checkCss:()=>{const ck=checkPhase();return ck?toCss(ball.position):null;},
+    actors:()=>players.filter(P=>P.root.visible).length,
+    lookInfo:i=>{const P=players[i],p=g.p[i],px=p.x,pz=p.y/sinP,yw=(x,z)=>Math.atan2(x-px,z-pz),mi=i<3?i+3:i-3;
+      return {body:P.yaw,torso:P.tw,head:P.hw,headWorld:P.yaw+P.tw+P.hw,toBall:yw(ball.position.x,ball.position.z),toMate:yw(g.p[mi].x,g.p[mi].y/sinP),toHoop:yw(rimC.x,rimC.z),
+        toTarget:g.target!==null?yw(g.p[g.target].x,g.p[g.target].y/sinP):null,ready:P.pose.fwd,gat:P.pose.gat,fin:P.pose.fin,hop:P.root.position.y};},
+    hitCss:i=>{const P=players[i],r=P.root.position;return {feet:toCss(new T.Vector3(r.x,0,r.z)),head:toCss(P.head.getWorldPosition(new T.Vector3()))};},
+    layState:()=>({i:lay.i,ok:lay.ok,rel:lay.rel,snap:lay.snap}),
+    meshes:()=>{let n=0;scene.traverse(o=>{if(o.isMesh)n++;});return n;},drawCalls:()=>renderer.info.render.calls};
+}
+</script>
+</html>
