@@ -42,7 +42,7 @@ jobs:
       - run: install -D dist/who-got-next.html site/index.html
       - name: Verify current live root for preview deployment
         if: ${{ inputs.crew_cut || inputs.ots_camera || inputs.blue_five || inputs.six_lineup }}
-        run: echo "086480b8dbbee2a8f0b920f7d590d6f3f74150615f0d4d683f3c44e22d15d54c  site/index.html" | sha256sum -c
+        run: echo "ec0188a2fade8e9b2a6f25cfd6b2c6f5057d5c3fd86e001cc62ba6006920f89b  site/index.html" | sha256sum -c
       - uses: actions/checkout@v4
         if: ${{ inputs.crew_cut }}
         with:
@@ -51,7 +51,9 @@ jobs:
           persist-credentials: false
       - name: Add crew-cut preview
         if: ${{ inputs.crew_cut }}
-        run: install -D crew-preview/preview-artifact/crew-cut.html site/previews/crew-cut/index.html
+        run: |
+          install -D crew-preview/preview-artifact/crew-cut.html site/previews/crew-cut/index.html
+          echo "48b8d302cc93416ecf2ca4c96fe147a2f32582babaad78ce4d344dd8cfe2b046  site/previews/crew-cut/index.html" | sha256sum -c
       - name: Add OTS camera and passing preview
         if: ${{ inputs.ots_camera }}
         run: |
