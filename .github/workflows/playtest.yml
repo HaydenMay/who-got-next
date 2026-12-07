@@ -42,7 +42,7 @@ jobs:
       - run: install -D dist/who-got-next.html site/index.html
       - name: Verify current live root for preview deployment
         if: ${{ inputs.crew_cut || inputs.ots_camera || inputs.blue_five || inputs.six_lineup }}
-        run: echo "ec0188a2fade8e9b2a6f25cfd6b2c6f5057d5c3fd86e001cc62ba6006920f89b  site/index.html" | sha256sum -c
+        run: echo "9e14e529040834b630a3597c4407e1a6f9b8d9963f9d110b25f6847600bd3727  site/index.html" | sha256sum -c
       - uses: actions/checkout@v4
         if: ${{ inputs.crew_cut }}
         with:
