@@ -1,6 +1,12 @@
 name: Deploy playtest
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      crew_cut:
+        description: Include the crew-cut preview
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -22,6 +28,18 @@ jobs:
           node-version: '24'
       - run: npm test
       - run: install -D dist/who-got-next.html site/index.html
+      - name: Verify current live root for preview deployment
+        if: ${{ inputs.crew_cut }}
+        run: echo "086480b8dbbee2a8f0b920f7d590d6f3f74150615f0d4d683f3c44e22d15d54c  site/index.html" | sha256sum -c
+      - uses: actions/checkout@v4
+        if: ${{ inputs.crew_cut }}
+        with:
+          ref: 73fdfb0a577e3fb76551ed739f39a064ad8d8b7b
+          path: crew-preview
+          persist-credentials: false
+      - name: Add crew-cut preview
+        if: ${{ inputs.crew_cut }}
+        run: install -D crew-preview/preview-artifact/crew-cut.html site/previews/crew-cut/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
