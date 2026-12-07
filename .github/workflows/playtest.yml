@@ -11,6 +11,10 @@ on:
         description: Include the Blue five hair comparison
         type: boolean
         default: false
+      six_lineup:
+        description: Include the six-player lineup review
+        type: boolean
+        default: false
       ots_camera:
         description: Include the OTS camera and passing preview
         type: boolean
@@ -37,7 +41,7 @@ jobs:
       - run: npm test
       - run: install -D dist/who-got-next.html site/index.html
       - name: Verify current live root for preview deployment
-        if: ${{ inputs.crew_cut || inputs.ots_camera || inputs.blue_five }}
+        if: ${{ inputs.crew_cut || inputs.ots_camera || inputs.blue_five || inputs.six_lineup }}
         run: echo "086480b8dbbee2a8f0b920f7d590d6f3f74150615f0d4d683f3c44e22d15d54c  site/index.html" | sha256sum -c
       - uses: actions/checkout@v4
         if: ${{ inputs.crew_cut }}
@@ -64,6 +68,17 @@ jobs:
         run: |
           install -D blue-five-preview/preview-artifact/blue-five.html site/previews/blue-five/index.html
           echo "e0c69ff6f8c7fdf1d97d7128499babf3c6c686fa35367c68ee02a24c2e42581b  site/previews/blue-five/index.html" | sha256sum -c
+      - uses: actions/checkout@v4
+        if: ${{ inputs.six_lineup }}
+        with:
+          ref: 657b429b6af698d3120795c47291b038a17cf81f
+          path: lineup-preview
+          persist-credentials: false
+      - name: Add six-player lineup review
+        if: ${{ inputs.six_lineup }}
+        run: |
+          install -D lineup-preview/preview-artifact/six-lineup.html site/previews/six-lineup/index.html
+          echo "ad721ba2e7280e7726ac283b63ef132da94ac4cc5799a7902376bf3c6199e889  site/previews/six-lineup/index.html" | sha256sum -c
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
