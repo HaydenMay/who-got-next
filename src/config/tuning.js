@@ -165,6 +165,10 @@ rebounds:{
   rebBlockPenalty: n(40,  'px',0,300,     '...costs you this much.'),
   rebTime:         n(.38, 's',.05,3,      'Rebound ball travel time.'),
   rebArc:          n(34,  'px',0,200,     'Rebound arc height.'),
+  rebRatingNeutral:n(50,  'rating',0,100, 'Rebounding rating used when a player has none. Equal ratings never change who gets a board.'),
+  rebContestWindow:n(12,  'px',0,40,      'Rating only matters inside this: a contender must be within this much of the positional leader\'s rebound cost (distance, inside bonus, box-out). Farther = the leader wins outright.'),
+  rebUpsetPerPoint:n(.04, 'chance/pt',0,.2,'Upset chance per rating point a contender has OVER the leader, at identical position (20 pts = 0.8). Falls linearly to 0 at the edge of rebContestWindow.'),
+  rebUpsetMax:     n(.9,  'chance',0,1,   'Cap on any upset chance: the positional leader always keeps some chance.'),
 },
 // ---------------------------------------------------------------- app (not gameplay)
 app:{

@@ -56,3 +56,20 @@ header{width:min(100%,400px)}
 button{padding:8px}
 }
 
+
+#matchup{position:fixed;inset:0;z-index:30;overflow:auto;background:#101d35;color:#f7ead5;padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom))}
+#matchup.hide{display:none}
+.matchup-inner{max-width:430px;min-height:calc(100dvh - 20px);margin:auto;display:flex;flex-direction:column;justify-content:center;gap:7px}
+.matchup-header{display:block;text-align:center;width:100%}
+.matchup-header h1{font-size:clamp(23px,6vw,32px);font-weight:900;letter-spacing:.035em}
+.matchup-header p{font-weight:800;font-size:12px;letter-spacing:.14em;margin:3px 0}
+.matchup-row{background:var(--team-color);border:1px solid #ffffff66;border-radius:12px;overflow:hidden}
+.matchup-team{font-weight:900;font-size:16px;letter-spacing:.08em;text-align:center;text-shadow:0 2px 4px #000;margin:7px}
+.matchup-players{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:0 6px 7px}
+.matchup-player{text-align:center;min-width:0;color:white;font-weight:800;text-shadow:0 2px 4px #000}
+.matchup-player canvas{display:block;width:100%;aspect-ratio:1;height:auto}
+.matchup-player span{display:block;font-size:clamp(11px,3.2vw,15px);overflow-wrap:anywhere}
+.matchup-vs{text-align:center;font-weight:900;font-size:14px;line-height:1;padding:3px}
+#matchupRules{text-align:center;font-weight:800;font-size:13px;margin:3px}
+#matchupPlay{width:100%;background:#2871d8;color:white}
+@media(max-height:690px){.matchup-inner{gap:3px}.matchup-player canvas{max-height:18vh}.matchup-header h1{font-size:22px}.matchup-team{margin:3px}}

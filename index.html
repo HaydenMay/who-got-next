@@ -3,6 +3,13 @@
 <!-- Dev entry: open this file directly (no server needed). `npm run build` inlines everything below into dist/who-got-next.html. -->
 <!-- Text is filled from src/config/text.js at boot; colors come from src/config/colors.js. -->
 <main><header><h1><span id=gameName></span><small id=rules></small></h1><div class=hr><div id=score aria-live=polite></div><button id=menuBtn></button></div></header><div id=stage><canvas id=court width=410 height=400></canvas></div><div id=note aria-live=polite></div><footer><button id=shoot disabled></button></footer><p id=tip></p></main>
+<section id=matchup role=dialog aria-modal=true aria-labelledby=matchupTitle>
+  <div class=matchup-inner>
+    <header class=matchup-header><h1 id=matchupTitle>WHO GOT NEXT</h1><p>3v3 MATCHUP</p></header>
+    <div id=matchupRows></div>
+    <p id=matchupRules></p><button id=matchupPlay>Play</button>
+  </div>
+</section>
 <div id=menu role=dialog aria-modal=true aria-labelledby=menuTitle><div class=panel>
 <h2 id=menuTitle></h2><p id=menuSub></p>
 <button id=resume></button><button id=restart></button><button id=mode class=secondary></button><button id=howBtn class=secondary></button>

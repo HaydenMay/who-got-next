@@ -6,7 +6,7 @@ const WGN=(()=>{const ctx=vm.createContext({});for(const f of ['namespace','cour
 const bad=(o,re)=>assert.throws(()=>WGN.resolveConfig('v0.17',o),e=>{assert.match(e.message,re);return true;});
 test('every shipped preset resolves',()=>{for(const n of Object.keys(WGN.presets))WGN.resolveConfig(n,null);});
 test('baseline v0.17 = golden values (edit presets, not defaults)',()=>{const golden=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.17-config.json'),'utf8'));
-  const c=WGN.resolveConfig('v0.17',null);const now=JSON.parse(JSON.stringify({CFG:c.CFG,COLORS:c.COLORS,LAYOUT:c.LAYOUT,COURT:c.COURT,VIS:c.VIS,ROSTER:c.ROSTER}));delete now.CFG.version;delete golden.CFG.version;
+  const c=WGN.resolveConfig('v0.17',null);const now=JSON.parse(JSON.stringify({CFG:c.CFG,COLORS:c.COLORS,LAYOUT:c.LAYOUT,COURT:c.COURT,VIS:c.VIS,ROSTER:c.ROSTER}));delete now.CFG.version;delete golden.CFG.version;for(const k of ["rebRatingNeutral","rebContestWindow","rebUpsetPerPoint","rebUpsetMax"])delete now.CFG[k];
   assert.deepEqual(now,golden);});
 test('malformed values fail with the name, value and allowed range',()=>{
   bad({shooting:{shotWinDeep:.5}},/shooting\.shotWinDeep = 0\.5: must be 0\.005\.\.0\.31 meter½/);
@@ -27,9 +27,9 @@ test('relationships between values are checked',()=>{
   bad({shooting:{heaveBand:[[200,.03]]}},/heaveBand ranges must increase and start beyond shotMaxRange/);
   bad({shooting:{shotAutoFire:.6}},/shotAutoFire must come after/);});
 test('all problems are reported at once',()=>{assert.throws(()=>WGN.resolveConfig('v0.17',{shooting:{shotWinDeep:9},movement:{stickDead:-1}}),e=>e.message.split('\n - ').length===3);});
-test('roster ratings slot: null by default, validated if filled, not read by the sim yet',()=>{
+test('roster ratings: null by default, validated, other attributes remain unused',()=>{
   assert.ok(WGN.resolveConfig('v0.17',null).ROSTER.every(p=>p.ratings===null));
   WGN.resolveConfig('v0.17',{roster:{0:{ratings:{three:80,defense:40}}}});
   bad({roster:{0:{ratings:{dunk:99}}}},/roster\.0\.ratings\.dunk: unknown rating/);bad({roster:{0:{ratings:{three:120}}}},/three must be 0\.\.100/);
-  const src=fs.readdirSync(path.join(ROOT,'src/game')).map(f=>fs.readFileSync(path.join(ROOT,'src/game',f),'utf8')).join('');assert.ok(!/ratings/.test(src),'sim does not read ratings');});
+  const src=fs.readdirSync(path.join(ROOT,'src/game')).map(f=>fs.readFileSync(path.join(ROOT,'src/game',f),'utf8')).join('');assert.ok(!/ratings\.(three|inside|finishing|defense)/.test(src),'other ratings remain unused');});
 test('unknown preset name is a clear error',()=>assert.throws(()=>WGN.resolveConfig('nope',null),/unknown preset "nope"/));
