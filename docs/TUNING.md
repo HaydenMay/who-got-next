@@ -69,6 +69,10 @@ Defaults are the **v0.17 baseline**. To change the game, add a preset in `src/co
 | `stickRadius` | 46 | css px | 10 .. 150 | Thumb travel for full deflection. |
 | `stickDead` | 7 | css px | 0 .. 40 | Dead zone. Must be < stickRadius. |
 | `stickKnob` | 30 | css px | 8 .. 80 | Drawn knob size. |
+| `stickMode` | "floating" | floating | fixed | validated | floating: the stick plants where the thumb lands (v0.17). fixed: the base stays at the bottom-left (inside the safe area); a touch anywhere in the movement zone steers by its offset from that base, with no initial drag needed. |
+| `stickAB` | false | on/off | validated | Playtest only: show a Stick: Fixed / Floating toggle in the pause menu (choice is remembered on this device). |
+| `stickInsetX` | 22 | css px | 0 .. 120 | Fixed stick: gap from the left safe-area edge to the ring. |
+| `stickInsetY` | 24 | css px | 0 .. 160 | Fixed stick: gap from the bottom safe-area edge to the ring. |
 | `stickZoneW` | 0.62 | frac | 0.2 .. 1 | Stick zone: left part of the screen width. |
 | `stickZoneTop` | 0.42 | frac | 0 .. 0.95 | Stick zone starts this far down the court. |
 | `tapMaxPx` | 13 | css px | 2 .. 60 | A tap may travel at most this far. |

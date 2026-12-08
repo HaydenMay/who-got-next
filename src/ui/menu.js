@@ -4,7 +4,7 @@ function cancelInputs(){g.recov=null;ptr=null;g.stick=null;hideStick();taps.clea
 function renderMenu(){resumeB.classList.toggle('hide',!g.active||g.win);menuSub.textContent=!g.active?TEXT.menu.idle():g.win?g.msg:g.mode==='drill'?TEXT.menu.pausedDrill(g.drill.stops,g.drill.buckets):TEXT.menu.pausedGame(g.score[0],g.score[1]);}
 function openMenu(){PAUSED=true;cancelInputs();renderHud();renderMenu();menu.classList.remove('hide');}
 function closeMenu(){PAUSED=false;menu.classList.add('hide');howEl.classList.add('hide');try{localStorage.setItem(CFG.storageHowto,'1');}catch(_){}}
-function winMenu(t){if(!g.win){winAt=0;return;}if(PAUSED)return;if(!winAt)winAt=t+CFG.winMenuDelayMs;else if(t>=winAt)openMenu();}
+function winMenu(t){if(!g.win){winAt=0;return;}if(PAUSED)return;if(!winAt)winAt=t+CFG.winMenuDelayMs;else if(t>=winAt){if(typeof circuitAfterGame==='function'&&circuitAfterGame())return;openMenu();}}
 const bindTap=(el,fn)=>{let t=0;el.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return;t=Date.now();fn();});el.onclick=()=>{if(Date.now()-t<CFG.ghostClickMs)return;fn();};};
 const rbGo=rb.onclick,mdGo=md.onclick;
 // Experimental player-roles playtest: Blue fixed (Average / Shooter / Stopper), Red lineup chosen here; names carry the role.
@@ -14,6 +14,10 @@ function applyLineups(red){const set=(i,arch,team,k)=>{const a=WGN.archetypes[ar
 if(CFG.playerRatings){const order=['mixed','shooters','bigs','stoppers','average'];let red='mixed';try{const s=localStorage.getItem('wgn-red-lineup');if(order.includes(s))red=s;}catch(_){}
   applyLineups(red);const lb=document.querySelector('#redLineup');if(lb){lb.classList.remove('hide');lb.textContent=TEXT.btn.redLineup(red);
     bindTap(lb,()=>{red=order[(order.indexOf(red)+1)%order.length];try{localStorage.setItem('wgn-red-lineup',red);}catch(_){}applyLineups(red);lb.textContent=TEXT.btn.redLineup(red);reset(g.mode==='drill'?'drill':'game');renderMenu();if(typeof renderMatchup==='function')renderMatchup();});}}
+{const sm=document.querySelector('#stickMode');if(sm&&CFG.stickAB){sm.classList.remove('hide');sm.textContent=TEXT.btn.stickMode(stickMode);
+  bindTap(sm,()=>{setStickMode(stickMode==='fixed'?'floating':'fixed');sm.textContent=TEXT.btn.stickMode(stickMode);});}}
+addEventListener('visibilitychange',()=>{if(document.hidden)cancelInputs();});   // app switch / lock: no held stick, tap or Shoot left behind
+addEventListener('resize',cancelStick);addEventListener('orientationchange',cancelStick);   // the fixed base moves with the viewport
 bindTap(document.querySelector('#menuBtn'),openMenu);bindTap(resumeB,closeMenu);bindTap(document.querySelector('#howBtn'),()=>howEl.classList.toggle('hide'));
 bindTap(rb,()=>{rbGo();closeMenu();});bindTap(md,()=>{mdGo();closeMenu();});
 

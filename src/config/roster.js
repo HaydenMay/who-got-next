@@ -16,6 +16,7 @@ WGN.roster=[
 ];
 // role (experimental, CFG.playerRatings): null | 'shooter' (relocates to the most open arc spot) | 'stretch' (stands at a deep slot,
 // drawing his defender out) | 'stopper' (defensive specialist: no tendency off the ball; with the ball he passes rather than force a long shot).
+// look (optional): 'brown'|'blond'|'bald' hair. Missing = the slot's default (brown/blond/bald in jersey order), as before.
 WGN.roles=[null,'shooter','stretch','stopper'];
 // Experimental role archetypes (ratings 0-100) and Red lineups for the playtest; Blue is fixed so shots compare like for like.
 WGN.archetypes={average:{role:null,ratings:{three:60,defense:55,rebounding:50}},shooter:{role:'shooter',ratings:{three:90,defense:45,rebounding:45}},

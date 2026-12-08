@@ -8,12 +8,13 @@
     <header class=matchup-header><h1 id=matchupTitle>WHO GOT NEXT</h1><p>3v3 MATCHUP</p></header>
     <nav class=matchup-nav aria-label="Pregame views"><button type=button id=viewYour>Your team</button><button type=button id=viewOpponent>Opponent</button><button type=button id=viewFaceoff>Face-off</button></nav>
     <div id=matchupRows></div>
-    <p id=matchupRules></p><button id=matchupPlay>Play</button>
+    <p id=matchupRules></p><button id=matchupPlay>Play</button><button type=button id=circuitEnter class=secondary></button>
   </div>
 </section>
+<section id=circuit class=hide role=dialog aria-modal=true aria-label="Circuit run"><div class=circuit-inner id=circuitBody></div></section>
 <div id=menu role=dialog aria-modal=true aria-labelledby=menuTitle><div class=panel>
 <h2 id=menuTitle></h2><p id=menuSub></p>
-<button id=resume></button><button id=redLineup class="secondary hide"></button><p id=rolesInfo class="diag hide"></p><button id=restart></button><button id=mode class=secondary></button><button id=howBtn class=secondary></button>
+<button id=resume></button><button id=stickMode class="secondary hide"></button><button id=redLineup class="secondary hide"></button><p id=rolesInfo class="diag hide"></p><button id=restart></button><button id=mode class=secondary></button><button id=circuitMenu class=secondary></button><button id=circuitQuit class="secondary hide"></button><button id=howBtn class=secondary></button>
 <div id=how class=hide><ul></ul></div>
 <p id=gfx class=diag></p></div></div>
 <div id=stick aria-hidden=true><div id=ring></div><div id=dz></div><div id=knob></div></div>
@@ -24,6 +25,7 @@
 <script src="src/config/colors.js"></script>
 <script src="src/config/layout.js"></script>
 <script src="src/config/roster.js"></script>
+<script src="src/config/circuit.js"></script>
 <script src="src/config/visuals.js"></script>
 <script src="src/config/presets.js"></script>
 <script src="src/config/resolve.js"></script>
@@ -42,6 +44,7 @@
 <script src="src/ui/hud.js"></script>
 <script src="src/input/input.js"></script>
 <script src="src/ui/menu.js"></script>
+<script src="src/ui/circuit.js"></script>
 <script src="src/main.js"></script>
 <!-- /build:game -->
 <!-- build:gfx (separate block: if the 3D layer fails, the game keeps running in 2D) -->

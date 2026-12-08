@@ -9,7 +9,7 @@ function draw(){
 const K2=COLORS.court2d,CU=COLORS.cues,Lc=LAYOUT.court,F=LAYOUT.fonts,LN=COURT.lines;
 if(GL)c.clearRect(0,0,W,H);else{c.fillStyle=K2.floor;c.fillRect(0,0,W,H);c.strokeStyle=K2.grain;c.lineWidth=1;for(let i=0;i<W;i+=Lc.grainStep){c.beginPath();c.moveTo(i,0);c.lineTo(i,H);c.stroke();}}
 // stick zone hint
-if(g.active&&!g.win&&!(ptr&&!ptr.dead)){const r=canvas.getBoundingClientRect();if(r.width){const zx=clamp((innerWidth*CFG.stickZoneW-r.left)*W/r.width,0,W),zy=H*CFG.stickZoneTop;c.fillStyle=COLORS.stick.zone;c.fillRect(0,zy,zx,H-zy);c.fillStyle=COLORS.stick.zoneText;c.font=F.medium;c.fillText(TEXT.canvas.zone,LAYOUT.zoneText.x,H-LAYOUT.zoneText.bottom);}}
+if(g.active&&!g.win&&!(ptr&&!ptr.dead)&&!fixedStick()){const r=canvas.getBoundingClientRect();if(r.width){const zx=clamp((innerWidth*CFG.stickZoneW-r.left)*W/r.width,0,W),zy=H*CFG.stickZoneTop;c.fillStyle=COLORS.stick.zone;c.fillRect(0,zy,zx,H-zy);c.fillStyle=COLORS.stick.zoneText;c.font=F.medium;c.fillText(TEXT.canvas.zone,LAYOUT.zoneText.x,H-LAYOUT.zoneText.bottom);}}   // fixed stick: no tint/label, the anchored base is the cue (touch zone unchanged, see inZone)
 // court lines (2D) / clear-the-arc highlight (both)
 if(!GL){c.strokeStyle=K2.lines;c.lineWidth=Lc.lineW;c.strokeRect(...LN.outer);c.strokeRect(...LN.lane);if(g.mustClear&&!g.wait){c.strokeStyle=CU.clear;c.lineWidth=Lc.clearLineW;}c.beginPath();c.arc(h.x,h.y,arc,0,Math.PI);c.stroke();c.strokeStyle=K2.lines;c.lineWidth=Lc.lineW;c.beginPath();c.arc(LN.ft.x,LN.ft.y,LN.ft.r,0,Math.PI);c.stroke();}
 else if(g.mustClear&&!g.wait){c.strokeStyle=CU.clear;c.lineWidth=Lc.clearLineW;c.beginPath();c.arc(h.x,h.y,arc,0,Math.PI);c.stroke();}

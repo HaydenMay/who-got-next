@@ -31,7 +31,7 @@ const TEXT={
     rulesGame:()=>'FIRST TO '+CFG.winScore, rulesDrill:'DEFENSE DRILL · 1V1', ballClock:(t,s)=>TEXT.teamCaps[t]+' BALL · '+s+'s'},
   roleName:{null:'Average',shooter:'Shooter',stretch:'Stretch big',stopper:'Stopper'},
   lineupName:{mixed:'Mixed',shooters:'Shooters',bigs:'Stretch bigs',stoppers:'Stoppers',average:'All average'},
-  btn:{redLineup:n=>'Red: '+TEXT.lineupName[n],passFirst:'Pass first',holdToShoot:'Hold to shoot',clearIt:'Clear it',defending:'Defending',drill:'Defense drill',drillShort:'Drill',threeOnThree:'3v3',
+  btn:{stickMode:m=>'Stick: '+(m==='fixed'?'Fixed':'Floating'),redLineup:n=>'Red: '+TEXT.lineupName[n],passFirst:'Pass first',holdToShoot:'Hold to shoot',clearIt:'Clear it',defending:'Defending',drill:'Defense drill',drillShort:'Drill',threeOnThree:'3v3',
     rematch:'Rematch',restart:'Restart',restartDrill:'Restart drill',startGame:'Start game',resume:'Resume',howTo:'How to play',menu:'❚❚',menuAria:'Pause and menu'},
   menu:{idle:()=>'Streetball · first to '+CFG.winScore,pausedDrill:(s,k)=>'Paused · defense drill ('+s+' stops, '+k+' buckets)',pausedGame:(b,r)=>'Paused · Blue '+b+' – '+r+' Red'},
   howTo:()=>[['Move:','touch the lower-left of the court and slide. A stick appears where you touch; lift to stop. Same on offense and defense.'],
