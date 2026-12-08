@@ -56,6 +56,8 @@ shooting:{
   movingJumperPenalty:n(.15,'frac',0,.9,  'Pull-ups and fades: open window x(1 - this).'),
   moveContestStack:n(.73, 'frac',0,1,     'Moving jumpers under pressure p: window also x(1 - this*p).'),
   cutoffMult:      n(.33, 'x',.05,1,      'CONTESTED · CUT OFF window multiplier.'),
+  openJumperTrim:  n(0, 'frac',0,.6, 'Fraction removed from fully open jumper windows; 0 restores baseline. Player-roles sets .15; fades to zero at openTrimFade.'),
+  openTrimFade:    n(.25, 'pressure',.01,1, 'Pressure at which the open jumper trim fades out.'),
   contestRange:    n(70,  'px',10,300,    'Defenders farther than this apply no pressure.'),
   contestFullDist: n(20,  'px',0,299,     'Full proximity at this distance or closer. Must be < contestRange.'),
   contestSide:     n(.35, 'frac',0,1,     'Pressure weight from beside the shooter (1 = straight in front, 0 behind).'),

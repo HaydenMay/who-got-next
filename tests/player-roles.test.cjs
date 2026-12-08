@@ -11,14 +11,14 @@ function shot(G,i,range,contested,offMs){G.run(`g.possession=0;g.carry=${i};g.co
 const OFFS=[0,40,60,90];
 function row(G,i,range,contested){const r=OFFS.map(o=>shot(G,i,range,contested,o));return {ms:r[0].ms,makes:r.map(x=>x.make?'✓':'·').join('')};}
 const T={};
-test('matched shots: same spot, same release timing; specialist = today\'s window, average and poor tighter, contests hurt more',()=>{
+test('matched shots: same spot, same release timing; specialist gets approved open trim, average and poor tighter, contests hurt more',()=>{
   const cur=game('possession-rules'),R=game();
   for(const range of [130,225])for(const con of [false,true]){const k=`${range}u ${con?'contested':'open'}`;
     T[k]={current:row(cur,0,range,con),specialist:row(R,1,range,con),average:row(R,0,range,con),poor:row(R,2,range,con)};}
   console.log('\n  release offsets from green center (ms): '+OFFS.join(' / ')+'  (✓ make, · miss) — window = total green ms');
   for(const [k,v] of Object.entries(T))console.log('  '+k.padEnd(15)+Object.entries(v).map(([n,r])=>`${n} ${r.ms}ms ${r.makes}`).join(' | '));
   for(const range of [130,225]){const o=T[`${range}u open`],c=T[`${range}u contested`];
-    assert.ok(Math.abs(o.specialist.ms-o.current.ms)<0.6,'specialist open = current open');
+    assert.ok(Math.abs(o.specialist.ms-o.current.ms*(1-R.run('CFG.openJumperTrim')))<0.6,'specialist open reflects approved trim');
     assert.ok(o.average.ms<o.specialist.ms*0.75&&o.poor.ms<o.average.ms*0.75,'average and poor noticeably tighter');
     assert.ok(c.specialist.ms/o.specialist.ms<c.current.ms/o.current.ms,'contest costs more than today');
     for(const r of [o.current,o.specialist,o.average,o.poor,c.current,c.specialist,c.average,c.poor])assert.equal(r.makes[0],'✓','a centered release always goes in (no coin flip)');}
