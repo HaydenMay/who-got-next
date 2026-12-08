@@ -51,7 +51,12 @@ shooting:{
   shotWinNear:     n(.19, 'meter½',.005,.31,'Open window half-width at shotNearDist or closer (.19 = 350 ms total).'),
   shotWinMid:      n(.13, 'meter½',.005,.31,'Open window half-width at the arc (.13 = 239 ms).'),
   shotWinDeep:     n(.075,'meter½',.005,.31,'Open window half-width at shotMaxRange (.075 = 138 ms).'),
-  shotWinMin:      n(.0163,'meter½',.002,.31,'Floor: no legal shot is ever narrower (.0163 = 30 ms).'),
+  shotWinMin:      n(.0163,'meter½',.002,.31,'Floor: no legal shot is ever narrower (.0163 = 30 ms), except a strongly contested planted jumper (deepContestFloor).'),
+  // Deep contest: for a PLANTED jumper only (not layups, pull-ups, fades, heaves or the cut-off tier) the floor itself slides from shotWinMin
+  // down to deepContestFloor as pressure goes from deepContestKnee to 1, so the rated window (shooting x contest) can show through. The floor
+  // only ever falls as pressure rises: more contest never widens a window. deepContestFloor = shotWinMin (default) = baseline.
+  deepContestFloor:n(.0163,'meter½',.002,.31,'Planted-jumper floor at full pressure (.0087 = 16 ms total). Must be <= shotWinMin; equal = off.'),
+  deepContestKnee: n(.6,  'pressure',0,.99,'Pressure where the planted-jumper floor starts to slide down (below it: shotWinMin, unchanged).'),
   heaveBand:       x([[270,.035],[330,.0175]],'[px, meter½] pairs',pairList(1),'Beyond shotMaxRange the half-width falls from shotWinDeep through these points (flat after the last). Starts implicitly at [shotMaxRange, shotWinDeep].'),
   movingJumperPenalty:n(.15,'frac',0,.9,  'Pull-ups and fades: open window x(1 - this).'),
   moveContestStack:n(.73, 'frac',0,1,     'Moving jumpers under pressure p: window also x(1 - this*p).'),
@@ -261,6 +266,7 @@ app:{
 WGN.tuningRules=[
   ['checkHold must be < readyTime', (c)=>c.checkHold<c.readyTime],
   ['need shotNearDist < court arc < shotMaxRange', (c,k)=>c.shotNearDist<k.arc&&k.arc<c.shotMaxRange],
+  ['need deepContestFloor <= shotWinMin', c=>c.deepContestFloor<=c.shotWinMin],
   ['need shotWinNear >= shotWinMid >= shotWinDeep >= shotWinMin', c=>c.shotWinNear>=c.shotWinMid&&c.shotWinMid>=c.shotWinDeep&&c.shotWinDeep>=c.shotWinMin],
   ['shotCenter ± shotWinNear must stay inside the meter (0..1)', c=>c.shotCenter-c.shotWinNear>=0&&c.shotCenter+c.shotWinNear<=1],
   ['shotAutoFire must come after the widest green ends ((shotCenter+shotWinNear)*meterTime)', c=>c.shotAutoFire>(c.shotCenter+c.shotWinNear)*c.meterTime],
