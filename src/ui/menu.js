@@ -50,6 +50,7 @@ const rosterStats=p=>[['Shooting',p.ratings&&p.ratings.three],['Defense',p.ratin
 const matchTabs=[['your','#viewYour'],['opponent','#viewOpponent'],['faceoff','#viewFaceoff']];
 matchTabs.forEach(([view,selector])=>{const b=document.querySelector(selector);if(b)bindTap(b,()=>{cancelMatchupAuto();matchupView=view;renderMatchup();});});
 function renderMatchup(){
+  if(matchupScreen)matchupScreen.classList.toggle('faceoff-view',matchupView==='faceoff');
   renderGamePlan();
   if(!matchupRows||!matchupRows.appendChild)return;
   matchupRows.textContent='';

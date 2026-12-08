@@ -127,3 +127,20 @@ button{padding:8px}
 .plan-value{text-align:center;font-size:14px;line-height:1.15;font-weight:900;color:#fff;overflow-wrap:anywhere}
 .plan-detail{grid-column:1/-1;margin:0 4px 3px;color:#e5ebf5;font-size:12px;line-height:1.25;text-align:center}
 .plan-row button:focus-visible{outline:3px solid #f4db99;outline-offset:2px}
+
+/* Compact the actual face-off content to the available portrait viewport. Other screens keep their scrolling. */
+@media (orientation:portrait) and (max-width:500px) and (max-height:850px){
+  #matchup.faceoff-view .matchup-inner{gap:3px;justify-content:center;min-height:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(10px,env(safe-area-inset-bottom)))}
+  #matchup.faceoff-view .matchup-header h1{font-size:20px}
+  #matchup.faceoff-view .matchup-header p{margin:1px 0;font-size:11px}
+  #matchup.faceoff-view .matchup-team{font-size:13px;margin:2px}
+  #matchup.faceoff-view .matchup-players{padding:0 4px 3px;gap:2px}
+  #matchup.faceoff-view .matchup-player canvas{width:clamp(32px,calc(32dvh - 134.4px),75px);max-height:none;margin:auto}
+  #matchup.faceoff-view .matchup-player span{font-size:11px;line-height:1.1}
+  #matchup.faceoff-view .matchup-role{font-size:10px;line-height:1.1}
+  #matchup.faceoff-view .matchup-vs{font-size:11px;padding:0}
+  #matchup.faceoff-view #matchupRules{font-size:11px;margin:0}
+  #matchup.faceoff-view .game-plan{gap:3px}
+  #matchup.faceoff-view .plan-row{padding:0 4px;gap:2px}
+  #matchup.faceoff-view .plan-detail{font-size:11px;line-height:1.1;margin:0 2px 2px}
+}
