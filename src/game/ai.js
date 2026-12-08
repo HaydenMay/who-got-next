@@ -73,5 +73,5 @@ function redHelpTick(dt){const a=g.p[g.carry],H=g.rh||(g.rh={helper:-1,arm:0,los
   if(H.cool>0||g.pickedUp||!threat){H.arm=0;return;}H.arm+=dt;if(H.arm<CFG.redHelpReact)return;
   let best=-1,be=1e9;for(const j of [3,4,5]){if(j===g.carry+3||g.p[j].off)continue;const p=g.p[j],e=Math.max(0,dist(p,spotFor(p))-CFG.redHelpNear)/CFG.denySpeed;   // close enough to contest = redHelpNear
     if(e<=time+CFG.redHelpSlack&&e<be){be=e;best=j;}}
-  if(best<0){H.arm=0;return;}H.helper=best;H.lost=0;H.arm=0;
+  if(best<0){H.arm=0;return;}H.helper=best;H.lost=0;H.arm=0;const q=spotFor(g.p[best]);H.tx=q.x;H.ty=q.y;
 }

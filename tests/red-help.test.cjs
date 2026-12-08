@@ -46,3 +46,18 @@ test('possession change or dead ball clears help; nobody in reach means nobody h
   const G=court();driveAndGather(G,60,.4);assert.ok(G.run('g.rh.helper>=0'));G.run(`liveFlip(1,4,'t')`);assert.equal(G.run('g.rh||null'),null);
   const D=court();driveAndGather(D,60,.4);D.run('lineup(1)');assert.equal(D.run('g.rh||null'),null);
   for(const mirror of [false,true]){const F=court({mirror,B:{0:[35,370],2:[375,365]}});driveAndGather(F);assert.deepEqual(helpers(F),[],'helpers too far');}});
+
+test('first committed help frame moves toward the selected lane spot in both mirrors',()=>{
+  for(const mirror of [false,true]){const G=court({mirror});let committed=false;
+    for(let k=0;k<150&&!committed;k++){
+      const before=J(G,'g.p.map(p=>({x:p.x,y:p.y}))');
+      G.run('{const a=g.p[g.carry],d=dist(a,h);g.stick={dx:(h.x-a.x)/d*60,dy:(h.y-a.y)/d*60};}');frame(G);
+      const helper=G.run('g.rh?g.rh.helper:-1');if(helper<0)continue;committed=true;
+      const expected=J(G,`(()=>{const a=g.p[g.carry],p=${JSON.stringify(before)}[${helper}],L=dist(a,h)||1,ux=(h.x-a.x)/L,uy=(h.y-a.y)/L,gap=Math.min(CFG.redHelpGap,L*.5),v=g.cv||{x:0,y:0},driving=v.x*ux+v.y*uy>CFG.redHelpDrive,t=driving?clamp((p.x-a.x)*ux+(p.y-a.y)*uy,gap,Math.max(gap,L-6)):gap;return {x:a.x+ux*t,y:a.y+uy*t};})()`);
+      const target=J(G,'{x:g.rh.tx,y:g.rh.ty}'),after=J(G,`g.p[${helper}]`),old=before[helper],dx=expected.x-old.x,dy=expected.y-old.y,len=Math.hypot(dx,dy),step=Math.min(len,G.run('CFG.denySpeed/60'));
+      assert.ok(Math.hypot(target.x-expected.x,target.y-expected.y)<1e-7,`target at commitment (${mirror}): ${JSON.stringify({target,expected})}`);
+      assert.ok(Math.hypot(after.x-(old.x+dx/len*step),after.y-(old.y+dy/len*step))<1e-7,`first step (${mirror})`);
+    }
+    assert.ok(committed,`helper committed (${mirror})`);
+  }
+});
