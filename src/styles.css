@@ -60,9 +60,9 @@ button{padding:8px}
 }
 
 
-#matchup{position:fixed;inset:0;z-index:30;overflow:auto;background:#101d35;color:#f7ead5;padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom))}
+#matchup{position:fixed;inset:0;z-index:30;overflow:auto;background:#101d35;color:#f7ead5;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 #matchup.hide{display:none}
-.matchup-inner{max-width:430px;min-height:calc(100dvh - 20px);margin:auto;display:flex;flex-direction:column;justify-content:center;gap:7px}
+.matchup-inner{width:min(100%,430px);min-width:0;min-height:calc(100dvh - 20px);margin:auto;display:flex;flex-direction:column;justify-content:center;gap:7px}
 .matchup-header{display:block;text-align:center;width:100%}
 .matchup-header h1{font-size:clamp(23px,6vw,32px);font-weight:900;letter-spacing:.035em}
 .matchup-header p{font-weight:800;font-size:12px;letter-spacing:.14em;margin:3px 0}
@@ -83,16 +83,21 @@ button{padding:8px}
 #carrierId[hidden]{display:none}
 
 /* Pregame roster views; animations run once and never block navigation. */
-.matchup-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-.matchup-nav button{min-height:38px;padding:7px 3px;font-size:12px;color:#d6e0f0;background:#243753}
+.matchup-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;min-width:0}
+.matchup-nav button{min-width:0;overflow-wrap:anywhere;min-height:38px;padding:7px 3px;font-size:12px;color:#d6e0f0;background:#243753}
 .matchup-nav button[aria-pressed=true]{background:#f4db99;color:#17243b}
+#matchupRows,.roster-panel{min-width:0;width:100%}
 .roster-panel{--team-color:#536783;background:#1a2a43;border:1px solid #ffffff4d;border-top:4px solid var(--team-color);border-radius:12px;padding:8px;display:grid;gap:7px}
 .roster-team{margin:0 2px 3px;font-size:15px;letter-spacing:.06em;color:#fff6df}
 .roster-card{display:grid;grid-template-columns:94px minmax(0,1fr);gap:9px;background:#101d32;border:1px solid #ffffff20;border-radius:9px;overflow:hidden}
 .roster-card canvas{width:94px;height:94px;align-self:center;background:var(--team-color);animation:roster-enter .38s ease-out both;animation-delay:var(--delay)}
 .roster-details{padding:7px 9px 7px 0;min-width:0}.roster-name{font-size:15px;font-weight:900;color:#fff;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.roster-role{font-size:11px;font-weight:800;color:#d8c797;margin:2px 0 4px}.rating-line{display:grid;grid-template-columns:72px minmax(0,1fr) 25px;align-items:center;gap:5px;font-size:10px;font-weight:750;line-height:1.6;color:#e7ebf3}.rating-line strong{text-align:right;color:#fff;font-size:11px}.rating-track{height:5px;border-radius:5px;background:#516077;overflow:hidden}.rating-fill{display:block;height:100%;border-radius:5px;background:#f4db99;transform-origin:left;transform:scaleX(var(--rating));animation:rating-grow .65s ease-out both;animation-delay:var(--delay)}
+.matchup-row.enter-top{animation:faceoff-top .38s ease-out both}
+.matchup-row.enter-bottom{animation:faceoff-bottom .38s ease-out both}
+@keyframes faceoff-top{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes faceoff-bottom{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
 @keyframes roster-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes rating-grow{from{transform:scaleX(0)}to{transform:scaleX(var(--rating))}}
-@media(prefers-reduced-motion:reduce){.roster-card canvas,.rating-fill{animation:none}}
+@media(prefers-reduced-motion:reduce){.roster-card canvas,.rating-fill,.matchup-row.enter-top,.matchup-row.enter-bottom{animation:none}}
 /* Circuit run: simple functional playtest screens (colors: WGN.circuit.colors -> --circuit-*). */
 #circuit{position:fixed;inset:0;z-index:32;overflow:auto;background:#101d35;color:#f7ead5;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom))}
 #circuit.hide{display:none}

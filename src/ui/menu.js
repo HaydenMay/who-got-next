@@ -63,7 +63,7 @@ function renderMatchup(){
     });matchupRows.appendChild(section);
   }else matchupData.teams.forEach((team,side)=>{
     if(side){const vs=document.createElement('div');vs.className='matchup-vs';vs.textContent='VS';matchupRows.appendChild(vs);}
-    const row=document.createElement('section');row.className='matchup-row';row.style.setProperty('--team-color',team.color);
+    const row=document.createElement('section');row.className='matchup-row '+(side?'enter-bottom':'enter-top');row.style.setProperty('--team-color',team.color);
     const heading=document.createElement('h2');heading.className='matchup-team';heading.textContent=team.name;row.appendChild(heading);
     const grid=document.createElement('div');grid.className='matchup-players';
     matchupRoster.slice(side*3,side*3+3).forEach((player,slot)=>{
