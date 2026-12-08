@@ -54,3 +54,24 @@ function redOffense(dt,a,l,wi,beat){const R=g.rr||(g.rr={swings:0,resets:0,from:
   if(R.stall>=CFG.redStallTime||g.think>=CFG.redMaxLook){const s=redSwing(false,false);if(s!==null){redPass(s,TEXT.msg.redSwing);return;}
     if(R.resets<CFG.redMaxResets){R.resets++;const L=dist(a,h)||1,k=(arc+CFG.redResetPad)/L;R.reset={t:0,x:clamp(h.x+(a.x-h.x)*k,BND.minX,BND.maxX),y:clamp(h.y+(a.y-h.y)*k,BND.minY,BND.maxY)};R.stall=0;g.msg=TEXT.msg.redReset;renderHud();return;}
     startWindup(false,TEXT.msg.redPullUp);}}
+// Nail (existing sag, "nearest wing defender"): with CFG.redHelp, while the help rule sees a lane threat, the sagging defender is the one
+// whose man is horizontally nearest the ball among the two off-ball Blues (the baseline rule picks the ball-side wing SLOT, which is the
+// handler himself on a wing drive). Without a threat the baseline rule is unchanged (rebounds, outlets, quiet possessions).
+function redNailSlot(){const a=g.p[g.carry];let best=-1,bd=1e9;for(let i=0;i<3;i++){if(i===g.carry||g.p[i].off)continue;const d=Math.abs(g.p[i].x-a.x)+dist(g.p[i],a)*1e-3;if(d<bd){bd=d;best=i;}}return best;}
+// ---- Red help (CFG.redHelp). Blue ball only. Observable state only: positions and the handler's smoothed velocity (g.cv).
+function redBeatenOnBall(){const a=g.p[g.carry],d=g.p[g.carry+3];if(!d||d.off)return true;const L=dist(a,h)||1,ux=(h.x-a.x)/L,uy=(h.y-a.y)/L,rx=d.x-a.x,ry=d.y-a.y,along=rx*ux+ry*uy,lat=Math.abs(rx*uy-ry*ux);
+  return !(along>CFG.beatAlongMin&&along<L+CFG.beatAlongPad&&lat<CFG.beatLateral&&Math.hypot(rx,ry)<CFG.beatDist);}   // same test as onBallBeaten, Blue handler
+function redHelpTick(dt){const a=g.p[g.carry],H=g.rh||(g.rh={helper:-1,arm:0,lost:0,cool:0,carry:g.carry,tx:0,ty:0});H.cool=Math.max(0,H.cool-dt);
+  if(H.carry!==g.carry||g.flight&&g.flight.kind==='pass'){if(H.helper>=0)H.cool=CFG.redHelpCool;H.helper=-1;H.arm=0;H.lost=0;H.carry=g.carry;H.threat=false;return;}   // ball moved: everyone back to his man
+  const L=dist(a,h)||1,ux=(h.x-a.x)/L,uy=(h.y-a.y)/L,v=g.cv||{x:0,y:0},toward=v.x*ux+v.y*uy,beaten=redBeatenOnBall(),gap=Math.min(CFG.redHelpGap,L*.5);
+  const driving=toward>CFG.redHelpDrive,shooting=!!g.shot,parked=L<CFG.redHelpPaint;   // observable: driving at the rim, gathering a shot, or standing in the paint
+  const threat=beaten&&L<CFG.redHelpRange&&(driving||shooting||parked);H.threat=threat;
+  // time the defense has: ball to the help spot at his current pace; a shooter's gather can last until the auto-release; a parked handler redHelpHold
+  const time=shooting?Math.max(0,CFG.shotAutoFire-g.shot.time):driving?Math.max(0,L-gap)/toward:CFG.redHelpHold;
+  const spotFor=p=>{const t=driving?clamp((p.x-a.x)*ux+(p.y-a.y)*uy,gap,Math.max(gap,L-6)):gap;return {x:a.x+ux*t,y:a.y+uy*t};};
+  if(H.helper>=0){if(threat)H.lost=0;else H.lost+=dt;if(H.lost>=CFG.redHelpLose){H.helper=-1;H.cool=CFG.redHelpCool;return;}const q=spotFor(g.p[H.helper]);H.tx=q.x;H.ty=q.y;return;}
+  if(H.cool>0||g.pickedUp||!threat){H.arm=0;return;}H.arm+=dt;if(H.arm<CFG.redHelpReact)return;
+  let best=-1,be=1e9;for(const j of [3,4,5]){if(j===g.carry+3||g.p[j].off)continue;const p=g.p[j],e=Math.max(0,dist(p,spotFor(p))-CFG.redHelpNear)/CFG.denySpeed;   // close enough to contest = redHelpNear
+    if(e<=time+CFG.redHelpSlack&&e<be){be=e;best=j;}}
+  if(best<0){H.arm=0;return;}H.helper=best;H.lost=0;H.arm=0;
+}

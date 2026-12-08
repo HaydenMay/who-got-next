@@ -181,6 +181,21 @@ defense:{
   redResetPad:     n(25,  'px',0,150,     'Reset spot: this far past the arc, on the handler\'s line from the rim.'),
   redCutHold:      n(.5,  's',0,3,        'Cut off with no safe pass: hold (pivot) this long looking for one before forcing the shot.'),
   redLowClock:     n(3,   's',0,14,       'At or under this shot clock Red takes the shot (or one last pass to an open, in-range teammate).'),
+  // Red help (playtest, CFG.redHelp): when Blue's handler has clearly BEATEN his defender (same beat test Blue's help uses) and is
+  // driving at the rim, ONE off-ball Red who can reach the lane in time steps into it at his normal off-ball speed (denySpeed); the
+  // other keeps his man. Help ends when the ball moves or the threat is gone; the helper then recovers to his own man. No switches.
+  // Also, during such a threat, the existing nail sag (nailRange...) goes to the off-ball defender whose man is nearest the ball (its documented intent).
+  redHelp:         x(false,'on/off',v=>typeof v==='boolean'?'':'must be true or false','Playtest: Red off-ball help on a beaten defender (above). Off = baseline.'),
+  redHelpRange:    n(140, 'px',0,400,     'Only a handler this close to the rim is a lane threat.'),
+  redHelpDrive:    n(40,  'px/s',0,400,   '...and only while his (smoothed) speed toward the rim is above this.'),
+  redHelpReact:    n(.25, 's',0,2,        'Beaten + threat must hold this long before the helper commits (reaction time).'),
+  redHelpGap:      n(26,  'px',0,200,     'Help spot: on the ball-rim line at least this far ahead of the ball.'),
+  redHelpPaint:    n(70,  'px',0,300,     'A beaten handler standing this close to the rim is a threat even when not moving.'),
+  redHelpHold:     n(.6,  's',0,3,        'Reach budget for such a parked handler.'),
+  redHelpNear:     n(30,  'px',0,100,     'Reach test: arriving within this of the help spot counts (close enough to contest).'),
+  redHelpSlack:    n(.1,  's',0,2,        'Reach test: helper ETA (at denySpeed) may exceed the time the defense has (ball pace, shot gather up to shotAutoFire, or redHelpHold) by at most this.'),
+  redHelpLose:     n(.3,  's',0,2,        'Help ends once the threat has been gone this long (or at once when the ball moves).'),
+  redHelpCool:     n(.8,  's',0,5,        'After help ends nobody helps again for this long (no oscillation).'),
   redLastPassClock:n(1.6, 's',0,14,       'No Red pass (swing, cutoff kick, corner kick) at or under this shot clock; a cut-off handler then shoots. The check pass is a rule and is exempt.'),
 },
 // ---------------------------------------------------------------- rebounds
