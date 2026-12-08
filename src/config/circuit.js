@@ -2,15 +2,14 @@
 // ============================================================================================
 // CIRCUIT (playtest): one run of three 3v3 half-court games, first to CFG.winScore; a loss ends the run.
 // Opponents in order; only the LAST trio is shown before entering (scouting). After wins 1 and 2 you may swap one
-// teammate for one player from the team you just beat. Slot 0 (captain) is protected.
+// teammate for one player from the team you just beat. All three slots are eligible.
 // Player fields: displayName (shown), name (identity), jersey, skin (colors.scene.skin index), look ('brown'|'blond'|'bald'),
 // role (roster.js WGN.roles), ratings {three, defense, rebounding} (0-100). A recruit keeps all of these; team colors come from his new side.
-// Design rule (tested): no recruitable player is better than a player he could replace in EVERY rating; each of the first two
-// opponents offers at least one real sidegrade.
+// Recruit ratings are unchanged. Glue exceeds the initial Average player in all three displayed ratings;
+// other recruit comparisons retain the original sidegrade checks.
 // ============================================================================================
 WGN.circuit={
   name:'Who Got Next Circuit',
-  captainSlot:0,
   // UI copy (simple functional playtest screens; Codex owns the visual pass).
   text:{
     entry:'Circuit Run', menuEntry:'Circuit Run', quit:'Quit Run',
@@ -20,14 +19,14 @@ WGN.circuit={
     won:(s0,s1,opp,w,n)=>'You beat '+opp+' '+s0+'–'+s1+' · '+w+' of '+n+' won',
     nextUp:'Next opponent revealed in the pregame.',
     keep:'Keep My Team', recruit:'Recruit a Player',
-    pickRecruit:opp=>'Recruit one player from '+opp, pickReplace:'Who sits?', captain:'Captain · protected',
+    pickRecruit:opp=>'Recruit one player from '+opp, pickReplace:'Who sits?',
     compare:'Swap?', out:'OUT', in:'IN', confirm:'Confirm Swap',
     lost:(s0,s1,opp,game)=>'Run over · lost '+s0+'–'+s1+' to '+opp+' in game '+game,
     cleared:n=>'Circuit cleared · '+n+' straight wins',
     again:'New Run', quick:'Quick Play',
     stat:{three:'Shooting',defense:'Defense',rebounding:'Rebounding'},
   },
-  colors:{better:'#7bd88f',worse:'#ff8a7a',same:'#d6e0f0',locked:'#8a96aa'},
+  colors:{better:'#7bd88f',worse:'#ff8a7a',same:'#d6e0f0'},
   opponents:[
     {name:'Rec Center Regulars',players:[
       {displayName:'#22 Pop',name:'Pop',jersey:22,skin:1,look:'bald',role:'stretch',ratings:{three:70,defense:50,rebounding:84}},

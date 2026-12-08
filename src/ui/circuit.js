@@ -24,9 +24,9 @@ const CIRCUIT=(()=>{
   const canSwap=()=>!!(run.active&&!run.over&&run.offer&&!run.offer.used&&run.wins<N);
   const advance=()=>{run.offer.used=true;run.game++;apply();};
   function keep(){if(!canSwap())return false;advance();return true;}
-  // The only mutation of your team. recruit: 0-2 in the beaten team; slot: your 1-2 (captain protected).
+  // The only mutation of your team. recruit: 0-2 in the beaten team; slot: any of your 0-2.
   function swap(recruit,slot){if(!canSwap())return false;const from=D.opponents[run.offer.from].players[recruit];
-    if(!from||slot===D.captainSlot||!(slot>=0&&slot<3))return false;run.team[slot]=clone(from);advance();return true;}
+    if(!from||!(slot>=0&&slot<3))return false;run.team[slot]=clone(from);advance();return true;}
   const beaten=()=>run.offer?D.opponents[run.offer.from]:null;
   return {run,start,quit,gameOver,keep,swap,canSwap,beaten,opp,final:()=>D.opponents[N-1],games:N,clone};
 })();
@@ -66,14 +66,13 @@ function statRows(p,vs){const box=cEl('div','circuit-stats');Object.entries(CT.s
   const line=cEl('div','circuit-stat');line.appendChild(cEl('span','',name));const num=cEl('strong','',Number.isFinite(v)?String(v):'—');
   if(vs&&Number.isFinite(v)&&Number.isFinite(o)){num.dataset.diff=v>o?'better':v<o?'worse':'same';num.textContent+=v>o?' ▲':v<o?' ▼':' =';}
   line.appendChild(num);box.appendChild(line);});return box;}
-function playerCard(p,{onTap,locked,vs,tag}={}){const card=onTap?cEl('button','circuit-card'):cEl('div','circuit-card');if(onTap){card.type='button';bindTap(card,onTap);}
-  if(locked){card.disabled=true;card.classList.add('locked');}
+function playerCard(p,{onTap,vs,tag}={}){const card=onTap?cEl('button','circuit-card'):cEl('div','circuit-card');if(onTap){card.type='button';bindTap(card,onTap);}
   if(tag)card.appendChild(cEl('small','circuit-tag',tag));
-  card.appendChild(cEl('div','circuit-name',rosterLabel(p)));card.appendChild(cEl('div','circuit-role',locked?CT.captain:(TEXT.roleName[p.role]||'—')));
+  card.appendChild(cEl('div','circuit-name',rosterLabel(p)));
   card.appendChild(statRows(p,vs));return card;}
 // Values in the last column describe the recruit minus the current teammate.
 function comparisonRows(current,recruit){return Object.entries(CT.stat).map(([key,name])=>{const old=current.ratings&&current.ratings[key],incoming=recruit.ratings&&recruit.ratings[key];return {name,old:Number.isFinite(old)?old:null,incoming:Number.isFinite(incoming)?incoming:null,delta:Number.isFinite(old)&&Number.isFinite(incoming)?incoming-old:null};});}
-function comparisonCard(player,label,kind){const box=cEl('div','swap-person '+kind);box.appendChild(cEl('div','swap-label',label));box.appendChild(cEl('div','swap-name',rosterLabel(player)));box.appendChild(cEl('div','swap-role',TEXT.roleName[player.role]||'—'));return box;}
+function comparisonCard(player,label,kind){const box=cEl('div','swap-person '+kind);box.appendChild(cEl('div','swap-label',label));box.appendChild(cEl('div','swap-name',rosterLabel(player)));return box;}
 function comparisonTable(current,recruit){const table=cEl('table','swap-table'),head=cEl('thead'),hr=cEl('tr');['Rating','Current','Recruit','Change'].forEach(t=>{const th=cEl('th','',t);th.scope='col';hr.appendChild(th);});head.appendChild(hr);table.appendChild(head);const body=cEl('tbody');
   comparisonRows(current,recruit).forEach(({name,old,incoming,delta})=>{const row=cEl('tr'),th=cEl('th','',name);th.scope='row';row.appendChild(th);row.appendChild(cEl('td','',old===null?'—':String(old)));row.appendChild(cEl('td','',incoming===null?'—':String(incoming)));const change=cEl('td','',delta===null?'—':delta>0?'+'+delta:String(delta));change.dataset.diff=delta===null?'same':delta>0?'better':delta<0?'worse':'same';row.appendChild(change);body.appendChild(row);});table.appendChild(body);return table;}
 function renderCircuit(){
@@ -88,7 +87,7 @@ function renderCircuit(){
   else if(circuitView==='recruit'){const b=CIRCUIT.beaten();h(CT.pickRecruit(b.name));const list=cEl('div','circuit-list');
     b.players.forEach((x,k)=>list.appendChild(playerCard(x,{onTap:()=>showCircuit('replace',{recruit:k})})));add(list);row(cBtn(CT.back,()=>showCircuit('offer'),'secondary'));}
   else if(circuitView==='replace'){const inP=CIRCUIT.beaten().players[circuitPick.recruit];h(CT.pickReplace);add(playerCard(inP,{tag:CT.in}));const list=cEl('div','circuit-list');
-    r.team.forEach((x,k)=>list.appendChild(playerCard(x,{locked:k===WGN.circuit.captainSlot,onTap:()=>showCircuit('compare',{recruit:circuitPick.recruit,slot:k})})));add(list);
+    r.team.forEach((x,k)=>list.appendChild(playerCard(x,{onTap:()=>showCircuit('compare',{recruit:circuitPick.recruit,slot:k})})));add(list);
     row(cBtn(CT.back,()=>showCircuit('recruit'),'secondary'));}
   else if(circuitView==='compare'){const {recruit,slot}=circuitPick,inP=CIRCUIT.beaten().players[recruit],outP=r.team[slot];h(CT.compare);
     const pair=cEl('div','swap-pair');pair.appendChild(comparisonCard(outP,'CURRENT · OUT','out'));pair.appendChild(cEl('div','swap-arrow','→'));pair.appendChild(comparisonCard(inP,'RECRUIT · IN','in'));add(pair);add(comparisonTable(outP,inP));
