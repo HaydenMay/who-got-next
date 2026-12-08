@@ -20,6 +20,12 @@ function rebPick(ranked){const lead=ranked[0],rl=rebRating(lead.i),log={lead:lea
     const p=Math.min(CFG.rebUpsetMax,edge*CFG.rebUpsetPerPoint)*(1-gap/CFG.rebContestWindow),roll=rebRandom();log.tries.push({i:o.i,gap:+gap.toFixed(2),edge,p:+p.toFixed(3),roll:+roll.toFixed(3)});
     if(roll<p){log.winner=o.i;break;}}
   rebLog=log;return log.winner;}
+// Rimless miss (airball now; a future block uses the same path): a loose ball, not a rebound. Nearest player to where it came down gets it
+// (ties: defense, then index); no rebound rating, no box-out. Recovered by the other team = live turnover: no clear (CFG.rimClearOnly).
+// Recovered by the shooting team: they keep it and the shot clock keeps running (nothing hit the rim).
+function looseBall(msg,f){if(g.mode==='drill'){next(TEXT.msg.stopped(msg));return;}const def=1-g.possession,L={x:f.ax,y:f.ay};
+  const i=[0,1,2,3,4,5].filter(i=>!g.p[i].off).map(i=>({i,c:dist(g.p[i],L),d:g.p[i].team===def?0:1})).sort((a,b)=>a.c-b.c||a.d-b.d||a.i-b.i)[0].i,t=g.p[i].team;
+  g.target=null;g.msg=msg;g.flight={kind:'reb',loose:true,sx:L.x,sy:L.y,x:L.x,y:L.y,elapsed:0,duration:CFG.looseTime,team:t,to:i,msg:TEXT.msg.loose(msg,t,t===g.possession)};renderHud();}
 function rebound(msg,f){if(g.mode==='drill'){next(TEXT.msg.stopped(msg));return;}const L=rebLanding(f),def=1-g.possession;
   const i=rebPick([0,1,2,3,4,5].filter(i=>!g.p[i].off).map(i=>{const o={i,blocked:false};o.c=rebCost(i,L,o);o.d=g.p[i].team===def?0:1;return o;}).sort((a,b)=>a.c-b.c||a.d-b.d||a.i-b.i)),t=g.p[i].team;
   g.target=null;g.msg=msg;g.rebL=L;g.flight={kind:'reb',sx:h.x,sy:h.y,x:h.x,y:h.y,elapsed:0,duration:CFG.rebTime,team:t,to:i,msg:TEXT.msg.rebound(msg,t,t===g.possession)};renderHud();} // possession flips (or stays) on the catch

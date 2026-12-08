@@ -115,7 +115,7 @@ function makeGL(){
     P.sp=Math.hypot(P.vx,P.vy);const snap=P.sp>400;if(snap){P.sp=0;P.vx=P.vy=0;P.tw=P.hw=0;}   // teleports (resets) are not runs: snap facing, neutral head
     const live=g.active&&!g.win&&!g.wait,carrier=P.i===g.carry&&!g.wait,def=p.team!==g.possession&&g.active&&!g.win,offBall=!carrier&&p.team===g.possession&&g.active&&!g.win&&!g.wait;
     const f=g.flight,shooting=carrier&&(!!g.shot||!!g.windup),follow=f&&f.kind==='shot'&&carrier&&f.elapsed<.4,passing=f&&f.kind==='pass'&&carrier&&f.elapsed<.25,
-      catching=f&&(f.kind==='pass'||f.kind==='reb')&&f.to===P.i,ck=checkPhase(),checker=ck&&ck.checker===P.i,handler=ck&&ck.handler===P.i,held=carrier&&!f&&!ck&&(g.pickedUp||!g.active);
+      catching=f&&(f.kind==='pass'||f.kind==='reb')&&f.to===P.i,ck=checkPhase(),checker=ck&&ck.checker===P.i,handler=ck&&ck.handler===P.i,held=carrier&&!f&&!ck&&(g.pickedUp||!!g.passFirst||!g.active);
     const isLay=lay.i===P.i&&lay.ok,gather=isLay&&shooting,finish=isLay&&lay.rel&&!!f&&f===lay.f&&f.elapsed<.45,ready=offBall&&P.sp<VIS.offBallDrift&&!catching;
     const t={c:checker?.05:def?VIS.crouch:carrier&&!shooting&&!held?.22:ready?.15:0,sw:Math.min(1,P.sp/90),out:def&&!checker?1:0,up:(shooting||follow)&&!isLay?1:0,fwd:checker?(ck.toss?1:.7):handler?(ck.toss?.85:.45):passing?1:catching?.85:held||gather?.7:ready?.45:0,
       bend:shooting&&!isLay?1:0,lean:carrier&&P.sp>20?.25:0,hop:follow&&!isLay?Math.sin(Math.PI*Math.min(1,f.elapsed/.4)):0,gat:gather?1:0,fin:finish?Math.sin(Math.PI*Math.min(1,f.elapsed/.45)):0};
@@ -174,13 +174,13 @@ function makeGL(){
     const handOf=(i,j=1)=>players[i].arms[j].hand.getWorldPosition(new T.Vector3());
     if(f){if(f!==fl){fl=f;flStart=ballPos.clone();flD0=Math.max(1,Math.hypot(f.x-g.p[f.to??g.carry].x,f.y-g.p[f.to??g.carry].y));}
       let end,k,arcH;if(f.kind==='pass'){end=handOf(f.to);k=1-Math.hypot(f.x-g.p[f.to].x,f.y-g.p[f.to].y)/flD0;arcH=6;}
-      else if(f.kind==='shot'){end=rimC.clone().add(new T.Vector3(0,3,0));k=f.elapsed/f.duration;arcH=lay.ok&&lay.f===f?14:40;}
-      else{end=handOf(f.to);k=f.elapsed/f.duration;arcH=22;}
+      else if(f.kind==='shot'){end=rimless(f)?new T.Vector3(f.ax,VIS.airballEndH,f.ay/sinP):rimC.clone().add(new T.Vector3(0,3,0));k=f.elapsed/f.duration;arcH=lay.ok&&lay.f===f?14:40;}   // airball: comes down short, never at the rim
+      else{end=handOf(f.to);k=f.elapsed/f.duration;arcH=f.loose?8:22;}
       k=Math.max(0,Math.min(1,k));ballPos.copy(flStart).lerp(end,k);ballPos.y+=arcH*Math.sin(Math.PI*k);}
     else if(checkPhase()){fl=null;const ck=checkPhase(),A=handOf(ck.checker,0).lerp(handOf(ck.checker,1),.5),Bh=handOf(ck.handler,1);
       if(!ck.toss)ballPos.copy(A);else{ballPos.copy(A).lerp(Bh,ck.k);ballPos.y+=10*Math.sin(Math.PI*ck.k);}}
     else{fl=null;const P=players[g.carry],p=g.p[g.carry];
-      if(g.pickedUp||g.shot||g.windup||!g.active){const a=handOf(g.carry,0),b=handOf(g.carry,1);ballPos.copy(a).lerp(b,.5);v.set(Math.sin(P.yaw),0,Math.cos(P.yaw)).multiplyScalar(3);ballPos.add(v);if(g.shot||g.windup)ballPos.y+=4;}
+      if(g.pickedUp||g.shot||g.windup||g.passFirst||!g.active){const a=handOf(g.carry,0),b=handOf(g.carry,1);ballPos.copy(a).lerp(b,.5);v.set(Math.sin(P.yaw),0,Math.cos(P.yaw)).multiplyScalar(3);ballPos.add(v);if(g.shot||g.windup)ballPos.y+=4;}
       else{const hd=handOf(g.carry,1);v.set(Math.sin(P.yaw),0,Math.cos(P.yaw)).multiplyScalar(4);ballPos.set(hd.x+v.x,0,hd.z+v.z);const db=5.6+(Math.max(6,hd.y-4)-5.6)*Math.abs(Math.cos(P.dp/2)),bl=g.goFlash>0?g.goFlash/CFG.goFlash:0;ballPos.y=db;if(bl>0){ballPos.lerp(hd,bl);}if(bl>0)P.dp=0;}}
     ball.position.copy(ballPos);halo.visible=ball.visible;halo.position.copy(ballPos);halo.quaternion.copy(cam.quaternion);ball.rotation.x+=dt*6;bshadow.position.set(ballPos.x,.2,ballPos.z);bshadow.scale.setScalar(Math.max(.45,1-ballPos.y/120));
     renderer.render(scene,cam);
@@ -211,7 +211,7 @@ function makeGL(){
   // test/diagnostic helpers (read-only): project a world point to CSS px inside the court canvas
   const toCss=w3=>{const p=w3.clone().project(cam),r=canvas.getBoundingClientRect();return [(p.x+1)/2*r.width,(1-p.y)/2*r.height];};
   return {frame,renderer,scene,cam,matchupPortraits,version:'three r'+T.REVISION,
-    feetCss:i=>toCss(new T.Vector3(g.p[i].x,0,g.p[i].y/sinP)),rimCss:()=>toCss(rimC),ballCss:()=>toCss(ball.position),ballWorld:()=>ball.position.clone(),
+    feetCss:i=>toCss(new T.Vector3(g.p[i].x,0,g.p[i].y/sinP)),rimCss:()=>toCss(rimC),rimWorld:()=>rimC.clone(),ballCss:()=>toCss(ball.position),ballWorld:()=>ball.position.clone(),
     torsoCss:i=>toCss(players[i].spine.localToWorld(new T.Vector3(0,9,0))),visibleBalls:()=>scene.children.filter(o=>o===ball&&o.visible).length,
     markerCss:()=>ctrlRing.visible?toCss(ctrlRing.position):null,targetCss:()=>tgtRing.visible?toCss(tgtRing.position):null,
     bodyCss:i=>{const P=players[i],pts=[P.arms[0].sh,P.arms[1].sh,P.arms[0].hand,P.arms[1].hand].map(o=>toCss(o.getWorldPosition(new T.Vector3())));const xs=pts.map(q=>q[0]);return Math.max(...xs)-Math.min(...xs);},

@@ -11,5 +11,6 @@ WGN.visuals={
   dribbleHz:2.3, strideRad:.12, crouch:.72, scale:1.2,   // body scale: ~32px tall on a 410px-wide court; feet stay registered
   torsoTurn:.55, headTurn:.85, offBallDrift:50,          // off-ball look-at limits (rad) / drift speed under which off-ball players square up
   layupRange:80, layupMinSpeed:45, layupDot:.55,         // visual layup selector for Red (Blue uses the shot class)
+  airballEndH:18,                                         // 3D: an airball ends this high, airballShort before the rim (rim is at rimH 66): it never reaches the rim
   faceMinDist:14, lookMinDist:16, settle:5,              // never face/look at a target closer than this; neutral settle rate
 };

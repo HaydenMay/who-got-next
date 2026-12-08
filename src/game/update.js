@@ -2,12 +2,12 @@
 // One simulation step of dt seconds. The only place game state advances.
 function update(dt){if(!g.active||g.win)return;killIfStale();
 if(g.wait){g.wait=Math.max(0,g.wait-dt);if(!g.wait){lineup(nextPoss());g.msg=g.mode==='drill'?TEXT.msg.nextRep:TEXT.msg.check(g.possession);killIfStale();renderHud();}return;}
-if(g.ready){g.ready=Math.max(0,g.ready-dt);if(!g.ready){g.goFlash=CFG.goFlash;g.msg=TEXT.msg.live;renderHud();}return;}
+if(g.ready){g.ready=Math.max(0,g.ready-dt);if(!g.ready){g.goFlash=CFG.goFlash;g.msg=TEXT.msg.live;if(CFG.passFirst&&g.mode!=='drill'){g.passFirst=true;g.msg=TEXT.msg.passFirst(g.possession);}renderHud();}return;}   // pass-first gate opens with the ball-in
 g.goFlash=Math.max(0,g.goFlash-dt);if(g.cutFx){g.cutFx.t-=dt;if(g.cutFx.t<=0)g.cutFx=null;}const cc=g.p[g.control];g.cPrev={x:cc.x,y:cc.y};if(g.possession===0){const ca=g.p[g.carry],cr=g.p[g.carry+3];g.aPrev={x:ca.x,y:ca.y};g.dPrev={x:cr.x,y:cr.y};if(g.obsFor!==g.carry){g.obsFor=g.carry;g.obsV={x:0,y:0};g.cv={x:0,y:0};g.rCutHold=0;g.dLast=null;}}
 g.clock-=dt;if(g.clock<=0&&!g.flight&&!g.windup){next(TEXT.msg.shotClock);return;}g.think+=dt;g.canBurst=Math.max(0,g.canBurst-dt);if(g.shot){g.shot.time+=dt;if(g.shot.time>CFG.shotAutoFire)fire();}
 const a=g.p[g.carry];
 if(g.recov){if(g.recov.i!==g.control||g.recov.t>CFG.landTime+CFG.recoverTime)g.recov=null;else g.recov.t+=dt;}
-{g.drv=null;const sv=ptr&&!ptr.dead&&g.stick?g.stick:keyVec();if(sv&&!(g.possession===0&&(g.shot||g.pickedUp))){const {dx,dy}=sv,d=Math.hypot(dx,dy);if(d>CFG.stickDead){if(g.possession===0)g.drv={ux:dx/d,uy:dy/d}; // same stick model on offense and defense
+{g.drv=null;const sv=ptr&&!ptr.dead&&g.stick?g.stick:keyVec();if(sv&&!(g.possession===0&&(g.shot||g.pickedUp||g.passFirst))){const {dx,dy}=sv,d=Math.hypot(dx,dy);if(d>CFG.stickDead){if(g.possession===0)g.drv={ux:dx/d,uy:dy/d}; // same stick model on offense and defense
   const m=clamp((d-CFG.stickDead)/(CFG.stickRadius-CFG.stickDead),0,1)**CFG.stickCurve,v=(g.recov&&g.recov.i===g.control?Math.min(CFG.stickMaxSpeed*m,recovCap()):CFG.stickMaxSpeed*m)*dt,p=g.p[g.control],nx=clamp(p.x+dx/d*v,BND.minX,BND.maxX),ny=clamp(p.y+dy/d*v,BND.minY,BND.maxY);
   if(g.possession!==0||!g.p.slice(3).some(o=>!o.off&&Math.hypot(o.x-nx,o.y-ny)<CFG.bodyRadius&&dist(o,p)>Math.hypot(o.x-nx,o.y-ny))){p.x=nx;p.y=ny;}}}}
 if(g.possession===0&&g.shot&&g.shot.mv){const s=g.shot,m=s.mv,a2=g.p[g.carry];   // gather momentum: decays, capped, blocked by bodies/lines, never steered
@@ -31,7 +31,8 @@ else{let d=dist(h,off)||1;stepTo(def,off.x+(h.x-off.x)*CFG.denyGap/d,off.y+(h.y-
 if(g.possession===0&&!g.pickedUp&&!g.shot&&redCutCheck(dt)){const d=g.p[g.carry+3];g.pickedUp=true;g.rCutHold=0;g.goFlash=0;g.cutFx={x:(a.x+d.x)/2,y:Math.min(a.y,d.y)-LAYOUT.cutFx.rise,t:CFG.cutFx};g.msg=TEXT.msg.blueCutOff;renderHud();}
 if(g.possession===0){const cr=g.p[g.carry+3];g.dLast={x:cr.x,y:cr.y};}
 if(g.possession===1){
-  if(g.windup){g.windup.t+=dt;if(g.windup.t>=g.windup.need)aiRelease();}
+  if(g.passFirst){if(g.think>=CFG.passFirstAiDelay){const o=firstPassTarget();if(o!==null){pass(o);g.msg=TEXT.msg.redFirstPass;renderHud();}}}   // Red receiver stands, then makes the first pass
+  else if(g.windup){g.windup.t+=dt;if(g.windup.t>=g.windup.need)aiRelease();}
   else if(g.mustClear){const d=dist(a,h)||1,k=(arc+CFG.clearMargin)/d;stepTo(a,h.x+(a.x-h.x)*k,h.y+(a.y-h.y)*k,CFG.clearSpeed*dt);if(dist(a,h)>=arc+COURT.clearPad){g.mustClear=false;g.think=0;g.msg=TEXT.msg.clearedRed;renderHud();}}
   else if(g.pickedUp){g.cutT+=dt;if(g.cutT>=CFG.cutReact){const o=bestOutlet();if(o!==null){if(o===wi)g.kicked=true;g.pickedUp=false;pass(o);g.msg=TEXT.msg.redOutlet;renderHud();}else{g.pickedUp=false;startWindup(false,TEXT.msg.redForced);}}}
   else if(!(g.carry===wi&&g.kicked)){const tgt=beat?{x:h.x+l*CFG.beatenDrive.dx,y:CFG.beatenDrive.y}:{x:h.x+l*CFG.attackDrive.dx,y:CFG.attackDrive.y};
@@ -41,6 +42,6 @@ if(g.possession===1){
     else if(beat&&dist(a,h)<CFG.finishRange)startWindup(false,TEXT.msg.redBeat);
     else if(!g.pressureDone&&g.carry===3&&g.think>CFG.pressureCheck){g.pressureDone=true;if(windowFor(a).nearest<CFG.pressureDist&&!g.p[strongIdx(l)].off)pass(strongIdx(l));}
     else if(g.think>CFG.aiShotTime)startWindup(false,TEXT.msg.redPullUp);}}}
-}else{let f=g.flight;f.elapsed+=dt;if(f.kind==='pass'){let p=g.p[f.to];stepTo(f,p.x,p.y,CFG.passSpeed*dt);const thief=f.elapsed>CFG.stealGrace?g.p.findIndex(o=>!o.off&&o.team!==g.possession&&dist(o,f)<CFG.stealRadius):-1;if(thief>=0){liveFlip(1-g.possession,thief,g.possession?TEXT.msg.blueSteal:TEXT.msg.redSteal);}else if(dist(p,f)<CFG.catchRadius){g.flight=null;g.carry=f.to;if(g.possession===0)g.control=f.to;g.msg=g.possession?TEXT.msg.redCatch:TEXT.msg.blueCatch;g.think=0;g.pickedUp=false;g.cutT=0;g.cutHold=0;killIfStale();if(g.possession===1&&g.kicked&&f.to===weakIdx(laneFor()))startWindup(true,TEXT.msg.cornerCatch);renderHud();}}
-else if(f.kind==='reb'){const p=g.p[f.to],tx=p.x+CFG.handOffset.x,ty=p.y+CFG.handOffset.y,k=clamp(f.elapsed/f.duration,0,1);f.x=f.sx+(tx-f.sx)*k;f.y=f.sy+(ty-f.sy)*k-CFG.rebArc*Math.sin(k*Math.PI);if(k===1)liveFlip(f.team,f.to,f.msg);}
-else{let k=clamp(f.elapsed/f.duration,0,1);f.x=f.ox+(h.x-f.ox)*k;f.y=f.oy+(h.y-f.oy)*k-CFG.shotArc*Math.sin(k*Math.PI);if(k===1){const t=g.possession;if(f.make)next(TEXT.msg.scores(f.tag||'',t,f.points),f.points);else rebound(TEXT.msg.misses(f.why,t),f);}}}}
+}else{let f=g.flight;f.elapsed+=dt;if(f.kind==='pass'){let p=g.p[f.to];stepTo(f,p.x,p.y,CFG.passSpeed*dt);const thief=f.elapsed>CFG.stealGrace?g.p.findIndex(o=>!o.off&&o.team!==g.possession&&dist(o,f)<CFG.stealRadius):-1;if(thief>=0){liveFlip(1-g.possession,thief,g.possession?TEXT.msg.blueSteal:TEXT.msg.redSteal,g.mode==='drill'||!CFG.rimClearOnly);}else if(dist(p,f)<CFG.catchRadius){g.flight=null;g.carry=f.to;if(g.passFirst)g.passFirst=false;if(g.possession===0)g.control=f.to;g.msg=g.possession?TEXT.msg.redCatch:TEXT.msg.blueCatch;g.think=0;g.pickedUp=false;g.cutT=0;g.cutHold=0;killIfStale();if(g.possession===1&&g.kicked&&f.to===weakIdx(laneFor()))startWindup(true,TEXT.msg.cornerCatch);renderHud();}}
+else if(f.kind==='reb'){const p=g.p[f.to],tx=p.x+CFG.handOffset.x,ty=p.y+CFG.handOffset.y,k=clamp(f.elapsed/f.duration,0,1);f.x=f.sx+(tx-f.sx)*k;f.y=f.sy+(ty-f.sy)*k-(f.loose?CFG.looseArc:CFG.rebArc)*Math.sin(k*Math.PI);if(k===1)liveFlip(f.team,f.to,f.msg,f.loose?!CFG.rimClearOnly:true,!!f.loose&&f.team===g.possession);}
+else{let k=clamp(f.elapsed/f.duration,0,1);const ex=rimless(f)?f.ax:h.x,ey=rimless(f)?f.ay:h.y;f.x=f.ox+(ex-f.ox)*k;f.y=f.oy+(ey-f.oy)*k-(rimless(f)?CFG.airballArc:CFG.shotArc)*Math.sin(k*Math.PI);if(k===1){const t=g.possession;if(f.make)next(TEXT.msg.scores(f.tag||'',t,f.points),f.points);else if(rimless(f))looseBall(TEXT.msg.misses(f.why,t),f);else rebound(TEXT.msg.misses(f.why,t),f);}}}}

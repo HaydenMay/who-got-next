@@ -6,7 +6,7 @@ const WGN=(()=>{const ctx=vm.createContext({});for(const f of ['namespace','cour
 const bad=(o,re)=>assert.throws(()=>WGN.resolveConfig('v0.17',o),e=>{assert.match(e.message,re);return true;});
 test('every shipped preset resolves',()=>{for(const n of Object.keys(WGN.presets))WGN.resolveConfig(n,null);});
 test('baseline v0.17 = golden values (edit presets, not defaults)',()=>{const golden=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/v0.17-config.json'),'utf8'));
-  const c=WGN.resolveConfig('v0.17',null);const now=JSON.parse(JSON.stringify({CFG:c.CFG,COLORS:c.COLORS,LAYOUT:c.LAYOUT,COURT:c.COURT,VIS:c.VIS,ROSTER:c.ROSTER}));delete now.CFG.version;delete golden.CFG.version;for(const k of ["rebRatingNeutral","rebContestWindow","rebUpsetPerPoint","rebUpsetMax"])delete now.CFG[k];
+  const c=WGN.resolveConfig('v0.17',null);const now=JSON.parse(JSON.stringify({CFG:c.CFG,COLORS:c.COLORS,LAYOUT:c.LAYOUT,COURT:c.COURT,VIS:c.VIS,ROSTER:c.ROSTER}));delete now.CFG.version;delete golden.CFG.version;for(const k of ["airballArc","passFirst","passFirstAiDelay","airballs","airballError","airballRangePad","airballShort","rimClearOnly","looseTime","looseArc","rebRatingNeutral","rebContestWindow","rebUpsetPerPoint","rebUpsetMax"])delete now.CFG[k];delete now.VIS.airballEndH;   // added presentation knob (possession-rules airball path)
   assert.deepEqual(now,golden);});
 test('malformed values fail with the name, value and allowed range',()=>{
   bad({shooting:{shotWinDeep:.5}},/shooting\.shotWinDeep = 0\.5: must be 0\.005\.\.0\.31 meter½/);

@@ -18,6 +18,8 @@ Defaults are the **v0.17 baseline**. To change the game, add a preset in `src/co
 | `checkHold` | 0.45 | s | 0 .. 4.9 | Part of readyTime the checker holds the ball before tossing it in. Must be < readyTime. |
 | `goFlash` | 0.45 | s | 0 .. 2 | Ball-in flash after the check (presentation timing). |
 | `deadBallPause` | 0.85 | s | 0 .. 5 | Pause after a make or violation before the next check. |
+| `passFirst` | false | on/off | validated | 3v3 rule: after every check (tip-off and dead balls) the receiver must pass to a teammate before he can dribble or shoot; the check toss does not count. Red follows it too. Off = v0.17. |
+| `passFirstAiDelay` | 0.35 | s | 0 .. 3 | Red receiver holds the check this long before making the first pass. |
 | `defenseStartUp` | 48 | px | 0 .. 150 | Defenders line up this much closer to the rim than their man at a check. |
 
 ## shooting
@@ -27,6 +29,11 @@ Defaults are the **v0.17 baseline**. To change the game, add a preset in `src/co
 | `meterTime` | 0.92 | s | 0.3 .. 3 | Seconds for the shot meter to go from 0 to 1. Scales every window in ms. |
 | `shotCenter` | 0.69 | meter | 0.2 .. 0.95 | Center of every green window. |
 | `shotAutoFire` | 1.12 | s | 0.5 .. 5 | Holding Shoot this long releases automatically (late). |
+| `airballs` | false | on/off | validated | Classify misses: a Blue release at least airballError from the green center, or a Red shot beyond aiMakeRange + airballRangePad, is an AIRBALL: it comes down short and never touches the rim. Make odds are unchanged (only misses are classified). Off = every miss hits the rim (v0.17). |
+| `airballError` | 0.35 | meter | 0.05 .. 1.2 | Blue miss is an airball when \|release - shotCenter\| is at least this (very early or very late). |
+| `airballRangePad` | 20 | px | 0 .. 200 | Red miss is an airball beyond aiMakeRange + this. |
+| `airballShort` | 28 | px | 18 .. 120 | An airball comes down this far short of the rim center, on the shooter's line (rim radius is 11). |
+| `airballArc` | 25 | px | 0 .. 200 | 2D height of an airball's arc (lower than shotArc so it visibly comes down short and clear of the rim). |
 | `shotFlightTime` | 0.45 | s | 0.1 .. 2 | Ball flight time to the rim (Blue and Red). |
 | `shotArc` | 55 | px | 0 .. 200 | Height of the 2D shot arc. The sim tracks this path. |
 | `shotNearDist` | 90 | px | 10 .. 169 | CLOSE band ends here (must be inside the arc, 170). |
@@ -161,6 +168,13 @@ Defaults are the **v0.17 baseline**. To change the game, add a preset in `src/co
 | `rebBlockPenalty` | 40 | px | 0 .. 300 | ...costs you this much. |
 | `rebTime` | 0.38 | s | 0.05 .. 3 | Rebound ball travel time. |
 | `rebArc` | 34 | px | 0 .. 200 | Rebound arc height. |
+| `rimClearOnly` | false | on/off | validated | Only the DEFENDING team securing a miss that HIT THE RIM must clear the arc (if still inside). Steals and rimless misses (airballs, future blocks) recovered by the other team are live turnovers with no clear. Off = v0.17 (every change of possession inside the arc must clear). |
+| `looseTime` | 0.3 | s | 0.05 .. 2 | Rimless miss: ball travel time from where it came down to the player who recovers it. |
+| `looseArc` | 10 | px | 0 .. 100 | Rimless miss: arc of that short loose-ball hop. |
+| `rebRatingNeutral` | 50 | rating | 0 .. 100 | Rebounding rating used when a player has none. Equal ratings never change who gets a board. |
+| `rebContestWindow` | 12 | px | 0 .. 40 | Rating only matters inside this: a contender must be within this much of the positional leader's rebound cost (distance, inside bonus, box-out). Farther = the leader wins outright. |
+| `rebUpsetPerPoint` | 0.04 | chance/pt | 0 .. 0.2 | Upset chance per rating point a contender has OVER the leader, at identical position (20 pts = 0.8). Falls linearly to 0 at the edge of rebContestWindow. |
+| `rebUpsetMax` | 0.9 | chance | 0 .. 1 | Cap on any upset chance: the positional leader always keeps some chance. |
 
 ## app
 
@@ -189,4 +203,4 @@ Defaults are the **v0.17 baseline**. To change the game, add a preset in `src/co
 
 ## Roster ratings (reserved)
 
-Each player in `src/config/roster.js` has `ratings: null`. The slot accepts `{three, inside, finishing, defense}` (0..100 each) and validates it, but **nothing in the sim reads it yet**: all players play identically. A test fails if `src/game/` starts reading ratings, so adding them is a deliberate, tested change.
+Each player in `src/config/roster.js` has `ratings: null`. The slot accepts `{three, inside, finishing, defense, rebounding}` (0..100 each) and validates it, but **nothing in the sim reads it yet**: all players play identically. A test fails if `src/game/` starts reading ratings, so adding them is a deliberate, tested change.

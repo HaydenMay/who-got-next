@@ -10,7 +10,9 @@
 WGN.presets={
   'v0.17':{},                                     // baseline: exact v0.17 behavior (locked by tests/parity.test.js)
   // Examples (not used by default):
+  // Hayden's 3v3 possession rules (playtest Dec 2026): pass first after every check; only rim-hit defensive rebounds clear; airballs are rimless live balls.
+  'possession-rules':{match:{passFirst:true},shooting:{airballs:true},rebounds:{rimClearOnly:true}},
   'tight-deep':{shooting:{shotWinDeep:.06}},                                   // smaller deep green (heave band starts from it)
   'high-contrast-meter':{colors:{meter:{track:'#000000',green:'#00ff66'}}},                    // theme-only change
 };
-WGN.ACTIVE='v0.17';
+WGN.ACTIVE='possession-rules';   // Hayden's 3v3 possession rules on by default; ?preset=v0.17 = old rules (parity-locked)
