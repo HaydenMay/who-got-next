@@ -163,6 +163,25 @@ defense:{
   clearSpeed:      n(75,  'px/s',10,400,  'Red clearing speed.'),
   stealGrace:      n(.035,'s',0,1,        'A pass cannot be stolen in its first this-many seconds.'),
   stealRadius:     n(15,  'px',0,60,      'A defender within this of the ball in flight steals it.'),
+  // Red reads (playtest, CFG.redReads): pass choice by lane safety + receiver opportunity (ties random, never by index); shot timing by
+  // current shot quality + clock instead of the fixed aiShotTime; a stalled or cut-off handler may swing it or reset (both bounded).
+  redReads:        x(false,'on/off',v=>typeof v==='boolean'?'':'must be true or false','Playtest: Red offense reads (above). Off = the scripted baseline.'),
+  redLaneSafe:     n(24,  'px',0,100,     'A Red pass lane is safe when no Blue is within this of it (past laneSkip from the passer).'),
+  redRoomCap:      n(120, 'px',10,400,    'Receiver room (nearest Blue) counts up to this.'),
+  redOpenBonus:    n(60,  'px',0,300,     'Receiver opportunity bonus when he would have an open, in-range shot.'),
+  redSwingGain:    n(25,  'px',0,300,     'A swing must improve opportunity (room + bonus) over the handler by at least this.'),
+  redTieEps:       n(4,   'px',0,50,      'Choices this close are a tie, broken at random (never by player order).'),
+  redMinLook:      n(.5,  's',0,5,        'After a catch Red looks this long before deciding to shoot or move it (corner kick / beaten-man finish keep their own timing).'),
+  redStallTime:    n(.35, 's',.05,5,      'Drive counts as stalled after this long below redStallSpeed of progress (or on arrival).'),
+  redStallSpeed:   n(12,  'px/s',0,200,   'Progress toward the drive target below this = stalled.'),
+  redMaxLook:      n(3.2, 's',.5,14,      'A handler never holds longer than this per catch: swing, reset or shoot.'),
+  redMaxSwings:    n(2,   'passes',0,10,  'Swing passes per possession (the check pass, cutoff kicks and corner kicks are not counted).'),
+  redMaxResets:    n(1,   'resets',0,5,   'Dribble resets per possession.'),
+  redResetTime:    n(.9,  's',.1,5,       'A reset backs out toward the arc for at most this long, then attacks again.'),
+  redResetPad:     n(25,  'px',0,150,     'Reset spot: this far past the arc, on the handler\'s line from the rim.'),
+  redCutHold:      n(.5,  's',0,3,        'Cut off with no safe pass: hold (pivot) this long looking for one before forcing the shot.'),
+  redLowClock:     n(3,   's',0,14,       'At or under this shot clock Red takes the shot (or one last pass to an open, in-range teammate).'),
+  redLastPassClock:n(1.6, 's',0,14,       'No Red pass (swing, cutoff kick, corner kick) at or under this shot clock; a cut-off handler then shoots. The check pass is a rule and is exempt.'),
 },
 // ---------------------------------------------------------------- rebounds
 rebounds:{

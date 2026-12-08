@@ -3,7 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load}=require('./harness.cjs');
 const DIST=path.join(__dirname,'../dist/who-got-next.html');
 const J=(G,js)=>JSON.parse(G.run(`JSON.stringify(${js})`));
-function board({red='mixed',turn=0,kind='rim',preset='player-roles',on}={}){const G=load(DIST,{preset,overrides:on===undefined?undefined:{rebounds:{outletCut:on}}});
+function board({red='mixed',turn=0,kind='rim',preset='player-roles',on}={}){const G=load(DIST,{preset,overrides:{defense:{redReads:false},...(on===undefined?{}:{rebounds:{outletCut:on}})}});   // scripted Red = reproducible boards (outlet with Red reads: red-reads.test.cjs)
   G.run(`applyLineups('${red}');reset('game');rebRandom=()=>0.999;lineup(1);g.turn=${turn};const _rel=aiRelease;aiRelease=()=>{_rel();g.flight.make=false;classifyMiss(g.flight,${kind==='air'});}`);
   for(let k=0;k<720&&!G.run('g.possession===0&&!g.flight');k++)G.run('update(1/60)');assert.ok(G.run('g.possession===0&&!g.flight'),'Blue board');return G;}
 const step=(G,n)=>{for(let k=0;k<n;k++)G.run('update(1/60)');};

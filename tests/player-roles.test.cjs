@@ -2,7 +2,7 @@
 // 1 Shooter (90), 2 Stopper (35). Red lineup chosen per case (Mixed = Shooter / Stretch big / Stopper). 'current' = the shipped rules.
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load}=require('./harness.cjs');
 const DIST=path.join(__dirname,'../dist/who-got-next.html');
-const game=(preset='player-roles',red)=>{const G=load(DIST,{preset});if(red)G.run(`applyLineups('${red}')`);G.run("reset('game');for(let i=0;i<70;i++)update(1/60);g.passFirst=false;g.clock=99");return G;};
+const game=(preset='player-roles',red,overrides)=>{const G=load(DIST,{preset,overrides});if(red)G.run(`applyLineups('${red}')`);G.run("reset('game');for(let i=0;i<70;i++)update(1/60);g.passFirst=false;g.clock=99");return G;};
 const park=(G,pos)=>{G.run('for(let i=0;i<6;i++){g.p[i].x=i<3?30+i*12:380-(i-3)*12;g.p[i].y=372;}');for(const [i,[x,y]] of Object.entries(pos))G.run(`g.p[${i}].x=${x};g.p[${i}].y=${y}`);};
 // Blue shot by player i from (205, 65+range), optional Red defender 25u in front (defense 55); release at center + offset ms
 function shot(G,i,range,contested,offMs){G.run(`g.possession=0;g.carry=${i};g.control=${i};g.flight=null;g.shot=null;g.pickedUp=false;ROSTER[3].ratings&&(ROSTER[3].ratings.defense=55)`);
@@ -37,7 +37,7 @@ test('shooter relocates to space; stretch big pulls his defender out; stopper wi
   assert.ok(after>before+25,`shooter found space: nearest Blue ${before.toFixed(0)} -> ${after.toFixed(0)}`);
   const def=red=>{const H=game('player-roles',red);H.run('liveFlip(1,3,"t");g.mustClear=false;g.pressureDone=true');for(let k=0;k<150;k++)H.run('g.think=0;g.p[3].x=205;g.p[3].y=290;update(1/60)');return H.run('dist(g.p[1],h)');};   // handler held at the top: defenders play their men
   const pulled=def('bigs'),base=def('average');assert.ok(pulled>base+15,`Blue defender on the stretch big ${pulled.toFixed(0)}u from the rim vs ${base.toFixed(0)}u on an average wing`);
-  const S=game('player-roles','mixed');S.run('liveFlip(1,5,"t");g.mustClear=false;g.pressureDone=true');park(S,{5:[205,300],0:[205,265],1:[120,170],2:[300,170],3:[60,160],4:[350,175]});
+  const S=game('player-roles','mixed',{defense:{redReads:false}});S.run('liveFlip(1,5,"t");g.mustClear=false;g.pressureDone=true');park(S,{5:[205,300],0:[205,265],1:[120,170],2:[300,170],3:[60,160],4:[350,175]});
   S.run('g.think=CFG.aiShotTime+0.01;window_passes=[];');S.run('(()=>{const p=pass;pass=i=>{window_passes.push(i);p(i);};})()');S.run('update(1/60)');
   assert.deepEqual(S.run('JSON.stringify([window_passes,!!g.windup])'),'[[3],false]','stopper passes to the shooter (index 3) instead of pulling up');});
 test('stopper covers more of the driving lane: same drive and start, he cuts it off, an average defender does not',()=>{

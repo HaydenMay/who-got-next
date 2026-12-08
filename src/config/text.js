@@ -22,7 +22,7 @@ const TEXT={
     shotUp:'Shot up', shotClock:'Shot-clock violation', clearedBlue:'Cleared. Your move.', clearedRed:'Red cleared it',
     blueCutOff:'CUT OFF · picked up: pass or shoot', redCutOff:'CUT OFF · Red picks it up',
     redOutlet:'Cut off · Red finds the open man', redForced:'Cut off · Red forced to shoot',
-    redKick:'Help left the corner · Red kicks out', redBeat:'Red beat his man · going up', redPullUp:'Red pulls up',redStopperPass:'Stopper kicks it to a shooter',
+    redKick:'Help left the corner · Red kicks out', redBeat:'Red beat his man · going up', redPullUp:'Red pulls up',redSwing:'Red swings it',redReset:'Red resets',redOpenLook:'Red has an open look',redLateClock:'Clock running down · Red shoots',redStopperPass:'Stopper kicks it to a shooter',
     redShootsOpen:'Red lets it fly, open', redShootsContested:'Red shoots, contested', openCornerTag:'Open corner · ',
     blueSteal:'Blue steals it!', redSteal:'Red jumped the pass', redCatch:'Red caught it', blueCatch:'Catch. Your move.', cornerCatch:'Corner catch… close out!',
     scores:(tag,t,pts)=>tag+TEXT.team[t]+' scores +'+pts, misses:(why,t)=>why+' · '+TEXT.team[t]+' misses'},

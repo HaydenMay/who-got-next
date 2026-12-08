@@ -16,6 +16,41 @@ function redCutCheck(dt){const a=g.p[g.carry],d=g.p[g.carry+3],dp=g.dLast||g.dPr
   const m=defCut(g.carry+3);if(along>CFG.cutAlongMin&&along<CFG.cutAlongMax*m&&lat<CFG.cutLateral*m&&slide<=CFG.cutSetSpeed)g.rCutHold+=dt;else g.rCutHold=0;return g.rCutHold>=CFG.cutHold-1e-9;}
 // Pass-first rule (CFG.passFirst): the Red receiver of a check stands and makes the first pass: an open outlet if there is one, else the teammate with the most room.
 function firstPassTarget(){const o=bestOutlet();if(o!==null)return o;const blues=g.p.slice(0,3).filter(q=>!q.off);let best=null,bd=-1;for(const i of [3,4,5]){if(i===g.carry||g.p[i].off)continue;const d=Math.min(...blues.map(q=>dist(q,g.p[i])));if(d>bd){bd=d;best=i;}}return best;}
-function startWindup(corner,msg){g.windup={t:0,need:corner?CFG.cornerWindup:CFG.shotWindup,corner};g.msg=msg;renderHud();}
+function startWindup(corner,msg){const need=corner?CFG.cornerWindup:CFG.shotWindup;if(CFG.redReads&&g.possession===1&&g.clock<=need)return;g.windup={t:0,need,corner};g.msg=msg;renderHud();}
 function aiRelease(){const corner=g.windup.corner;g.windup=null;let p=g.p[g.carry],q=windowFor(p);const rd=aiShotRead(g.carry),open=rd.open,inRange=rd.inRange,make=open&&inRange,air=g.mode!=='drill'&&CFG.airballs&&!make&&q.range>rd.makeRange+CFG.airballRangePad;
 g.flight={kind:'shot',x:p.x,y:p.y,ox:p.x,oy:p.y,elapsed:0,duration:CFG.shotFlightTime,make,why:air?TEXT.why.airballRed:!inRange?TEXT.why.tooFar:corner?TEXT.why.closedOut:TEXT.why.contested,points:q.range>=arc?CFG.pointsOutside:CFG.pointsInside,open,tag:corner&&make?TEXT.msg.openCornerTag:''};classifyMiss(g.flight,air);g.msg=open?TEXT.msg.redShootsOpen:TEXT.msg.redShootsContested;renderHud();}
+// ---- Red reads (CFG.redReads). Sight-lines only: current positions, no Blue input prediction. Bounded: redMaxSwings, redMaxResets, redMaxLook, clock.
+let redRandom=Math.random;   // tie-breaks only; tests swap in a seeded generator
+const redCanPass=()=>g.clock>CFG.redLastPassClock;   // deadline for ANY Red pass after the check: leaves time to catch, gather and release
+const redLane=(a,p)=>Math.min(...g.p.slice(0,3).filter(o=>!o.off).map(o=>segDist(o,a,p,CFG.laneSkip)));
+function redOpp(i){const p=g.p[i],room=Math.min(CFG.redRoomCap,...g.p.slice(0,3).filter(o=>!o.off).map(o=>dist(o,p))),r=aiShotRead(i);return room+(r.open&&r.inRange?CFG.redOpenBonus:0);}
+function redPick(cands){if(!cands.length)return null;const top=Math.max(...cands.map(c=>c.v)),near=cands.filter(c=>c.v>=top-CFG.redTieEps);return near[Math.min(near.length-1,Math.floor(redRandom()*near.length))].i;}
+// First pass after a check (the rule requires one): best opportunity among safe lanes; if no lane is safe, the safest lane.
+function redFirstPass(){const a=g.p[g.carry],ids=[3,4,5].filter(i=>i!==g.carry&&!g.p[i].off);if(!ids.length)return null;
+  const safe=ids.filter(i=>redLane(a,g.p[i])>=CFG.redLaneSafe).map(i=>({i,v:redOpp(i)}));return safe.length?redPick(safe):redPick(ids.map(i=>({i,v:redLane(a,g.p[i])})));}
+// Swing: a safe lane to a teammate whose opportunity beats the handler's by redSwingGain (cut off: any safe lane with more room).
+// No pass straight back to the man who just passed to you unless he is open; open-only when the clock is low.
+function redSwing(cut,openOnly){const R=g.rr,a=g.p[g.carry];if(R.swings>=CFG.redMaxSwings||!redCanPass())return null;const easy=cut||!aiShotRead(g.carry).inRange,mine=easy?0:redOpp(g.carry);   // out of his range (e.g. a stopper): any safe, roomier teammate
+  const c=[3,4,5].filter(i=>i!==g.carry&&!g.p[i].off&&redLane(a,g.p[i])>=CFG.redLaneSafe).map(i=>{const r=aiShotRead(i);return {i,v:redOpp(i),open:r.open&&r.inRange};})
+    .filter(c=>(!openOnly||c.open)&&(c.i!==R.from||c.open)&&c.v>=mine+(easy?0:CFG.redSwingGain));return redPick(c);}
+function redPass(i,msg,count=true){const R=g.rr;if(count)R.swings++;R.from=g.carry;R.stall=0;R.lastD=null;R.reset=null;pass(i);g.msg=msg;renderHud();}
+function redOffense(dt,a,l,wi,beat){const R=g.rr||(g.rr={swings:0,resets:0,from:-1,stall:0,lastD:null,reset:null});
+  const rd=aiShotRead(g.carry),clean=rd.open&&rd.inRange,low=g.clock<=CFG.redLowClock;
+  if(g.pickedUp){g.cutT+=dt;if(g.cutT<CFG.cutReact)return;if(!redCanPass()){g.pickedUp=false;startWindup(false,clean?TEXT.msg.redOpenLook:TEXT.msg.redLateClock);return;}   // past the pass deadline: the legal shot, now
+    const o=bestOutlet();
+    if(o!==null){if(o===wi)g.kicked=true;g.pickedUp=false;redPass(o,TEXT.msg.redOutlet,false);return;}   // human left his man: the kick stays
+    const s=low?null:redSwing(true,false);if(s!==null){g.pickedUp=false;redPass(s,TEXT.msg.redSwing);return;}
+    if(clean||low||g.cutT>=CFG.cutReact+CFG.redCutHold){g.pickedUp=false;startWindup(false,clean?TEXT.msg.redOpenLook:low?TEXT.msg.redLateClock:TEXT.msg.redForced);}return;}
+  if(R.reset){R.reset.t+=dt;stepTo(a,R.reset.x,R.reset.y,CFG.redDriveSpeed*dt);if(clean&&g.think>=CFG.redMinLook){R.reset=null;startWindup(false,TEXT.msg.redOpenLook);return;}
+    if(dist(a,R.reset)<2||R.reset.t>=CFG.redResetTime){R.reset=null;R.stall=0;R.lastD=null;g.think=0;}return;}
+  const tgt=beat?{x:h.x+l*CFG.beatenDrive.dx,y:CFG.beatenDrive.y}:{x:h.x+l*CFG.attackDrive.dx,y:CFG.attackDrive.y};
+  if(cutCheck(a,tgt,dt)){const c=g.p[g.control];g.pickedUp=true;g.cutT=0;g.cutHold=0;g.drill.cuts++;g.goFlash=0;g.cutFx={x:(a.x+c.x)/2,y:Math.min(a.y,c.y)-LAYOUT.cutFx.rise,t:CFG.cutFx};g.msg=TEXT.msg.redCutOff;renderHud();return;}
+  stepTo(a,tgt.x,tgt.y,CFG.redDriveSpeed*dt);const d=dist(a,tgt);if(R.lastD!==null&&(R.lastD-d)<CFG.redStallSpeed*dt||d<4)R.stall+=dt;else R.stall=0;R.lastD=d;
+  const cr=cornerRead();if(redCanPass()&&g.think>=CFG.attackTime&&dist(a,h)<CFG.attackRange&&cr.open){g.kicked=true;redPass(wi,TEXT.msg.redKick,false);return;}
+  if(beat&&dist(a,h)<CFG.finishRange){startWindup(false,TEXT.msg.redBeat);return;}
+  if(g.think<CFG.redMinLook)return;
+  if(clean){startWindup(false,TEXT.msg.redOpenLook);return;}
+  if(low){const s=redSwing(false,true);if(s!==null)redPass(s,TEXT.msg.redSwing);else startWindup(false,TEXT.msg.redLateClock);return;}
+  if(R.stall>=CFG.redStallTime||g.think>=CFG.redMaxLook){const s=redSwing(false,false);if(s!==null){redPass(s,TEXT.msg.redSwing);return;}
+    if(R.resets<CFG.redMaxResets){R.resets++;const L=dist(a,h)||1,k=(arc+CFG.redResetPad)/L;R.reset={t:0,x:clamp(h.x+(a.x-h.x)*k,BND.minX,BND.maxX),y:clamp(h.y+(a.y-h.y)*k,BND.minY,BND.maxY)};R.stall=0;g.msg=TEXT.msg.redReset;renderHud();return;}
+    startWindup(false,TEXT.msg.redPullUp);}}
