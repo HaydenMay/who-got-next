@@ -1,11 +1,12 @@
 // Red help (defense.redHelp, on in preset player-roles). Hand-placed courts and their exact x-mirror, then real update() frames, real
 // stick drives, a real Shoot hold and real two-tap passes. Nothing is teleported after setup.
+// gamePlans pinned off here: these cases isolate Red help (Space the Floor's lift is covered in game-plan.test.cjs).
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load}=require('./harness.cjs');
 const DIST=path.join(__dirname,'../dist/who-got-next.html');
 const J=(G,js)=>JSON.parse(G.run(`JSON.stringify(${js})`));
 const deny=p=>{const d=Math.hypot(205-p[0],65-p[1]);return [p[0]+(205-p[0])*32/d,p[1]+(65-p[1])*32/d];};
 // Blue 1 has the ball on the left wing; his Red (4) trails him unless R overrides; Reds 3 and 5 at their deny spots.
-function court({help=true,mirror=false,B={},R={},preset='player-roles'}={}){const G=load(DIST,{preset,overrides:preset==='player-roles'?{defense:{redHelp:help}}:undefined});G.run("applyLineups('average');reset('game')");
+function court({help=true,mirror=false,B={},R={},preset='player-roles'}={}){const G=load(DIST,{preset,overrides:preset==='player-roles'?{defense:{redHelp:help,gamePlans:false}}:undefined});G.run("applyLineups('average');reset('game')");
   const b={0:[205,285],1:[80,185],2:[348,175],...B},r={3:deny(b[0]),4:[70,215],5:deny(b[2]),...R};
   G.run('g.ready=0;g.wait=0;g.passFirst=false;g.possession=0;g.carry=1;g.control=1;g.clock=12;g.mustClear=false;g.cv={x:0,y:0};g.obsV={x:0,y:0}');
   for(const [i,[x,y]] of Object.entries({...b,...r}))G.run(`g.p[${i}].x=${mirror?410-x:x};g.p[${i}].y=${y}`);G.run('ptr={id:1,dead:false,dt:g.deadTurn,ctrl:g.control}');

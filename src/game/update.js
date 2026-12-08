@@ -20,13 +20,15 @@ if(g.possession===0&&g.aPrev&&dt>0){const k=Math.min(1,dt/CFG.redReadLag);g.obsV
 if(g.possession===0&&g.mustClear&&dist(a,h)>=arc+COURT.clearPad){g.mustClear=false;g.msg=TEXT.msg.clearedBlue;renderHud();}
 if(g.outlet){const o=g.outlet;if(g.possession!==0||g.carry===o.i)g.outlet=null;else{o.t+=dt;if(o.t>CFG.outletTime+CFG.outletHold||(o.arrived&&o.t>o.arrivedAt+CFG.outletHold))g.outlet=null;}}   // outlet cut: one cut, then normal spacing
 if(CFG.redHelp&&g.possession===0)redHelpTick(dt);
+if(CFG.gamePlans)planTick(dt);
 if(!g.flight){const l=laneFor(),wi=weakIdx(l),spot=cornerSpot(l),beat=g.possession===1&&onBallBeaten(),nailI=CFG.redHelp&&g.possession===0&&g.rh&&g.rh.threat?redNailSlot():-1;
 for(let i=0;i<3;i++){
 let oi=g.possession*3+i,off=g.p[oi],def=g.p[(1-g.possession)*3+i];if(off.off)continue;
-if(off!==a){const rs=roleSpot(oi),oc=g.possession===0&&g.outlet&&g.outlet.i===oi?g.outlet:null;if(oc){stepTo(off,oc.x,oc.y,CFG.outletSpeed*dt);if(!oc.arrived&&dist(off,oc)<1){oc.arrived=true;oc.arrivedAt=oc.t;}}else if(g.possession===1&&oi===wi&&!g.mustClear&&roleOf(oi)!=='stretch')stepTo(off,spot.x,spot.y,CFG.cornerCutSpeed*dt);else if(rs)stepTo(off,rs.x,rs.y,rs.speed*dt);else{let z=bases[i];stepTo(off,z.x,z.y-CFG.swayUp+CFG.swayAmp*Math.sin(g.think*CFG.swayRate+i*CFG.swayPhase+g.turn),CFG.offBallSpeed*dt);}}
+if(off!==a){const rs=roleSpot(oi),oc=g.possession===0&&g.outlet&&g.outlet.i===oi?g.outlet:null,pt=!oc&&g.possession===0&&CFG.gamePlans?planOffTarget(oi):null;if(oc){stepTo(off,oc.x,oc.y,CFG.outletSpeed*dt);if(!oc.arrived&&dist(off,oc)<1){oc.arrived=true;oc.arrivedAt=oc.t;}}else if(pt)stepTo(off,pt.x,pt.y,pt.speed*dt);else if(g.possession===1&&oi===wi&&!g.mustClear&&roleOf(oi)!=='stretch')stepTo(off,spot.x,spot.y,CFG.cornerCutSpeed*dt);else if(rs)stepTo(off,rs.x,rs.y,rs.speed*dt);else{let z=bases[i];stepTo(off,z.x,z.y-CFG.swayUp+CFG.swayAmp*Math.sin(g.think*CFG.swayRate+i*CFG.swayPhase+g.turn),CFG.offBallSpeed*dt);}}
 if(g.possession===1&&i===g.control)continue;
 if(g.possession===0&&g.rh&&g.rh.helper===3+i&&off!==a){stepTo(def,g.rh.tx,g.rh.ty,CFG.denySpeed*dt);continue;}   // Red help: one defender in the lane
 if(off===a){let d=dist(h,off)||1,bx=(h.x-off.x)/d,by=(h.y-off.y)/d;if(g.possession===0&&g.obsV){const v=g.obsV,vs=Math.hypot(v.x,v.y);if(vs>CFG.driveMinSpeed){const mx=v.x/vs,my=v.y/vs;if(mx*bx+my*by>CFG.redShadeMinDot){const w=CFG.redShade;bx=bx*(1-w)+mx*w;by=by*(1-w)+my*w;const n=Math.hypot(bx,by)||1;bx/=n;by/=n;}}}stepTo(def,off.x+bx*CFG.onBallGap,off.y+by*CFG.onBallGap,(g.possession===1&&g.kicked&&oi===wi?CFG.aiCloseoutSpeed:CFG.onBallSpeed)*defSpeed((1-g.possession)*3+i)*dt);}
+else if(CFG.gamePlans&&planStay(off)){let d=dist(h,off)||1;stepTo(def,off.x+(h.x-off.x)*CFG.planNoThreeGap/d,off.y+(h.y-off.y)*CFG.planNoThreeGap/d,CFG.denySpeed*dt);}   // No Threes: stay home on the shooter
 else if(g.possession===1&&oi===wi&&!g.mustClear&&beat&&dist(a,h)<CFG.helpRange){stepTo(def,a.x+(h.x-a.x)*CFG.helpDepth,a.y+(h.y-a.y)*CFG.helpDepth,CFG.helpSpeed*dt);} // help only when the ball is beating its man
 else if(dist(a,h)<CFG.nailRange&&Math.abs(off.x-a.x)<CFG.nailWidth&&(nailI>=0?i===nailI:i===(a.x<h.x?1:2))){stepTo(def,a.x+(off.x-a.x)*CFG.nailDepth,a.y-CFG.nailUp,CFG.nailSpeed*dt);}
 else{let d=dist(h,off)||1;stepTo(def,off.x+(h.x-off.x)*CFG.denyGap/d,off.y+(h.y-off.y)*CFG.denyGap/d,CFG.denySpeed*dt);}

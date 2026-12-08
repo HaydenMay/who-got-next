@@ -117,3 +117,13 @@ button{padding:8px}
 
 /* Circuit screens remain vertically scrollable with touch. */
 #circuit,#circuit button{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+
+/* Pregame game-plan UI: enabled only by its gameplay integration. */
+.game-plan[hidden]{display:none}
+.game-plan{display:grid;gap:5px;min-width:0}
+.plan-row{display:grid;grid-template-columns:62px 44px minmax(0,1fr) 44px;align-items:center;gap:3px;background:#1a2a43;border:1px solid #ffffff40;border-radius:9px;padding:4px 5px}
+.plan-label{font-size:12px;font-weight:900;color:#f4db99}
+.plan-row button{min-width:44px;min-height:44px;padding:0;font-size:25px;line-height:1;background:#304360;color:#fff}
+.plan-value{text-align:center;font-size:14px;line-height:1.15;font-weight:900;color:#fff;overflow-wrap:anywhere}
+.plan-detail{grid-column:1/-1;margin:0 4px 3px;color:#e5ebf5;font-size:12px;line-height:1.25;text-align:center}
+.plan-row button:focus-visible{outline:3px solid #f4db99;outline-offset:2px}

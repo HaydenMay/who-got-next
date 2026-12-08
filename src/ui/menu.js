@@ -28,6 +28,14 @@ const matchupData=typeof WGN_MATCHUP==='object'&&WGN_MATCHUP?WGN_MATCHUP:{teams:
 const matchupRoster=typeof WGN_MATCHUP_ROSTER==='object'&&WGN_MATCHUP_ROSTER?WGN_MATCHUP_ROSTER:ROSTER;
 const matchupRows=document.getElementById('matchupRows'),matchupScreen=document.getElementById('matchup');
 let matchupView='your',autoPregame=null,autoObserver=null;
+// The gameplay module owns the selections; reset('game') latches them for each matchup.
+const gamePlanEnabled=!!CFG.gamePlans;
+const gamePlanEl=document.getElementById('gamePlan');
+const planOptions={offense:[{id:'space',label:'Space the Floor',detail:'Spread out for open looks; fewer cuts.'},{id:'cut',label:'Cut to the Rim',detail:'More cuts toward the basket; less spacing.'}],defense:[{id:'balanced',label:'Balanced',detail:'Balance perimeter defense and rebounding.'},{id:'no-threes',label:'No Threes',detail:'Stay on shooters; give up some help at the rim.'}]};
+function renderGamePlan(){if(!gamePlanEl)return;gamePlanEl.hidden=!gamePlanEnabled||matchupView!=='faceoff';
+  for(const key of ['offense','defense']){const option=planOptions[key].find(x=>x.id===getGamePlan()[key]);document.getElementById(key+'Value').textContent=option.label;document.getElementById(key+'Detail').textContent=option.detail;}}
+for(const key of ['offense','defense'])for(const [suffix,delta] of [['Prev',-1],['Next',1]]){const button=document.getElementById(key+suffix);if(button)bindTap(button,()=>{const options=planOptions[key],at=options.findIndex(x=>x.id===getGamePlan()[key]);setGamePlan({[key]:options[(at+delta+options.length)%options.length].id});renderGamePlan();});}
+
 // A one-shot sequence; its clock can be cancelled by any explicit navigation or loss of visibility.
 function createPregameSequence({schedule,cancel,isAvailable,isReduced,onView,onStop}){
   let timer=null,stopped=false;
@@ -42,6 +50,7 @@ const rosterStats=p=>[['Shooting',p.ratings&&p.ratings.three],['Defense',p.ratin
 const matchTabs=[['your','#viewYour'],['opponent','#viewOpponent'],['faceoff','#viewFaceoff']];
 matchTabs.forEach(([view,selector])=>{const b=document.querySelector(selector);if(b)bindTap(b,()=>{cancelMatchupAuto();matchupView=view;renderMatchup();});});
 function renderMatchup(){
+  renderGamePlan();
   if(!matchupRows||!matchupRows.appendChild)return;
   matchupRows.textContent='';
   matchTabs.forEach(([view,selector])=>{const b=document.querySelector(selector);if(b&&b.setAttribute)b.setAttribute('aria-pressed',String(matchupView===view));});
