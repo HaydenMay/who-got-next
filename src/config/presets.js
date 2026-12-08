@@ -15,4 +15,6 @@ WGN.presets={
   'tight-deep':{shooting:{shotWinDeep:.06}},                                   // smaller deep green (heave band starts from it)
   'high-contrast-meter':{colors:{meter:{track:'#000000',green:'#00ff66'}}},                    // theme-only change
 };
+// Player-roles playtest (experimental): possession rules (as ACTIVE) + ratings/roles on. Blue: Average / Shooter / Stopper; Red lineup set in the pause menu.
+WGN.presets['player-roles']={match:{passFirst:true},shooting:{airballs:true},rebounds:{rimClearOnly:true},players:{playerRatings:true}};
 WGN.ACTIVE='possession-rules';   // Hayden's 3v3 possession rules on by default; ?preset=v0.17 = old rules (parity-locked)

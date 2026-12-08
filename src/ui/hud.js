@@ -6,3 +6,10 @@ function applyText(){const q=s=>document.querySelector(s),set=(s,t)=>{const e=q(
   set('#resume',TEXT.btn.resume);set('#restart',TEXT.btn.startGame);set('#mode',TEXT.btn.drill);set('#howBtn',TEXT.btn.howTo);set('#shoot',TEXT.btn.holdToShoot);set('#gfx',TEXT.gfx.prefix+TEXT.gfx.loading);
   const mb=q('#menuBtn');if(mb){mb.textContent=TEXT.btn.menu;if(mb.setAttribute)mb.setAttribute('aria-label',TEXT.btn.menuAria);}if(canvas.setAttribute)canvas.setAttribute('aria-label',TEXT.aria.court);
   const ul=q('#how ul');if(ul)ul.innerHTML=TEXT.howTo().map(([b,t])=>'<li><b>'+b+'</b> '+t+'</li>').join('');}
+
+// Presentation only: show the human carrier's authored display name or jersey at their control marker.
+function renderCarrierId(){const e=document.querySelector('#carrierId');if(!e)return;const i=g.control,p=g.p&&g.p[i];
+  if(!g.active||g.win||g.wait||g.ready||g.possession!==0||g.carry!==i||g.flight||!p||p.off){e.hidden=true;return;}
+  const player=matchupRoster[i];if(!player){e.hidden=true;return;}e.textContent=typeof player.displayName==='string'&&player.displayName.trim()?player.displayName.trim():'#'+player.jersey;e.hidden=false;
+  const r=canvas.getBoundingClientRect();if(!r.width||!r.height){e.hidden=true;return;}const point=GL&&GL.markerCss?GL.markerCss():[p.x/W*r.width,(p.y+LAYOUT.player.ringDy)/H*r.height];if(!point){e.hidden=true;return;}
+  const half=(e.offsetWidth||35)/2;e.style.left=clamp(point[0],half+3,r.width-half-3)+'px';e.style.top=clamp(point[1]+22,10,r.height-10)+'px';}

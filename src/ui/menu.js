@@ -7,6 +7,13 @@ function closeMenu(){PAUSED=false;menu.classList.add('hide');howEl.classList.add
 function winMenu(t){if(!g.win){winAt=0;return;}if(PAUSED)return;if(!winAt)winAt=t+CFG.winMenuDelayMs;else if(t>=winAt)openMenu();}
 const bindTap=(el,fn)=>{let t=0;el.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return;t=Date.now();fn();});el.onclick=()=>{if(Date.now()-t<CFG.ghostClickMs)return;fn();};};
 const rbGo=rb.onclick,mdGo=md.onclick;
+// Experimental player-roles playtest: Blue fixed (Average / Shooter / Stopper), Red lineup chosen here; names carry the role.
+function applyLineups(red){const set=(i,arch,team,k)=>{const a=WGN.archetypes[arch];ROSTER[i].role=a.role;ROSTER[i].ratings={...a.ratings};ROSTER[i].name=TEXT.team[team]+' '+(k+1)+' · '+TEXT.roleName[a.role];};
+  WGN.lineups.blue.forEach((a,k)=>set(k,a,0,k));WGN.lineups[red].forEach((a,k)=>set(3+k,a,1,k));
+  const info=document.querySelector('#rolesInfo');if(info){info.classList.remove('hide');info.textContent=ROSTER.map(p=>'#'+p.jersey+' '+TEXT.roleName[p.role]).slice(0,3).join(' · ')+'  vs  '+ROSTER.slice(3).map(p=>'#'+p.jersey+' '+TEXT.roleName[p.role]).join(' · ');}}
+if(CFG.playerRatings){const order=['mixed','shooters','bigs','stoppers','average'];let red='mixed';try{const s=localStorage.getItem('wgn-red-lineup');if(order.includes(s))red=s;}catch(_){}
+  applyLineups(red);const lb=document.querySelector('#redLineup');if(lb){lb.classList.remove('hide');lb.textContent=TEXT.btn.redLineup(red);
+    bindTap(lb,()=>{red=order[(order.indexOf(red)+1)%order.length];try{localStorage.setItem('wgn-red-lineup',red);}catch(_){}applyLineups(red);lb.textContent=TEXT.btn.redLineup(red);reset(g.mode==='drill'?'drill':'game');renderMenu();if(typeof renderMatchup==='function')renderMatchup();});}}
 bindTap(document.querySelector('#menuBtn'),openMenu);bindTap(resumeB,closeMenu);bindTap(document.querySelector('#howBtn'),()=>howEl.classList.toggle('hide'));
 bindTap(rb,()=>{rbGo();closeMenu();});bindTap(md,()=>{mdGo();closeMenu();});
 
@@ -16,10 +23,41 @@ bindTap(rb,()=>{rbGo();closeMenu();});bindTap(md,()=>{mdGo();closeMenu();});
 const matchupData=typeof WGN_MATCHUP==='object'&&WGN_MATCHUP?WGN_MATCHUP:{teams:[{name:TEXT.team[0],color:COLORS.scene.blue},{name:TEXT.team[1],color:COLORS.scene.red}]};
 const matchupRoster=typeof WGN_MATCHUP_ROSTER==='object'&&WGN_MATCHUP_ROSTER?WGN_MATCHUP_ROSTER:ROSTER;
 const matchupRows=document.getElementById('matchupRows'),matchupScreen=document.getElementById('matchup');
+let matchupView='your',autoPregame=null,autoObserver=null;
+// A one-shot sequence; its clock can be cancelled by any explicit navigation or loss of visibility.
+function createPregameSequence({schedule,cancel,isAvailable,isReduced,onView,onStop}){
+  let timer=null,stopped=false;
+  const stop=()=>{if(stopped)return;stopped=true;if(timer!==null)cancel(timer);timer=null;if(onStop)onStop();};
+  const advance=view=>{timer=null;if(stopped||!isAvailable()||isReduced()){stop();return;}onView(view);if(view==='faceoff')stop();else timer=schedule(()=>advance('faceoff'),2800);};
+  return {start(){if(stopped)return;if(!isAvailable()||isReduced()){stop();return;}timer=schedule(()=>advance('opponent'),2800);},stop};
+}
+function cancelMatchupAuto(){if(autoPregame)autoPregame.stop();}
+
+const rosterLabel=p=>typeof p.displayName==='string'&&p.displayName.trim()?p.displayName.trim():'#'+p.jersey;
+const rosterStats=p=>[['Shooting',p.ratings&&p.ratings.three],['Defense',p.ratings&&p.ratings.defense],['Rebounding',p.ratings&&p.ratings.rebounding]].map(([name,value])=>({name,value:Number.isFinite(value)?value:null}));
+const matchTabs=[['your','#viewYour'],['opponent','#viewOpponent'],['faceoff','#viewFaceoff']];
+matchTabs.forEach(([view,selector])=>{const b=document.querySelector(selector);if(b)bindTap(b,()=>{cancelMatchupAuto();matchupView=view;renderMatchup();});});
 function renderMatchup(){
   if(!matchupRows||!matchupRows.appendChild)return;
   matchupRows.textContent='';
-  matchupData.teams.forEach((team,side)=>{
+  matchTabs.forEach(([view,selector])=>{const b=document.querySelector(selector);if(b&&b.setAttribute)b.setAttribute('aria-pressed',String(matchupView===view));});
+  if(matchupView!=='faceoff'){
+    const side=matchupView==='your'?0:1,team=matchupData.teams[side];
+    const section=document.createElement('section');section.className='roster-panel';section.style.setProperty('--team-color',team.color);
+    const title=document.createElement('h2');title.className='roster-team';title.textContent=(side?'OPPONENT · ':'YOUR TEAM · ')+team.name;section.appendChild(title);
+    matchupRoster.slice(side*3,side*3+3).forEach((player,slot)=>{
+      const card=document.createElement('article');card.className='roster-card';card.style.setProperty('--delay',(slot*80)+'ms');
+      const portrait=document.createElement('canvas');portrait.width=128;portrait.height=128;portrait.id='matchupPortrait'+(side*3+slot);portrait.setAttribute('aria-hidden','true');card.appendChild(portrait);
+      const details=document.createElement('div');details.className='roster-details';
+      const heading=document.createElement('div');heading.className='roster-name';heading.textContent=rosterLabel(player);details.appendChild(heading);
+      const role=document.createElement('div');role.className='roster-role';role.textContent=CFG.playerRatings?(TEXT.roleName[player.role]||'—'):'—';details.appendChild(role);
+      rosterStats(player).forEach(({name,value})=>{const line=document.createElement('div');line.className='rating-line';
+        const lab=document.createElement('span');lab.textContent=name;line.appendChild(lab);
+        const track=document.createElement('span');track.className='rating-track';track.setAttribute('aria-hidden','true');const fill=document.createElement('i');fill.className='rating-fill';fill.style.setProperty('--rating',String(value===null?0:Math.max(0,Math.min(100,value))/100));track.appendChild(fill);line.appendChild(track);
+        const num=document.createElement('strong');num.textContent=value===null?'—':String(value);line.appendChild(num);details.appendChild(line);});
+      card.appendChild(details);section.appendChild(card);
+    });matchupRows.appendChild(section);
+  }else matchupData.teams.forEach((team,side)=>{
     if(side){const vs=document.createElement('div');vs.className='matchup-vs';vs.textContent='VS';matchupRows.appendChild(vs);}
     const row=document.createElement('section');row.className='matchup-row';row.style.setProperty('--team-color',team.color);
     const heading=document.createElement('h2');heading.className='matchup-team';heading.textContent=team.name;row.appendChild(heading);
@@ -27,12 +65,24 @@ function renderMatchup(){
     matchupRoster.slice(side*3,side*3+3).forEach((player,slot)=>{
       const tile=document.createElement('div');tile.className='matchup-player';
       const portrait=document.createElement('canvas');portrait.width=128;portrait.height=128;portrait.id='matchupPortrait'+(side*3+slot);portrait.setAttribute('aria-hidden','true');tile.appendChild(portrait);
-      const label=document.createElement('span');label.textContent=typeof player.displayName==='string'&&player.displayName.trim()?player.displayName.trim():'#'+player.jersey;tile.appendChild(label);grid.appendChild(tile);
+      const label=document.createElement('span');label.textContent=rosterLabel(player);tile.appendChild(label);
+      if(CFG.playerRatings){const rl=document.createElement('small');rl.className='matchup-role';rl.textContent=TEXT.roleName[player.role];tile.appendChild(rl);}   // experimental roles playtest
+      grid.appendChild(tile);
     });row.appendChild(grid);matchupRows.appendChild(row);
   });
   document.getElementById('matchupRules').textContent='Half court · First to '+CFG.winScore+' · '+CFG.pointsInside+'s & '+CFG.pointsOutside+'s';
   if(GL&&GL.matchupPortraits)GL.matchupPortraits();
 }
 const matchupPlay=document.getElementById('matchupPlay');
-if(matchupPlay)matchupPlay.onclick=()=>{matchupScreen.classList.add('hide');reset('game');closeMenu();};
+if(matchupPlay)matchupPlay.onclick=()=>{cancelMatchupAuto();matchupScreen.classList.add('hide');reset('game');closeMenu();};
 renderMatchup();
+if(typeof window!=='undefined'&&typeof setTimeout==='function'){
+  const motion=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
+  const visible=()=>!!matchupScreen&&matchupScreen.isConnected&&!matchupScreen.classList.contains('hide')&&document.visibilityState!=='hidden';
+  const skip=document.querySelector('#viewFaceoff');if(skip)skip.textContent='Face-off / Skip';
+  autoPregame=createPregameSequence({schedule:setTimeout,cancel:clearTimeout,isAvailable:visible,isReduced:()=>!!(motion&&motion.matches),onView:view=>{matchupView=view;renderMatchup();},onStop:()=>{if(skip)skip.textContent='Face-off';if(autoObserver)autoObserver.disconnect();}});
+  document.addEventListener('visibilitychange',()=>{if(!visible())cancelMatchupAuto();});window.addEventListener('pagehide',cancelMatchupAuto);
+  if(motion&&motion.addEventListener)motion.addEventListener('change',e=>{if(e.matches)cancelMatchupAuto();});
+  if(typeof MutationObserver!=='undefined'){autoObserver=new MutationObserver(()=>{if(!visible())cancelMatchupAuto();});autoObserver.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});}
+  autoPregame.start();
+}

@@ -47,6 +47,7 @@ WGN.resolveConfig=function(name,extra){
     if(!(Number.isInteger(p.jersey)&&p.jersey>=0&&p.jersey<=99))errs.push(q+'.jersey must be a whole number 0..99');
     if(p.hair!==0&&p.hair!==1)errs.push(q+'.hair must be 0 (short) or 1 (curls)');
     if(!(Number.isInteger(p.skin)&&p.skin>=0&&p.skin<skins.length))errs.push(q+'.skin must index colors.scene.skin (0..'+(skins.length-1)+')');
+    if(p.role!==undefined&&!WGN.roles.includes(p.role))errs.push(q+'.role must be one of '+WGN.roles.map(String).join(', '));
     if(p.ratings!==null){if(!isObj(p.ratings))errs.push(q+'.ratings must be null or {'+WGN.ratingKeys.join(', ')+'}');
       else for(const k in p.ratings){if(!WGN.ratingKeys.includes(k))errs.push(q+'.ratings.'+k+': unknown rating (allowed: '+WGN.ratingKeys.join(', ')+')');
         else if(!(Number.isFinite(p.ratings[k])&&p.ratings[k]>=0&&p.ratings[k]<=100))errs.push(q+'.ratings.'+k+' must be 0..100');}}});

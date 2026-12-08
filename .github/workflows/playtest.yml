@@ -34,15 +34,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - run: npm test
-      - run: install -D dist/who-got-next.html site/index.html
+      - run: npm run build:preset -- player-roles
+      - run: install -D dist/who-got-next-player-roles.html site/index.html
       - name: Verify current live root for preview deployment
         if: ${{ inputs.crew_cut || inputs.ots_camera || inputs.blue_five || inputs.six_lineup }}
-        run: echo "875a2a7fd0c7d200d93249dc4a5eab29e597b64e7dba5a66863ab691c48d0abd  site/index.html" | sha256sum -c
+        run: echo "ed117289b88b42d6d7efae47e2104c5cbb23d4d88a0d6b6abf7cf1a6f986a809  site/index.html" | sha256sum -c
       - uses: actions/checkout@v4
         if: ${{ inputs.crew_cut }}
         with:

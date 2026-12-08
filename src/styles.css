@@ -70,6 +70,23 @@ button{padding:8px}
 .matchup-player canvas{display:block;width:100%;aspect-ratio:1;height:auto}
 .matchup-player span{display:block;font-size:clamp(11px,3.2vw,15px);overflow-wrap:anywhere}
 .matchup-vs{text-align:center;font-weight:900;font-size:14px;line-height:1;padding:3px}
+.matchup-role{display:block;font-size:11px;font-weight:800;letter-spacing:.04em;opacity:.9}
 #matchupRules{text-align:center;font-weight:800;font-size:13px;margin:3px}
 #matchupPlay{width:100%;background:#2871d8;color:white}
 @media(max-height:690px){.matchup-inner{gap:3px}.matchup-player canvas{max-height:18vh}.matchup-header h1{font-size:22px}.matchup-team{margin:3px}}
+
+/* Possession identifier: a non-interactive label beside the control ring. */
+#carrierId{position:absolute;z-index:4;max-width:105px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;transform:translate(-50%,-50%);border:1px solid #fff6bd;border-radius:5px;padding:2px 5px;background:#152332;color:#fffbe1;font:800 12px/1.15 system-ui,sans-serif;box-shadow:0 1px 3px #0008}
+#carrierId[hidden]{display:none}
+
+/* Pregame roster views; animations run once and never block navigation. */
+.matchup-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.matchup-nav button{min-height:38px;padding:7px 3px;font-size:12px;color:#d6e0f0;background:#243753}
+.matchup-nav button[aria-pressed=true]{background:#f4db99;color:#17243b}
+.roster-panel{--team-color:#536783;background:#1a2a43;border:1px solid #ffffff4d;border-top:4px solid var(--team-color);border-radius:12px;padding:8px;display:grid;gap:7px}
+.roster-team{margin:0 2px 3px;font-size:15px;letter-spacing:.06em;color:#fff6df}
+.roster-card{display:grid;grid-template-columns:94px minmax(0,1fr);gap:9px;background:#101d32;border:1px solid #ffffff20;border-radius:9px;overflow:hidden}
+.roster-card canvas{width:94px;height:94px;align-self:center;background:var(--team-color);animation:roster-enter .38s ease-out both;animation-delay:var(--delay)}
+.roster-details{padding:7px 9px 7px 0;min-width:0}.roster-name{font-size:15px;font-weight:900;color:#fff;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.roster-role{font-size:11px;font-weight:800;color:#d8c797;margin:2px 0 4px}.rating-line{display:grid;grid-template-columns:72px minmax(0,1fr) 25px;align-items:center;gap:5px;font-size:10px;font-weight:750;line-height:1.6;color:#e7ebf3}.rating-line strong{text-align:right;color:#fff;font-size:11px}.rating-track{height:5px;border-radius:5px;background:#516077;overflow:hidden}.rating-fill{display:block;height:100%;border-radius:5px;background:#f4db99;transform-origin:left;transform:scaleX(var(--rating));animation:rating-grow .65s ease-out both;animation-delay:var(--delay)}
+@keyframes roster-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes rating-grow{from{transform:scaleX(0)}to{transform:scaleX(var(--rating))}}
+@media(prefers-reduced-motion:reduce){.roster-card canvas,.rating-fill{animation:none}}

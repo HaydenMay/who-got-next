@@ -176,6 +176,24 @@ Defaults are the **v0.17 baseline**. To change the game, add a preset in `src/co
 | `rebUpsetPerPoint` | 0.04 | chance/pt | 0 .. 0.2 | Upset chance per rating point a contender has OVER the leader, at identical position (20 pts = 0.8). Falls linearly to 0 at the edge of rebContestWindow. |
 | `rebUpsetMax` | 0.9 | chance | 0 .. 1 | Cap on any upset chance: the positional leader always keeps some chance. |
 
+## players
+
+| name | v0.17 | unit | safe range | what it does |
+|---|---|---|---|---|
+| `playerRatings` | false | on/off | validated | Experimental: per-player shooting/defense ratings and role tendencies (roster.js). Off = every player identical (v0.17). |
+| `ratingNeutral` | 50 | rating | 0 .. 100 | Rating used for a player without one. |
+| `shootWinCurve` | [[35,0.45],[60,0.68],[90,1]] | [three rating, x window] | validated | Blue green-window size by the shooter's three rating. 90 = today's window (the specialist reference); 60 = average; 35 = poor. Flat outside the ends. |
+| `contestShrinkRated` | 0.78 | frac | 0 .. 0.95 | With ratings on, a full contest shrinks the window by this much (off: contestShrink .6). Clean, well-timed releases still always go in. |
+| `defenseCurve` | [[30,0.85],[50,1],[90,1.25]] | [defense rating, x pressure] | validated | Contest strength by the defender's defense rating (pressure capped at 1). |
+| `defCutCurve` | [[30,0.85],[50,1],[90,1.4]] | [defense rating, x cut-off lane] | validated | How much of a driver's lane a defender covers for a cut-off (cutAlongMax, cutLateral) by defense rating: the specialist's real edge. Same for Red AI and the Blue player you control. |
+| `defSpeedCurve` | [[30,0.9],[50,1],[90,1.3]] | [defense rating, x speed] | validated | AI on-ball defender speed by defense rating (faster = more cut-offs). |
+| `aiRangeCurve` | [[35,0.6],[60,0.95],[90,1.12]] | [three rating, x aiMakeRange] | validated | Red make range by three rating (215 x this). |
+| `aiOpenCurve` | [[35,1.2],[60,1],[90,0.8]] | [three rating, x contestDist] | validated | Space a Red shooter needs to make it: contestDist (42) x this, against each Blue's reach (defenseCurve). |
+| `relocatePad` | 14 | px | 0 .. 80 | Shooter role: relocation spots sit this far beyond the arc. |
+| `relocateStick` | 18 | px | 0 .. 100 | Shooter role: only move to a new spot if it is at least this much more open. |
+| `relocateSpeed` | 70 | px/s | 10 .. 300 | Shooter role: relocation speed. |
+| `popPad` | 26 | px | 0 .. 80 | Stretch-big role: his spot sits this far beyond the arc, at the slot on his side (draws his defender out). |
+
 ## app
 
 | name | v0.17 | unit | safe range | what it does |
