@@ -183,6 +183,19 @@ rebounds:{
   rebContestWindow:n(12,  'px',0,40,      'Rating only matters inside this: a contender must be within this much of the positional leader\'s rebound cost (distance, inside bonus, box-out). Farther = the leader wins outright.'),
   rebUpsetPerPoint:n(.04, 'chance/pt',0,.2,'Upset chance per rating point a contender has OVER the leader, at identical position (20 pts = 0.8). Falls linearly to 0 at the edge of rebContestWindow.'),
   rebUpsetMax:     n(.9,  'chance',0,1,   'Cap on any upset chance: the positional leader always keeps some chance.'),
+  // Outlet cut (playtest): on a Blue DEFENSIVE rebound / loose-ball recovery, one Blue teammate makes one short cut to a reachable spot whose
+  // guard line is off the rebounder's pass line; the other keeps his normal spacing. No auto-pass, steals unchanged, cut ends on its own.
+  outletCut:       x(false,'on/off',v=>typeof v==='boolean'?'':'must be true or false','Playtest: one Blue teammate makes a short outlet cut after a Blue defensive rebound. Off = baseline.'),
+  outletSpeed:     n(130, 'px/s',10,400,  'Outlet cut speed (Red off-ball guards move at denySpeed).'),
+  outletTime:      n(.9,  's',.1,3,       'Longest outlet cut; spots farther than outletSpeed x outletTime are not considered.'),
+  outletHold:      n(.6,  's',0,3,        'After arriving (or running out of time) the cutter holds the spot this long, then resumes normal spacing.'),
+  outletRingPad:   n(12,  'px',-60,80,    'Outlet spots sit on a ring arc + this from the rim (beyond the arc, so a catch clears).'),
+  outletSpots:     n(13,  'count',3,40,   'Candidate spots spread around that ring.'),
+  outletLaneMin:   n(24,  'px',0,100,     'Look-ahead: the cutter counts as passable while his guard is at least this far off the rebounder->cutter line (steal radius is stealRadius).'),
+  outletMinWindow: n(.3,  's',0,3,        'Only cut if the look-ahead finds a passable window at least this long.'),
+  outletMinPass:   n(60,  'px',0,200,     'Spots closer than this to the rebounder are skipped.'),
+  outletSpacing:   n(70,  'px',0,300,     'Spots closer than this to the other Blue teammate are skipped (no converging).'),
+  outletDistCost:  n(.15, 's/100px',0,2,  'Spot score = passable window (s) - this x cut distance / 100 px.'),
 },
 // ---------------------------------------------------------------- players (experimental: attributes + role tendencies)
 players:{

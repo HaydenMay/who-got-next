@@ -31,13 +31,17 @@ function inZone(e){const r=canvas.getBoundingClientRect();return e.clientX<inner
 function tapAt(e,offense){const b=canvas.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom){if(offense)g.target=null;return;}
   const pt={x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height+CFG.tapPickYOffset};let i=[0,1,2].filter(i=>!g.p[i].off&&dist(pt,g.p[i])<CFG.tapPickRadius).sort((i,j)=>dist(pt,g.p[i])-dist(pt,g.p[j]))[0];
   if(offense){if(i!==undefined)pick(i);else g.target=null;}else if(i!==undefined)switchDef(i);}
-function doTap(p,e){if(p.poss===0){if(p.liveAtDown&&live())tapAt(e,true);}else tapAt(e,false);}
+// Outlet cutter only: a touch whose touch-down picked HIM (same rule as tapAt: nearest of all three, your own handler included) still counts
+// at lift if he ran out from under the finger and nobody (handler included) is under it then. Same outlet run; stale / drag / cancel rules unchanged.
+function nearestTapAt(e){const b=canvas.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)return undefined;
+  const pt={x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height+CFG.tapPickYOffset};return [0,1,2].filter(i=>!g.p[i].off&&dist(pt,g.p[i])<CFG.tapPickRadius).sort((i,j)=>dist(pt,g.p[i])-dist(pt,g.p[j]))[0];}
+function doTap(p,e){if(p.poss===0){if(p.liveAtDown&&live()){if(g.outlet&&p.downOutlet===g.outlet&&p.downHit===g.outlet.i&&nearestTapAt(e)===undefined)pick(g.outlet.i);else tapAt(e,true);}}else tapAt(e,false);}
 function keyVec(){let x=0,y=0;for(const k of held){const v=CFG.keys.move[k];if(v){x+=v[0];y+=v[1];}}const d=Math.hypot(x,y);return d?{dx:x/d*CFG.stickRadius,dy:y/d*CFG.stickRadius}:null;}
 app.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest(fixedStick()?'button:not([disabled])':'button'))return;   // fixed: a touch the browser snaps onto a DISABLED Shoot can still steer
   if(!g.active||g.win)return;
   const kind=(!ptr||ptr.dead)&&inZone(e)?'stick':e.target===canvas?'tap':null;if(!kind)return;
   try{app.setPointerCapture(e.pointerId);}catch(_){}
-  const p={id:e.pointerId,kind,sx:e.clientX,sy:e.clientY,t0:e.timeStamp,dt:g.deadTurn,ctrl:g.wait?0:g.control,poss:g.possession,turn:g.turn,carry:g.carry,liveAtDown:live(),moved:false,dead:false};
+  const p={id:e.pointerId,kind,sx:e.clientX,sy:e.clientY,t0:e.timeStamp,dt:g.deadTurn,ctrl:g.wait?0:g.control,poss:g.possession,turn:g.turn,carry:g.carry,liveAtDown:live(),moved:false,dead:false,downHit:g.outlet?nearestTapAt(e):undefined,downOutlet:g.outlet||null};
   if(kind==='stick'&&fixedStick()){p.fixed=true;p.reserved=tapTargetAt(e)!==undefined;ptr=p;g.stick=p.reserved?null:fixedVec(e);showKnob(g.stick);}
   else if(kind==='stick'){ptr=p;g.stick={dx:0,dy:0};showStick(e.clientX,e.clientY,0,0);}else taps.set(e.pointerId,p);if(e.cancelable)e.preventDefault();});
 app.addEventListener('pointermove',e=>{killIfStale();
