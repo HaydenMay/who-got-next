@@ -125,6 +125,7 @@ defense:{
   onBallGap:       n(29,  'px',5,80,      'AI on-ball defender stands this far toward the rim.'),
   onBallSpeed:     n(82,  'px/s',10,400,  'AI on-ball defender speed.'),
   denyGap:         n(32,  'px',5,80,      'Off-ball defenders sit this far toward the rim from their man.'),
+  redReactTime:    n(0,   's',0,1,        'Red reaction: when a Blue teammate starts a plan move (cut, show, space lift), his Red holds the deny spot of where the man was this long, then tracks normally. 0 = baseline (instant).'),
   // Pregame game plan (src/game/plan.js). Off = plans ignored (baseline). Plans move AI teammates only, never the human player.
   gamePlans:       x(false,'on/off',v=>typeof v==='boolean'?'':'must be true or false','Pregame game plan effects (Space the Floor / Cut to the Rim / No Threes).'),
   planSpaceRange:  n(140, 'px',0,400,     'Space: a beaten handler driving inside this (or any committed Red help) counts as drawing help.'),

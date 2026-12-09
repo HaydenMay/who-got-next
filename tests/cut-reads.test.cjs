@@ -29,7 +29,7 @@ test('attempts per catch are capped; a new catch starts fresh',()=>{const G=poss
 test('no show on a short clock, with the handler in the paint, or while he drives',()=>{
   const S=possession();S.run('g.clock=3.5');assert.equal(watch(S,90).at.length,0,'short clock');
   const P=possession();P.run('g.p[1].x=170;g.p[1].y=140');assert.equal(watch(P,90,'g.p[1].x=170;g.p[1].y=140;').at.length,0,'handler in the paint');
-  const D=possession();D.run('ptr={id:1,dead:false,dt:g.deadTurn,ctrl:g.control}');assert.equal(watch(D,40,'{const a=g.p[1],d=dist(a,h);if(d>120){g.stick={dx:(h.x-a.x)/d*60,dy:(h.y-a.y)/d*60};}else g.stick=null;}').at.filter(a=>a.kind==='show').length,0,'driving');});
+  const D=possession();D.run('ptr={id:1,dead:false,dt:g.deadTurn,ctrl:g.control}');assert.equal(watch(D,40,'{const a=g.p[1],d=dist(a,h);if(d>60){g.stick={dx:(h.x-a.x)/d*60,dy:(h.y-a.y)/d*60};}else g.stick=null;}').at.filter(a=>a.kind==='show').length,0,'driving (into the paint)');});
 
 test('a show that gets covered clears back to spacing, with a cool-down and a gap before the next read',()=>{const G=possession();const {at}=watch(G,60*1.2);assert.ok(at.length>=1);const i=at[0].i;
   const H=possession();let k=0;for(;k<200&&!H.run("!!g.pc&&g.pc.kind==='show'");k++)H.run('update(1/60)');for(let n=0;n<12;n++)H.run('update(1/60)');

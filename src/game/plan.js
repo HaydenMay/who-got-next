@@ -57,7 +57,7 @@ function planShowPick(a){const ids=[0,1,2].filter(k=>k!==g.carry&&!g.p[k].off),c
     for(let k=0;k<=24;k++){const ang=Math.PI*k/24,s={x:h.x+Math.cos(ang)*R,y:h.y+Math.sin(ang)*R};if(s.x<BND.minX||s.x>BND.maxX||s.y>BND.maxY)continue;const len=dist(p,s);
       if(len<CFG.planShowMin||len>CFG.planShowReach||dist(a,s)<CFG.planCutCrowd||(other!==undefined&&dist(g.p[other],s)<CFG.planSpacing))continue;
       const c={x:p.x,y:p.y},q={x:gd.x,y:gd.y};let win=0;
-      for(let t=0;t<CFG.planShowLook;t+=dt){stepTo(c,s.x,s.y,CFG.planShowSpeed*dt);const d=dist(c,h)||1;stepTo(q,c.x+(h.x-c.x)*CFG.denyGap/d,c.y+(h.y-c.y)*CFG.denyGap/d,CFG.denySpeed*dt);
+      const d0=dist(p,h)||1,hold={x:p.x+(h.x-p.x)*CFG.denyGap/d0,y:p.y+(h.y-p.y)*CFG.denyGap/d0};for(let t=0;t<CFG.planShowLook;t+=dt){stepTo(c,s.x,s.y,CFG.planShowSpeed*dt);const d=dist(c,h)||1;if(t<(CFG.redReactTime||0))stepTo(q,hold.x,hold.y,CFG.denySpeed*dt);else stepTo(q,c.x+(h.x-c.x)*CFG.denyGap/d,c.y+(h.y-c.y)*CFG.denyGap/d,CFG.denySpeed*dt);
         if(t<CFG.planShowFrom)continue;let lane=segDist(q,a,c,skip);for(let j=3;j<6;j++)if(j!==m+3&&!g.p[j].off)lane=Math.min(lane,segDist(g.p[j],a,c,skip));if(lane>=CFG.planShowLane)win+=dt;}
       const v=win-CFG.planSpaceDistCost*len/100;if(v>bs){bs=v;best={i:m,x:s.x,y:s.y,win};}}}
   return best&&best.win>=CFG.planShowMinWindow?best:null;}
@@ -73,11 +73,14 @@ function planCutTick(dt){if(g.possession!==0){g.pc=null;g.pcCool=null;g.pcGap=0;
   if(g.pcGap>0||(g.pcTries||0)>=CFG.planTriesPerCatch)return;const a=g.p[g.carry];let best=null,bd=1e9;   // one shared allowance for cuts and shows
   for(let i=0;i<3;i++){if(i===g.carry||g.p[i].off||cool[i]>0||(g.outlet&&g.outlet.i===i)||planDefHome(i))continue;const s=planCutSpot(i);
     if(dist(a,s)<CFG.planCutCrowd||!planCutLaneOpen(g.p[i],s))continue;const d=dist(g.p[i],s);if(d<bd){bd=d;best={i,x:s.x,y:s.y,t:0,arrived:false,kind:'cut'};}}
-  if(best){g.pc=best;g.pcTries=(g.pcTries||0)+1;return;}
+  if(best){g.pc=best;g.pcTries=(g.pcTries||0)+1;redReactStart(best.i);return;}
   // direct cut denied: a show, only with room on the clock, a settled handler outside the paint who is not driving, and the check pass made
   const L=dist(a,h)||1,v=g.cv||{x:0,y:0},toward=(v.x*(h.x-a.x)+v.y*(h.y-a.y))/L;
   if(g.passFirst||g.clock<CFG.planShowMinClock||g.pcHold<CFG.planReadDelay||L<CFG.planShowHandlerMin||toward>CFG.driveMinSpeed||g.shot||g.pickedUp)return;
-  const sh=planShowPick(a);if(sh){g.pc={i:sh.i,x:sh.x,y:sh.y,t:0,arrived:false,kind:'show'};g.pcTries=(g.pcTries||0)+1;}}
+  const sh=planShowPick(a);if(sh){g.pc={i:sh.i,x:sh.x,y:sh.y,t:0,arrived:false,kind:'show'};g.pcTries=(g.pcTries||0)+1;redReactStart(sh.i);}}
+// Red reaction (CFG.redReactTime): when a Blue teammate starts a Cut move (cut or show) his Red keeps to the deny spot of where the
+// man WAS for redReactTime, then tracks normally (denySpeed, as always). One beat per move; moves are already bounded per catch.
+function redReactStart(i){if(!(CFG.redReactTime>0))return;const m=g.p[i],d=dist(m,h)||1;(g.rx||(g.rx=[]))[i+3]={t:CFG.redReactTime,x:m.x+(h.x-m.x)*CFG.denyGap/d,y:m.y+(h.y-m.y)*CFG.denyGap/d};}
 // Target for a Blue off-ball AI teammate this frame (null = normal spacing). Outlet cut keeps priority (checked by the caller first).
 function planOffTarget(i){if(planOff('space')&&g.ps&&g.ps.i===i)return {x:g.ps.x,y:g.ps.y,speed:CFG.planSpaceSpeed};
   if(planOff('cut')&&g.pc&&g.pc.i===i){const c=g.pc;if(!c.arrived&&dist(g.p[i],c)<1){c.arrived=true;c.arrivedAt=c.t;}return {x:c.x,y:c.y,speed:c.kind==='show'?CFG.planShowSpeed:CFG.planCutSpeed};}return null;}
