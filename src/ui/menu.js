@@ -84,7 +84,7 @@ function renderMatchup(){
       grid.appendChild(tile);
     });row.appendChild(grid);matchupRows.appendChild(row);
   });
-  document.getElementById('matchupRules').textContent='Half court · First to '+CFG.winScore+' · '+CFG.pointsInside+'s & '+CFG.pointsOutside+'s';
+  document.getElementById('matchupRules').textContent='Half court · First to '+CFG.winScore+(CFG.winBy>1?', win by '+CFG.winBy:'')+' · '+CFG.pointsInside+'s & '+CFG.pointsOutside+'s';
   if(GL&&GL.matchupPortraits)GL.matchupPortraits();
 }
 const matchupPlay=document.getElementById('matchupPlay');

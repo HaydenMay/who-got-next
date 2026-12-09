@@ -22,7 +22,8 @@ const keyMap=v=>{if(!v||typeof v!=='object')return 'must be an object';if(!v.mov
 WGN.tuning={
 // ---------------------------------------------------------------- match rules
 match:{
-  winScore:        n(7,   'points',1,50,  'First team to this many points wins.'),
+  winScore:        n(7,   'points',1,50,  'First team to this many points wins...'),
+  winBy:           n(1,   'points',1,10,  '...leading by at least this many (2 = win by two, no point cap). 1 = first to winScore, as v0.17.'),
   pointsInside:    n(1,   'points',0,10,  'Points for a make inside the arc.'),
   pointsOutside:   n(2,   'points',0,10,  'Points for a make from the arc or deeper.'),
   shotClock:       n(14,  's',3,60,       'Shot clock per possession.'),
@@ -325,6 +326,6 @@ WGN.tuningRules=[
   ['cutAlongMin must be < cutAlongMax', c=>c.cutAlongMin<c.cutAlongMax],
   ['laneFlipAt must be < laneFlipEvery', c=>c.laneFlipAt<c.laneFlipEvery],
   ['attackTime must be < aiShotTime', c=>c.attackTime<c.aiShotTime],
-  ['winScore, laneFlipEvery, laneFlipAt must be whole numbers', c=>Number.isInteger(c.laneFlipEvery)&&Number.isInteger(c.laneFlipAt)&&Number.isInteger(c.winScore)],
+  ['winScore, winBy, laneFlipEvery, laneFlipAt must be whole numbers', c=>Number.isInteger(c.laneFlipEvery)&&Number.isInteger(c.laneFlipAt)&&Number.isInteger(c.winScore)&&Number.isInteger(c.winBy)],
 ];
 })();

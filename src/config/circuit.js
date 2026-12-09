@@ -14,7 +14,7 @@ WGN.circuit={
   text:{
     entry:'Circuit Run', menuEntry:'Circuit Run', quit:'Quit Run',
     title:'CIRCUIT RUN', stage:(n,of)=>'CIRCUIT · GAME '+n+' OF '+of,
-    rules:(n,score)=>'Win '+n+' straight half-court games, first to '+score+'. One loss ends the run. After wins 1 and '+(n-1)+' you may recruit one player from the team you just beat.',
+    rules:(n,score)=>'Win '+n+' straight half-court games, first to '+score+(CFG.winBy>1?', win by '+CFG.winBy:'')+'. One loss ends the run. After wins 1 and '+(n-1)+' you may recruit one player from the team you just beat.',
     scout:'Waiting at the end', start:'Start Circuit', back:'Back',
     won:(s0,s1,opp,w,n)=>'You beat '+opp+' '+s0+'–'+s1+' · '+w+' of '+n+' won',
     nextUp:'Next opponent revealed in the pregame.',
