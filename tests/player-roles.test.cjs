@@ -1,6 +1,8 @@
 // EXPERIMENTAL player roles (preset 'player-roles'). Small deterministic cases through the real build. Blue: 0 Average (three 60),
 // 1 Shooter (90), 2 Stopper (35). Red lineup chosen per case (Mixed = Shooter / Stretch big / Stopper). 'current' = the shipped rules.
-const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load}=require('./harness.cjs');
+const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load:loadAny}=require('./harness.cjs');
+// Pinned: Red's hidden plan (redPlans, random No Threes / plan reads) is not under test here; Red keeps the baseline rules.
+const load=(f,o={})=>loadAny(f,{...o,overrides:{...(o.overrides||{}),defense:{redPlans:false,...((o.overrides||{}).defense||{})}}});
 const DIST=path.join(__dirname,'../dist/who-got-next.html');
 const game=(preset='player-roles',red,overrides)=>{const G=load(DIST,{preset,overrides});if(red)G.run(`applyLineups('${red}')`);G.run("reset('game');for(let i=0;i<70;i++)update(1/60);g.passFirst=false;g.clock=99");return G;};
 const park=(G,pos)=>{G.run('for(let i=0;i<6;i++){g.p[i].x=i<3?30+i*12:380-(i-3)*12;g.p[i].y=372;}');for(const [i,[x,y]] of Object.entries(pos))G.run(`g.p[${i}].x=${x};g.p[${i}].y=${y}`);};

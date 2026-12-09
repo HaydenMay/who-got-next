@@ -1,6 +1,8 @@
 // Red reads (defense.redReads, on in preset player-roles). Decision-level cases on hand-placed, exactly mirrored courts, plus real
 // update() possessions. redRandom (tie-breaks only) is swapped for fixed values / a seeded generator.
-const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load}=require('./harness.cjs');
+const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load:loadAny}=require('./harness.cjs');
+// Pinned: Red's hidden plan (redPlans, random No Threes / plan reads) is not under test here; Red keeps the baseline rules.
+const load=(f,o={})=>loadAny(f,{...o,overrides:{...(o.overrides||{}),defense:{redPlans:false,...((o.overrides||{}).defense||{})}}});
 const DIST=path.join(__dirname,'../dist/who-got-next.html');
 const J=(G,js)=>JSON.parse(G.run(`JSON.stringify(${js})`));
 const W=410,mir=P=>Object.fromEntries(Object.entries(P).map(([i,[x,y]])=>[i,[W-x,y]]));

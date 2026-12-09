@@ -1,5 +1,7 @@
 // Red reaction beat (defense.redReactTime, .25 s in player-roles; 0 = instant baseline). Real check, real two-tap passes, real frames.
-const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load}=require('./harness.cjs');
+const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load:loadAny}=require('./harness.cjs');
+// Pinned: Red's hidden plan (redPlans, random No Threes / plan reads) is not under test here; Red keeps the baseline rules.
+const load=(f,o={})=>loadAny(f,{...o,overrides:{...(o.overrides||{}),defense:{redPlans:false,...((o.overrides||{}).defense||{})}}});
 const DIST=path.join(__dirname,'../dist/who-got-next.html');
 function possession(react){const G=load(DIST,{preset:'player-roles',overrides:react===undefined?undefined:{defense:{redReactTime:react}}});G.run("setGamePlan({offense:'cut'});applyLineups('mixed');reset('game');globalThis.BEATS=0;const _s=redReactStart;redReactStart=i=>{if(CFG.redReactTime>0)BEATS++;_s(i)};0");
   for(let k=0;k<200&&!G.run('g.passFirst');k++)G.run('update(1/60)');G.run('pick(1)');for(let k=0;k<15;k++)G.run('update(1/60)');G.run('pick(1)');for(let k=0;k<60&&G.run('!!(g.flight&&g.flight.kind==="pass")');k++)G.run('update(1/60)');return G;}

@@ -1,5 +1,7 @@
 // Pregame game plan (src/game/plan.js; defense.gamePlans on in player-roles). Paired cases: the same court with only the plan changed.
-const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load}=require('./harness.cjs');
+const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load:loadAny}=require('./harness.cjs');
+// Pinned: Red's hidden plan (redPlans, random No Threes / plan reads) is not under test here; Red keeps the baseline rules.
+const load=(f,o={})=>loadAny(f,{...o,overrides:{...(o.overrides||{}),defense:{redPlans:false,...((o.overrides||{}).defense||{})}}});
 const DIST=path.join(__dirname,'../dist/who-got-next.html');
 const J=(G,js)=>JSON.parse(G.run(`JSON.stringify(${js})`));
 const deny=p=>{const d=Math.hypot(205-p[0],65-p[1]);return [p[0]+(205-p[0])*32/d,p[1]+(65-p[1])*32/d];};
