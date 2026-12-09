@@ -46,7 +46,7 @@ test('Space keeps the rebound outlet: the same defensive board gives the same ou
   assert.deepEqual(board(true),board(false));});
 
 test('Cut: the read is a trailing/helping defender plus a clear lane; a pass to the cutter can arrive; a closing lane ends the cut; Space never cuts',()=>{
-  const home=wing('cut',[205,253]);tick(home,45);assert.equal(home.run('g.pc||null'),null,'defender home: no cut');assert.ok(home.run('dist(g.p[0],h)')>200);
+  const home=wing('cut',[205,253]);tick(home,45);assert.ok(home.run("!g.pc||g.pc.kind!=='cut'"),'defender home: no direct cut');assert.ok(home.run('dist(g.p[0],h)')>=home.run('arc'),'(a show may start, but stays outside the arc)');
   const S=wing('space',[205,310]);tick(S,45);assert.ok(S.run('dist(g.p[0],h)')>200,'Space: no cut');
   const C=wing('cut',[205,310]);tick(C,30);assert.equal(C.run('g.pc.i'),0);assert.ok(C.run('dist(g.p[0],h)')<170,'cutting (from 209)');assert.equal(kick(C,0),'caught');assert.ok(C.run('dist(g.p[0],h)')<160&&C.run('contestOf(g.p[0])')<0.1,'open near the rim');
   const X=wing('cut',[205,310],'if(g.think>=0.25){g.p[3].x=222;g.p[3].y=180;}');tick(X,40);assert.ok(X.run('!g.pc||g.pc.i!==0'),'lane closed: cut over');assert.ok(X.run('g.pcCool[0]')>0,'cool-down, no instant re-cut');
