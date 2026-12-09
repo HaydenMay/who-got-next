@@ -107,3 +107,7 @@ Each roster entry has `ratings: null`. The slot accepts `{ three, inside, finish
 ## Testing on a phone
 
 Run `npm run build`, then send `dist/who-got-next.html` to the phone and open it. It needs internet once to fetch Three.js for the 3D view, and plays in 2D without it. The page footer in the menu shows `Graphics: 3D` or the fallback reason.
+
+## Visual and behavior change notes
+
+For changes with a meaningful visual or behavior comparison, follow the [devlog capture workflow](devlog/README.md) before editing. Keep the notes public-safe; raw media and its private manifest stay local.
