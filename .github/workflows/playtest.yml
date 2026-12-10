@@ -44,7 +44,7 @@ jobs:
       - run: install -D dist/who-got-next-player-roles.html site/index.html
       - name: Verify current live root for preview deployment
         if: ${{ inputs.crew_cut || inputs.ots_camera || inputs.blue_five || inputs.six_lineup }}
-        run: echo "1e6db00f0c2e358cc14c546b43fc025ab8568d794d0c476bb5525a09bbe39396  site/index.html" | sha256sum -c
+        run: echo "3b173f9f16766a95ee8848fbe5c3a6431f65e332618f8401114c181c82921d4d  site/index.html" | sha256sum -c
       - uses: actions/checkout@v4
         if: ${{ inputs.crew_cut }}
         with:

@@ -69,15 +69,17 @@ function planDefHome(i){const p=g.p[i],d=g.p[planDefOf(i)],L=dist(p,h)||1,ux=(h.
 // planTriesPerCatch attempts per catch, cuts and shows together (a new catch starts fresh); a running attempt is never cut short by it.
 // T/H: team and state holder (Red: g.rp). mv: the handler's own path during the look-ahead ({x,y,speed}: Red backing out or driving),
 // so the lane is scored from where the ball will be. only: candidate teammates (Red: the blocked receivers first).
-function planShowPick(a,T=0,H=g,mv=null,only=null){const ids=planAtk(T).filter(k=>k!==g.carry&&!g.p[k].off),D=planDefIdx(T),cool=H.pcCool,R=arc+CFG.planSpaceRingPad,dt=1/30,skip=CFG.laneSkip;let best=null,bs=-1e9;
-  for(const m of ids){if(cool[m%3]>0||(T===0&&g.outlet&&g.outlet.i===m)||(only&&!only.includes(m)))continue;const other=ids.find(k=>k!==m),p=g.p[m],gd=g.p[planDefOf(m)];
+// all=true: each teammate's own best qualifying spot, as a list (the selector chooses among them); default: the single best, as before.
+function planShowPick(a,T=0,H=g,mv=null,only=null,all=false){const ids=planAtk(T).filter(k=>k!==g.carry&&!g.p[k].off),D=planDefIdx(T),cool=H.pcCool,R=arc+CFG.planSpaceRingPad,dt=1/30,skip=CFG.laneSkip;let best=null,bs=-1e9;const each=[];
+  for(const m of ids){if(cool[m%3]>0||(T===0&&g.outlet&&g.outlet.i===m)||(only&&!only.includes(m)))continue;const other=ids.find(k=>k!==m),p=g.p[m],gd=g.p[planDefOf(m)];let mb=null,ms=-1e9;
     for(let k=0;k<=24;k++){const ang=Math.PI*k/24,s={x:h.x+Math.cos(ang)*R,y:h.y+Math.sin(ang)*R};if(s.x<BND.minX||s.x>BND.maxX||s.y>BND.maxY)continue;const len=dist(p,s);
       if(len<CFG.planShowMin||len>CFG.planShowReach||dist(a,s)<CFG.planCutCrowd||(other!==undefined&&dist(g.p[other],s)<CFG.planSpacing))continue;
       const c={x:p.x,y:p.y},q={x:gd.x,y:gd.y},b={x:a.x,y:a.y};let win=0;const react=T===0?CFG.redReactTime||0:0;   // the reaction beat is Red's (on Blue moves) only
       const d0=dist(p,h)||1,hold={x:p.x+(h.x-p.x)*CFG.denyGap/d0,y:p.y+(h.y-p.y)*CFG.denyGap/d0};for(let t=0;t<CFG.planShowLook;t+=dt){stepTo(c,s.x,s.y,CFG.planShowSpeed*dt);if(mv)stepTo(b,mv.x,mv.y,mv.speed*dt);const d=dist(c,h)||1;if(t<react)stepTo(q,hold.x,hold.y,CFG.denySpeed*dt);else stepTo(q,c.x+(h.x-c.x)*CFG.denyGap/d,c.y+(h.y-c.y)*CFG.denyGap/d,CFG.denySpeed*dt);
         if(t<CFG.planShowFrom)continue;let lane=segDist(q,b,c,skip);for(let j=D;j<D+3;j++)if(j!==planDefOf(m)&&!g.p[j].off)lane=Math.min(lane,segDist(g.p[j],b,c,skip));if(lane>=CFG.planShowLane)win+=dt;}
-      const v=win-CFG.planSpaceDistCost*len/100;if(v>bs){bs=v;best={i:m,x:s.x,y:s.y,win};}}}
-  return best&&best.win>=CFG.planShowMinWindow?best:null;}
+      const v=win-CFG.planSpaceDistCost*len/100;if(v>bs){bs=v;best={i:m,x:s.x,y:s.y,win};}if(v>ms){ms=v;mb={i:m,x:s.x,y:s.y,win};}}
+    if(mb&&mb.win>=CFG.planShowMinWindow)each.push(mb);}
+  if(all)return each;return best&&best.win>=CFG.planShowMinWindow?best:null;}
 const planShowLaneClear=(a,c,i,T=0)=>{const D=planDefIdx(T);for(let j=D;j<D+3;j++){const o=g.p[j];if(!o.off&&segDist(o,a,g.p[i],CFG.laneSkip)<CFG.planShowLane)return false;}return true;};
 // start=false (Red on a Space plan): keep a running action (a handler-asked show) going and ending, start nothing new.
 function planCutTick(dt,T=0,H=g,start=true){if(g.possession!==T){H.pc=null;H.pcCool=null;H.pcGap=0;H.pcHold=0;return;}if(g.flight)return;const cool=H.pcCool||(H.pcCool=[0,0,0]);for(let k=0;k<3;k++)cool[k]=Math.max(0,cool[k]-dt);
@@ -89,6 +91,7 @@ function planCutTick(dt,T=0,H=g,start=true){if(g.possession!==T){H.pc=null;H.pcC
     if(!c.arrived&&!planCutLaneOpen(g.p[c.i],c,T)){end(c.i);return;}   // lane closed: fall back to spacing
     if(c.arrived?c.t-c.arrivedAt>=CFG.planCutHold:c.t>=CFG.planCutTime)end(c.i);return;}
   if(!start||H.pcGap>0||(H.pcTries||0)>=CFG.planTriesPerCatch)return;const a=g.p[g.carry];let best=null,bd=1e9;   // one shared allowance for cuts and shows
+  if(T===1&&decOn()){planCutDecide(T,H,a,cool);return;}   // Red with the selector: same gates, chosen by decSelect
   for(const i of planAtk(T)){if(i===g.carry||g.p[i].off||cool[i%3]>0||(T===0&&g.outlet&&g.outlet.i===i)||planDefHome(i))continue;const s=planCutSpot(i);
     if(dist(a,s)<CFG.planCutCrowd||!planCutLaneOpen(g.p[i],s,T))continue;const d=dist(g.p[i],s);if(d<bd){bd=d;best={i,x:s.x,y:s.y,t:0,arrived:false,kind:'cut'};}}
   if(best){H.pc=best;H.pcTries=(H.pcTries||0)+1;if(T===0)redReactStart(best.i);return;}
@@ -107,6 +110,19 @@ function redPlanOffTarget(i){const H=g.rp;if(!redPlanOn()||!H)return null;if(H.p
 function planTick(dt){if(!planOn())return;if(g.plan.offense==='space')planSpaceTick(dt);else if(g.ps)g.ps=null;if(g.plan.offense==='cut')planCutTick(dt);else if(g.pc)g.pc=null;if(redPlanOn())redPlanTick(dt);}
 // Red ball: the same actions on Red's own state (g.rp). Space: the lift on a drive that beats its man. Cut: direct cut, else a show.
 // Either plan: a show the handler asks for when his best pass is blocked (redPlanAngle), kept going and ended by the same rules.
+// Red Cut plan through the selector (CFG.redDecide). Legality = the existing gates; cut if any cut is legal, a show only when every cut is
+// denied (with the existing show gates). Value = the mover's read at his spot (decSpot) minus decCutCost; shooting pulls only a show spot at
+// jumper range (never a rim cut). One keyed 'plan' draw only when an action actually starts; then the existing movement and end rules.
+// In normal starts only one mover has been legal at a time (shared plumbing, not a second randomized play).
+function planCutDecide(T,H,a,cool){const cuts=[];
+  for(const i of planAtk(T)){if(i===g.carry||g.p[i].off||cool[i%3]>0||planDefHome(i))continue;const s=planCutSpot(i);if(dist(a,s)<CFG.planCutCrowd||!planCutLaneOpen(g.p[i],s,T))continue;
+    const r=decSpot(T,i,s);cuts.push({key:'cut'+i,i,x:s.x,y:s.y,kind:'cut',v:r.v-CFG.decCutCost,pull:null});}   // rim cut: no rating stands in for finishing
+  let cands=cuts,ev='cut';
+  if(!cands.length){const L=dist(a,h)||1,v=H.v||{x:0,y:0},toward=(v.x*(h.x-a.x)+v.y*(h.y-a.y))/L;
+    if(g.passFirst||g.clock<CFG.planShowMinClock||H.pcHold<CFG.planReadDelay||L<CFG.planShowHandlerMin||toward>CFG.driveMinSpeed||g.windup||g.pickedUp)return;
+    cands=planShowPick(a,T,H,null,null,true).map(s=>{const r=decSpot(T,s.i,s);return {key:'show'+s.i,i:s.i,x:s.x,y:s.y,kind:'show',v:r.v-CFG.decCutCost,pull:r.clean&&dist(s,h)>=CFG.decJumperMin?{kind:'receive',i:s.i}:null};});ev='show';}
+  if(!cands.length)return;const idx=++decCount.plan,res=decSelect(cands,'plan',idx),x=res.pick;decLog(H.dlog||(H.dlog=[]),'plan',ev,g.carry,res,idx);
+  H.pc={i:x.i,x:x.x,y:x.y,t:0,arrived:false,kind:x.kind};H.pcTries=(H.pcTries||0)+1;}
 function redPlanTick(dt){if(g.possession!==1||g.mustClear||g.passFirst){if(g.rp&&g.possession!==1)g.rp=null;return;}const H=g.rp||(g.rp={}),a=g.p[g.carry];
   if(!g.flight&&H.aPrev&&H.vCarry===g.carry&&dt>0){const k=Math.min(1,dt*CFG.handlerVelSmooth);H.v=H.v||{x:0,y:0};H.v.x+=((a.x-H.aPrev.x)/dt-H.v.x)*k;H.v.y+=((a.y-H.aPrev.y)/dt-H.v.y)*k;}else if(H.vCarry!==g.carry)H.v={x:0,y:0};
   H.aPrev={x:a.x,y:a.y};H.vCarry=g.carry;

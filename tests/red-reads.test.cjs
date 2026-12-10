@@ -7,7 +7,8 @@ const DIST=path.join(__dirname,'../dist/who-got-next.html');
 const J=(G,js)=>JSON.parse(G.run(`JSON.stringify(${js})`));
 const W=410,mir=P=>Object.fromEntries(Object.entries(P).map(([i,[x,y]])=>[i,[W-x,y]]));
 // carrier c holds the ball; P = {index:[x,y]} for all six. Mirror partner of Red 4 is Red 5 (and Blue 1 <-> Blue 2).
-function court(P,c=3,{preset='player-roles',passFirst=false,clock=12}={}){const G=load(DIST,{preset});G.run(`applyLineups('average');reset('game');liveFlip(1,${c},'t');g.ready=0;g.wait=0;g.mustClear=false;g.passFirst=${passFirst};g.clock=${clock};g.think=0;g.control=0;g.rr={swings:0,resets:0,from:-1,stall:0,lastD:null,reset:null};`);
+// player-roles now runs the selector in standard play; these tests guard the SHIPPED Red play, so it is pinned off here.
+function court(P,c=3,{preset='player-roles',passFirst=false,clock=12}={}){const G=load(DIST,{preset,overrides:preset==='player-roles'?{defense:{redDecide:false}}:undefined});G.run(`applyLineups('average');reset('game');liveFlip(1,${c},'t');g.ready=0;g.wait=0;g.mustClear=false;g.passFirst=${passFirst};g.clock=${clock};g.think=0;g.control=0;g.rr={swings:0,resets:0,from:-1,stall:0,lastD:null,reset:null};`);
   for(const [i,[x,y]] of Object.entries(P))G.run(`g.p[${i}].x=${x};g.p[${i}].y=${y}`);return G;}
 // top handler, two wings; Blue 1 is 30 from Red 4, Blue 2 is 45 from Red 5 (right has more room)
 const BASE={3:[205,285],4:[70,170],5:[340,170],0:[205,250],1:[70,140],2:[340,125]};
