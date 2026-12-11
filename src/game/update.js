@@ -33,6 +33,7 @@ else if(CFG.gamePlans&&planStay(off)){let d=dist(h,off)||1;stepTo(def,off.x+(h.x
 else if(g.possession===1&&oi===wi&&!g.mustClear&&beat&&dist(a,h)<CFG.helpRange){stepTo(def,a.x+(h.x-a.x)*CFG.helpDepth,a.y+(h.y-a.y)*CFG.helpDepth,CFG.helpSpeed*dt);} // help only when the ball is beating its man
 else if(dist(a,h)<CFG.nailRange&&Math.abs(off.x-a.x)<CFG.nailWidth&&(nailI>=0?i===nailI:i===(a.x<h.x?1:2))){if(g.possession===0&&g.rx)g.rx[3+i]=null;stepTo(def,a.x+(off.x-a.x)*CFG.nailDepth,a.y-CFG.nailUp,CFG.nailSpeed*dt);}
 else if(g.possession===0&&g.rx&&g.rx[3+i]&&g.rx[3+i].t>0){const r=g.rx[3+i];r.t-=dt;stepTo(def,r.x,r.y,CFG.denySpeed*dt);}   // Red reaction: still on his old deny line for a beat
+else if(CFG.offBallCushion){const s=offBallSpot(off,oi);stepTo(def,s.x,s.y,CFG.denySpeed*dt);}   // cushion by ball distance and danger
 else{let d=dist(h,off)||1;stepTo(def,off.x+(h.x-off.x)*CFG.denyGap/d,off.y+(h.y-off.y)*CFG.denyGap/d,CFG.denySpeed*dt);}
 }
 if(g.possession===0&&!g.pickedUp&&!g.shot&&redCutCheck(dt)){const d=g.p[g.carry+3];g.pickedUp=true;g.rCutHold=0;g.goFlash=0;g.cutFx={x:(a.x+d.x)/2,y:Math.min(a.y,d.y)-LAYOUT.cutFx.rise,t:CFG.cutFx};g.msg=TEXT.msg.blueCutOff;renderHud();}

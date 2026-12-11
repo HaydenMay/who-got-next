@@ -6,7 +6,9 @@ const test=require('node:test'),assert=require('node:assert/strict'),path=requir
 const DIST=path.join(__dirname,'../dist/who-got-next.html'),C={x:70,y:520};
 const J=(G,js)=>JSON.parse(G.run(`JSON.stringify(${js})`));
 function play(seed,{preset='red-decide',red='mixed',turn=2,human='home',plan={offense:'cut',defense:'balanced'},mode,extra=0,frames=60*16}={}){
-  const G=load(DIST,{preset,overrides:{defense:{...(mode?{decPickMode:mode}:{}),...(preset==='player-roles'?{redDecide:false}:{})}}});
+  // offBallCushion pinned off: these are exact-timing fixtures for Red's reads (e.g. the stall read at 3.75 s); the cushion moves Blue's AI
+  // defenders and so the read times (its effect on Red's shots is measured in docs/devlog/2026-12-11-offball-cushion.md).
+  const G=load(DIST,{preset,overrides:{defense:{offBallCushion:false,...(mode?{decPickMode:mode}:{}),...(preset==='player-roles'?{redDecide:false}:{})}}});
   G.run(`stickEl.getBoundingClientRect=()=>({left:${C.x},top:${C.y},width:0,height:0});{const mk=k=>{let s=((7*1103515245+k*12345)%2147483647)||1;return ()=>(s=(s*48271)%2147483647)/2147483647};planRandom=mk(1);redRandom=mk(2);rebRandom=mk(3);}
     for(let i=0;i<${extra};i++){redRandom();rebRandom();planRandom();Math.random();}   // unrelated draws: must not move a decision
     if(typeof setDecSeed==='function')setDecSeed(${seed});applyLineups('${red}');setRedPlanOverride(${JSON.stringify(plan)});reset('game');setRedPlanOverride(null);g.turn=${turn};lineup(1);g.control=0;

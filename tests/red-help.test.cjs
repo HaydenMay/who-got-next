@@ -40,7 +40,7 @@ test('draw help, then kick out: a real lane to the helper\'s man once help has l
     // recover: help ends with the pass, the helper closes out on his own man, nobody re-helps, assignments are the natural ones
     const G=late.G,d=[];for(let k=0;k<150;k++){frame(G);if(k%15===14)d.push(G.run('dist(g.p[3],g.p[0])'));}assert.equal(G.run('g.rh.helper'),-1);
     assert.ok(d.every((x,i)=>i===0||x<=d[i-1]+0.5),'helper closes out steadily (no turning back): '+d.map(x=>x.toFixed(0)).join(','));assert.ok(d[d.length-1]<40,'helper back on his man within 2.5 s');
-    assert.ok(G.run('dist(g.p[4],g.p[1])')<45,'beaten defender back on his man');assert.ok(helpers(G).length<=1,'no oscillation: '+JSON.stringify(J(G,'HS')));
+    assert.ok(G.run('dist(g.p[4],CFG.offBallCushion?offBallSpot(g.p[1],1):g.p[1])')<(G.run('CFG.offBallCushion')?13:45),'beaten defender back on his man (at his off-ball spot)');assert.ok(helpers(G).length<=1,'no oscillation: '+JSON.stringify(J(G,'HS')));
     assert.equal(kick(mirror,.15).res,'stolen','kick straight through the arriving helper is still picked off');}});
 
 test('possession change or dead ball clears help; nobody in reach means nobody helps',()=>{

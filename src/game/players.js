@@ -13,6 +13,21 @@ const defSpeed=i=>prOn()?curveAt(CFG.defSpeedCurve,PR(i,'defense')):1;     // AI
 function aiShotRead(i){const p=g.p[i],rs=prOn()?curveAt(CFG.aiRangeCurve,PR(i,'three')):1,os=prOn()?curveAt(CFG.aiOpenCurve,PR(i,'three')):1;
   const reach=CFG.contestDist*os;let open=true;for(let j=0;j<6;j++){const o=g.p[j];if(o.off||o.team===p.team)continue;if(dist(o,p)<=reach*defPressure(j))open=false;}
   const range=dist(p,h);return {open,inRange:range<CFG.aiMakeRange*rs,makeRange:CFG.aiMakeRange*rs,reach,range};}
+// Off-ball cushion (CFG.offBallCushion), both teams' AI defenders on the plain deny path (help, nail, No Threes stay-home, Red reaction keep
+// their own spots). Gap from his man = denyGap, plus cushionPerPx for every px the ball is beyond cushionNear from his man, up to cushionMax;
+// direction leans cushionBallBias from the rim toward the ball. Danger: the closer his man is to the rim (cushionDangerIn..Out), the more the
+// gap returns to denyGap (no free cuts); a man beyond the arc in his own shooting range (aiShotRead) keeps cushionShooterCut less; the ball
+// deeper than his man (cushionInsideFade) fades the cushion out (help/nail own the paint; the plain deny guards the kick-out).
+// Closing out: everyone holds while a pass is in the air (as always); on the catch the normal on-ball defense closes at onBallSpeed (no boost,
+// no read of the passer's selection). Pure function of the frame: no state, so no per-frame role switching.
+function offBallSpot(m,oi){const b=g.p[g.carry],rd=dist(m,h)||1,rx=(h.x-m.x)/rd,ry=(h.y-m.y)/rd;
+  const bd=dist(m,b)||1,bx=(b.x-m.x)/bd,by=(b.y-m.y)/bd,w=CFG.cushionBallBias;let ux=rx*(1-w)+bx*w,uy=ry*(1-w)+by*w;const n=Math.hypot(ux,uy)||1;ux/=n;uy/=n;
+  let safe=clamp((rd-CFG.cushionDangerIn)/Math.max(1,CFG.cushionDangerOut-CFG.cushionDangerIn),0,1);
+  const mr=aiShotRead(oi).makeRange,sh=clamp((rd-arc+CFG.cushionBlend)/CFG.cushionBlend,0,1)*clamp((mr-rd)/CFG.cushionBlend,0,1);
+  safe*=1-CFG.cushionShooterCut*sh;   // a spot-up threat in his range: stay closer (blended over cushionBlend px at the arc and range edges)
+  safe*=1-clamp((rd-dist(b,h))/Math.max(1,CFG.cushionInsideFade),0,1);   // ball deeper than his man: deny the kick-out, don't sit in its lane
+  const gap=CFG.denyGap+safe*Math.min(CFG.cushionMax-CFG.denyGap,Math.max(0,bd-CFG.cushionNear)*CFG.cushionPerPx);
+  return {x:m.x+ux*gap,y:m.y+uy*gap};}
 // Off-ball spot for a Red role (offense only, not while clearing). null = default behavior.
 function roleSpot(i){const r=i>=3?roleOf(i):null;if(!r||g.mustClear)return null;const p=g.p[i];   // Red AI only: your Blue teammates keep their normal spots (stable tap/pass targets)
   if(r==='stretch'){const side=bases[i%3].x<h.x?1:bases[i%3].x>h.x?-1:(p.x<h.x?1:-1),a=side>0?Math.PI*.72:Math.PI*.28,R=arc+CFG.popPad;return {x:h.x+Math.cos(a)*R,y:h.y+Math.sin(a)*R,speed:CFG.offBallSpeed};}

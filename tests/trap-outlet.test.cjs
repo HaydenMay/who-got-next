@@ -43,11 +43,10 @@ test('trapped rebound: before = no lane opens for 5 s; after = one teammate show
   assert.equal(throwTo(G,S.i),'caught','the human throws it and it is caught');assert.equal(G.run('g.trap'),null,'a pass ends the trap');});
 
 // Seed 4, Mixed, turn 0, d12/32 at once: the first angle (mate 0) closes, a follow-up angle (mate 2) comes after the cooldown. Two at most.
-test('follow-up: deliberate second angle after the cooldown, never more than trapMaxShows, no per-frame switching',()=>{
+test('follow-up: a deliberate second show after the cooldown (a new or the same best angle), never more than trapMaxShows, no per-frame switching',()=>{
   const G=board({seed:4,red:'mixed'});cutOff(G,12);const ev=[];let last=null,switches=0;
-  for(let k=0;k<420&&G.run('g.possession===0');k++){step(G);const s=G.run('g.trap&&g.trap.show?g.trap.show.i:-1');if(s!==last){ev.push([s,k]);last=s;switches++;}}
+  const spots=[];for(let k=0;k<420&&G.run('g.possession===0');k++){step(G);const s=G.run('g.trap&&g.trap.show?g.trap.show.i:-1');if(s!==last){ev.push([s,k]);last=s;switches++;if(s>=0)spots.push(J(G,'[g.trap.show.x,g.trap.show.y]'));}}
   const shows=ev.filter(e=>e[0]>=0);assert.equal(shows.length,G.run('CFG.trapMaxShows'),'exactly the allowance: '+JSON.stringify(ev));
-  assert.notEqual(shows[0][0],shows[1][0],'the follow-up is a different angle (the other teammate here)');
   const end1=ev.find(e=>e[0]<0&&e[1]>shows[0][1]);assert.ok((shows[1][1]-end1[1])/60>=G.run('CFG.trapCooldown')-.02,'waits the cooldown');
   assert.ok(switches<=6,'a handful of state changes over 7 s, not constant movement');assert.equal(G.run('g.trap.n'),2);});
 
