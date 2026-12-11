@@ -40,11 +40,11 @@ jobs:
         with:
           node-version: '24'
       - run: npm test
-      - run: npm run build:preset -- player-roles
+      - run: npm run build:preset -- player-roles --playtest
       - run: install -D dist/who-got-next-player-roles.html site/index.html
       - name: Verify current live root for preview deployment
         if: ${{ inputs.crew_cut || inputs.ots_camera || inputs.blue_five || inputs.six_lineup }}
-        run: echo "c2d4c1ac1fd289881c4474cb9be9dac2fbea5c1a12215c1502e499305510ed2e  site/index.html" | sha256sum -c
+        run: echo "7e66b7de4155015718cde2c45f2de1f0ffbac9eb07f9eb86845278c20c3cf199  site/index.html" | sha256sum -c
       - uses: actions/checkout@v4
         if: ${{ inputs.crew_cut }}
         with:

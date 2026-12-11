@@ -63,3 +63,6 @@ There is no stun, teleport, global collision or switching.
 - Other players still pass through each other (no global collision, as asked).
 - Planning uses a fixed detour allowance (`scrDetour`).
 - No phone playtest.
+
+## Release check: consecutive games
+Independent QA found that opening possession zero in the next game could inherit the previous game's pool-decision marker. Fresh games now clear that marker and its debug state; catches still do not reroll the play. A two-game test reproduced the failure and now passes. The Pages playtest build opts into stick aim so the screen is reachable at the regular URL. The separate preview files are unchanged.

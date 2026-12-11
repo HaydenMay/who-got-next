@@ -1,6 +1,7 @@
 // Zero-dependency build: inlines index.html's stylesheet and scripts into ONE standalone HTML file (for phones / sharing).
 //   node tools/build.mjs                      -> dist/who-got-next.html (active preset, see src/config/presets.js)
 //   node tools/build.mjs --preset tight-deep  -> dist/who-got-next-tight-deep.html (that preset baked in)
+//   node tools/build.mjs --preset player-roles --playtest -> Pages build with stick-aim controls enabled
 // Every preset is validated first; the build fails with the full error list if any is invalid.
 import fs from 'node:fs';import path from 'node:path';import {ROOT,loadConfig} from './config-node.mjs';
 const arg=process.argv.indexOf('--preset'),preset=arg>0?process.argv[arg+1]:null;
@@ -16,6 +17,11 @@ const block=(name,prefix='')=>{html=html.replace(new RegExp(`<!-- build:${name}[
   const files=[...body.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]);
   return '<script>\n'+prefix+files.map(f=>`// ---- ${f} ----\n`+read(f).replace(/<\/script/gi,'<\\/script')).join('\n')+'</script>';});};
 block('game',preset?`var WGN_PRESET=${JSON.stringify(preset)};\n`:'');block('gfx');
+if(process.argv.includes('--playtest')){
+  const passDefault='const passReviewDefault=null;';
+  if(html.split(passDefault).length!==2)throw new Error('Expected one pass-mode default in the playtest build');
+  html=html.replace(passDefault,"const passReviewDefault='aim';");
+}
 html=html.replace(/<!--[\s\S]*?-->\n?/g,'').replace('<title>Who Got Next</title>',`<title>Who Got Next v${cfg.CFG.version}</title>`);
 fs.mkdirSync(path.join(ROOT,'dist'),{recursive:true});const out=path.join(ROOT,'dist',preset?`who-got-next-${preset}.html`:'who-got-next.html');
 fs.writeFileSync(out,html);console.log(`built ${path.relative(ROOT,out)} (${(html.length/1024).toFixed(1)} KB, preset ${cfg.preset})`);

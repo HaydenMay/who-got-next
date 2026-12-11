@@ -44,3 +44,19 @@ test('a viable possession that draws something else: the pool picks "none" and n
 test('flag off and other modes: no pool, no screen, no draw',()=>{
   const G=live({on:false});step(G,200);assert.equal(G.run('g.poolPick??null'),null);assert.equal(G.run('g.scr??null'),null);
   for(const search of ['','?passButtons=1']){const D=live({search});assert.equal(D.run('previewScreen()'),false);step(D,200);assert.equal(D.run('g.poolPick??null'),null,search||'default');}});
+
+test('a new game in the same page can draw a play on its first possession',()=>{
+  const G=live();
+  step(G,175);
+  assert.equal(G.run('g.poolTurn'),0);
+  assert.equal(G.run('decCount.pool'),1);
+  G.run("reset('game')");
+  while(G.run('g.ready>0'))step(G);
+  G.run('syncPassButtons()');
+  for(const t of ['pointerdown','pointerup','click'])act(G,t);
+  for(let k=0;k<120&&G.run('!!g.flight');k++)step(G);
+  assert.equal(G.run('g.possession===0&&!g.flight&&!g.passFirst'),true);
+  step(G,175);
+  assert.equal(G.run('decCount.pool'),1,'new game must get its own opening draw');
+  assert.equal(G.run('g.poolPick.turn'),0);
+});
