@@ -9,6 +9,12 @@ const passButtons=[document.querySelector('#passToA'),document.querySelector('#p
 const passAimButton=document.querySelector('#passAim');
 const passPresses=new Map();
 const cancelPassButtons=()=>passPresses.clear();
+// On a completed Blue pass only, keep the held movement input with the user.
+// Only reassign movement ownership; the old tap fingerprint must remain stale.
+function handoffAimStick(nextControl){
+  if(aimPassOn&&!PAUSED&&ptr&&!ptr.dead&&ptr.kind==='stick'&&ptr.poss===0&&g.stick&&
+     !stickStale(ptr)&&g.control===g.carry)ptr.ctrl=nextControl;
+}
 const directPassReady=()=>!PAUSED&&live()&&g.mode==='game'&&g.possession===0&&
   !g.flight&&!g.shot&&g.carry===g.control&&!!g.p[g.carry]&&!g.p[g.carry].off;
 const directPassTargets=()=>[0,1,2].filter(i=>i!==g.carry);

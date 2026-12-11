@@ -80,3 +80,46 @@ test('the right-thumb tap keeps the target visible at press, not a new target af
   action(G,'Aim','pointerup');
   assert.equal(G.run('g.flight.to'),1);
 });
+
+function catchAtPassOrigin(G){
+  G.run("g.p.slice(3).forEach(p=>p.off=true);g.p[g.flight.to].x=g.flight.x;g.p[g.flight.to].y=g.flight.y;update(1/60)");
+}
+function holdLeft(G){
+  // A real touch, with the fake court and fixed-stick center from the harness.
+  G.run("stickEl.getBoundingClientRect=()=>({left:75,top:550});setStickMode('fixed')");
+  G.ev('pointerdown',75,550,1);G.ev('pointermove',25,550,1);G.run('syncPassButtons()');
+}
+test('a held stick transfers to the receiver and moves them without a fresh touch',()=>{
+  const G=aimCourt();holdLeft(G);
+  assert.equal(G.el['#passAim'].textContent,'Pass #3');
+  tap(G,'Aim');assert.equal(G.run('g.flight.to'),1);
+  catchAtPassOrigin(G);
+  assert.equal(G.run('g.control'),1);
+  assert.equal(G.run('ptr.dead'),false);
+  assert.equal(G.run('ptr.ctrl'),1);
+  assert.equal(G.run('g.stick.dx'),-50);
+  const x=G.run('g.p[1].x');G.run('update(1/60)');
+  assert.ok(G.run('g.p[1].x')<x);
+  G.run('pass(2)');catchAtPassOrigin(G);
+  assert.equal(G.run('ptr.ctrl'),2);assert.equal(G.run('g.stick.dx'),-50);
+  G.ev('pointerup',25,550,1);
+  assert.equal(G.run('g.stick'),null);
+});
+test('a released, stale, or stolen possession does not hand off stick input',()=>{
+  const released=aimCourt();holdLeft(released);tap(released,'Aim');
+  released.ev('pointerup',25,550,1);catchAtPassOrigin(released);
+  assert.equal(released.run('g.stick'),null);
+  const stolen=aimCourt();holdLeft(stolen);tap(stolen,'Aim');
+  stolen.run("g.p[3].x=g.flight.x;g.p[3].y=g.flight.y;g.flight.elapsed=CFG.stealGrace;update(1/60)");
+  assert.equal(stolen.run('g.possession'),1);
+  assert.equal(stolen.run('g.control'),0);
+  assert.equal(stolen.run('ptr.ctrl'),0);
+  const stale=aimCourt();holdLeft(stale);tap(stale,'Aim');stale.run('g.deadTurn++');catchAtPassOrigin(stale);
+  assert.equal(stale.run('g.stick'),null);
+});
+test('normal game and two-button comparison keep their original stick reset',()=>{
+  for(const preview of [true,false]){
+    const G=game(preview);holdLeft(G);G.run('pass(1)');catchAtPassOrigin(G);
+    assert.equal(G.run('g.stick'),null);
+  }
+});
