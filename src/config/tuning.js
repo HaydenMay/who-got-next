@@ -301,6 +301,13 @@ rebounds:{
   outletMinPass:   n(60,  'px',0,200,     'Spots closer than this to the rebounder are skipped.'),
   outletSpacing:   n(70,  'px',0,300,     'Spots closer than this to the other Blue teammate are skipped (no converging).'),
   outletDistCost:  n(.15, 's/100px',0,2,  'Spot score = passable window (s) - this x cut distance / 100 px.'),
+  // Trap outlet (playtest): the human Blue rebounder is cut off and no teammate has a safe lane -> one AI teammate shows (outlet-cut look-ahead,
+  // every Red counted); the other holds spacing. One follow-up after a cooldown if still trapped. No auto-pass, no steal change.
+  trapOutlet:      x(false,'on/off',v=>typeof v==='boolean'?'':'must be true or false','Playtest: a cut-off Blue rebounder with no safe pass gets one teammate showing to a safer angle. Off = baseline.'),
+  trapRead:        n(.15, 's',0,2,        'Trap must last this long (picked up, no safe lane) before a teammate shows.'),
+  trapMinWindow:   n(.6,  's',0,3,        'A show spot needs a predicted passable window this long (a human read plus the throw; outlet cut uses outletMinWindow).'),
+  trapCooldown:    n(.5,  's',0,3,        'After a show ends (or no spot was found) wait this long before looking again.'),
+  trapMaxShows:    n(2,   'count',1,5,    'Shows per pickup: the first angle plus follow-ups.'),
 },
 // ---------------------------------------------------------------- players (experimental: attributes + role tendencies)
 players:{

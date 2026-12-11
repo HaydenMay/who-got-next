@@ -16,7 +16,7 @@ WGN.presets={
   'high-contrast-meter':{colors:{meter:{track:'#000000',green:'#00ff66'}}},                    // theme-only change
 };
 // Player-roles playtest (experimental): possession rules (as ACTIVE) + ratings/roles on. Blue: Average / Shooter / Stopper; Red lineup set in the pause menu.
-WGN.presets['player-roles']={match:{passFirst:true,winBy:2},shooting:{airballs:true,openJumperTrim:.15,deepContestFloor:.0087},rebounds:{rimClearOnly:true,outletCut:true},defense:{redReads:true,redHelp:true,gamePlans:true,redReactTime:.25,redPlans:true,redDecide:true},players:{playerRatings:true},movement:{stickMode:'fixed',stickAB:true}};
+WGN.presets['player-roles']={match:{passFirst:true,winBy:2},shooting:{airballs:true,openJumperTrim:.15,deepContestFloor:.0087},rebounds:{rimClearOnly:true,outletCut:true,trapOutlet:true},defense:{redReads:true,redHelp:true,gamePlans:true,redReactTime:.25,redPlans:true,redDecide:true},players:{playerRatings:true},movement:{stickMode:'fixed',stickAB:true}};
 // player-roles with Red's decision selector (stalled-drive play + Cut plan; standard play only, drills unchanged). Kept as an alias.
 WGN.presets['red-decide']=JSON.parse(JSON.stringify(WGN.presets['player-roles']));
 // Mobile-input playtest: the possession rules (as ACTIVE) + the fixed bottom-left stick, with a Fixed/Floating A/B in the pause menu.

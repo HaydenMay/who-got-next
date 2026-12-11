@@ -54,7 +54,7 @@ function planSpaceTick(dt,T=0,H=g){const S=H.ps;if(g.possession!==T||g.flight){i
   const threat=T===0?(g.rh&&g.rh.helper>=0)||(L<CFG.planSpaceRange&&toward>CFG.driveMinSpeed&&redBeatenOnBall()):L<CFG.planSpaceRange&&toward>CFG.driveMinSpeed&&onBallBeaten();
   if(!threat){if(S){S.lost+=dt;if(S.lost>=CFG.planSpaceLose)H.ps=null;}return;}
   if(S){S.lost=0;return;}if(H.psDone===g.carry)return;   // one relocation per handler, chosen once (no back-and-forth)
-  const pick=planSpacePick(a,T);H.psDone=g.carry;if(pick&&!(T===0&&g.outlet&&g.outlet.i===pick.i))H.ps={i:pick.i,carry:g.carry,x:pick.x,y:pick.y,lost:0};}
+  const pick=planSpacePick(a,T);H.psDone=g.carry;if(pick&&!(T===0&&(g.outlet&&g.outlet.i===pick.i||trapMate(pick.i))))H.ps={i:pick.i,carry:g.carry,x:pick.x,y:pick.y,lost:0};}
 
 // ---- Cut to the Rim: one read. An off-ball Blue AI teammate whose defender is NOT between him and the rim (trailing after a give-and-go,
 // helping, sagging to the nail) cuts to a rim-front spot on his side, if the cutting lane is clear and the handler is not already there.
@@ -71,7 +71,7 @@ function planDefHome(i){const p=g.p[i],d=g.p[planDefOf(i)],L=dist(p,h)||1,ux=(h.
 // so the lane is scored from where the ball will be. only: candidate teammates (Red: the blocked receivers first).
 // all=true: each teammate's own best qualifying spot, as a list (the selector chooses among them); default: the single best, as before.
 function planShowPick(a,T=0,H=g,mv=null,only=null,all=false){const ids=planAtk(T).filter(k=>k!==g.carry&&!g.p[k].off),D=planDefIdx(T),cool=H.pcCool,R=arc+CFG.planSpaceRingPad,dt=1/30,skip=CFG.laneSkip;let best=null,bs=-1e9;const each=[];
-  for(const m of ids){if(cool[m%3]>0||(T===0&&g.outlet&&g.outlet.i===m)||(only&&!only.includes(m)))continue;const other=ids.find(k=>k!==m),p=g.p[m],gd=g.p[planDefOf(m)];let mb=null,ms=-1e9;
+  for(const m of ids){if(cool[m%3]>0||(T===0&&(g.outlet&&g.outlet.i===m||trapMate(m)))||(only&&!only.includes(m)))continue;const other=ids.find(k=>k!==m),p=g.p[m],gd=g.p[planDefOf(m)];let mb=null,ms=-1e9;
     for(let k=0;k<=24;k++){const ang=Math.PI*k/24,s={x:h.x+Math.cos(ang)*R,y:h.y+Math.sin(ang)*R};if(s.x<BND.minX||s.x>BND.maxX||s.y>BND.maxY)continue;const len=dist(p,s);
       if(len<CFG.planShowMin||len>CFG.planShowReach||dist(a,s)<CFG.planCutCrowd||(other!==undefined&&dist(g.p[other],s)<CFG.planSpacing))continue;
       const c={x:p.x,y:p.y},q={x:gd.x,y:gd.y},b={x:a.x,y:a.y};let win=0;const react=T===0?CFG.redReactTime||0:0;   // the reaction beat is Red's (on Blue moves) only
@@ -92,7 +92,7 @@ function planCutTick(dt,T=0,H=g,start=true){if(g.possession!==T){H.pc=null;H.pcC
     if(c.arrived?c.t-c.arrivedAt>=CFG.planCutHold:c.t>=CFG.planCutTime)end(c.i);return;}
   if(!start||H.pcGap>0||(H.pcTries||0)>=CFG.planTriesPerCatch)return;const a=g.p[g.carry];let best=null,bd=1e9;   // one shared allowance for cuts and shows
   if(T===1&&decOn()){planCutDecide(T,H,a,cool);return;}   // Red with the selector: same gates, chosen by decSelect
-  for(const i of planAtk(T)){if(i===g.carry||g.p[i].off||cool[i%3]>0||(T===0&&g.outlet&&g.outlet.i===i)||planDefHome(i))continue;const s=planCutSpot(i);
+  for(const i of planAtk(T)){if(i===g.carry||g.p[i].off||cool[i%3]>0||(T===0&&(g.outlet&&g.outlet.i===i||trapMate(i)))||planDefHome(i))continue;const s=planCutSpot(i);
     if(dist(a,s)<CFG.planCutCrowd||!planCutLaneOpen(g.p[i],s,T))continue;const d=dist(g.p[i],s);if(d<bd){bd=d;best={i,x:s.x,y:s.y,t:0,arrived:false,kind:'cut'};}}
   if(best){H.pc=best;H.pcTries=(H.pcTries||0)+1;if(T===0)redReactStart(best.i);return;}
   // direct cut denied: a show, only with room on the clock, a settled handler outside the paint who is not driving, and the check pass made
