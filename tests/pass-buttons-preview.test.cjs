@@ -1,13 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {load}=require('./harness.cjs');
 function game(on=true){
-  const G=load(path.join(__dirname,'../dist/who-got-next.html'),{preset:'player-roles',search:on?'?passButtons=1':''});
+  const G=load(path.join(__dirname,'../dist/who-got-next.html'),{preset:'player-roles',search:on==='aim'?'?passButtons=aim':on?'?passButtons=1':''});
   G.run("reset('game');g.ready=0;g.passFirst=true;renderHud()");
   return G;
 }
 function action(G,button,type,extra={}){
   const e={pointerId:7,clientX:20,clientY:20,button:0,detail:1,cancelable:true,preventDefault(){},...extra};
-  for(const fn of G.el['#passTo'+button]?.L[type]??[])fn(e);
+  for(const fn of G.el[button==='Aim'?'#passAim':'#passTo'+button]?.L[type]??[])fn(e);
 }
 function tap(G,button){action(G,button,'pointerdown');action(G,button,'pointerup');action(G,button,'click');}
 test('direct passing is opt-in and leaves two-tap aiming alone in the regular build',()=>{
@@ -48,4 +48,35 @@ test('defensive switching and keyboard activation stay available',()=>{
   assert.equal(G.run('g.control'),2);tap(G,'A');assert.equal(G.run('g.flight'),null);
   G.run("liveFlip(0,0,'blue')");
   action(G,'B','click',{detail:0});assert.equal(G.run('g.flight.to'),2);
+});
+
+const aimCourt=()=>{
+  const G=game('aim');
+  G.run("g.p[0].x=205;g.p[0].y=300;g.p[1].x=110;g.p[1].y=300;g.p[2].x=300;g.p[2].y=300;syncPassButtons()");
+  return G;
+};
+const aimIn=(G,dx,dy)=>G.run(`ptr={dead:false};g.stick={dx:${dx},dy:${dy}};syncPassButtons()`);
+test('one button selects the best aligned teammate and never auto-passes with no aim',()=>{
+  const G=aimCourt();
+  assert.equal(G.el['#passAim']?.textContent,'Pass');
+  assert.equal(G.el['#passAim'].disabled,true);
+  tap(G,'Aim');assert.equal(G.run('g.flight'),null);
+  aimIn(G,0,-48);assert.equal(G.el['#passAim'].disabled,true);
+  aimIn(G,-49,-5);assert.equal(G.el['#passAim'].textContent,'Pass #3');
+  aimIn(G,50,3);assert.equal(G.el['#passAim'].textContent,'Pass #11');
+  tap(G,'Aim');assert.equal(G.run('g.flight.to'),2);
+  assert.equal(G.run('g.passFirst'),true);
+});
+test('a trapped ball handler can use raw stick aim without moving, including neutral/no receiver',()=>{
+  const G=aimCourt();G.run("g.passFirst=false;g.pickedUp=true;g.drv=null;g.p[2].off=true");
+  aimIn(G,40,0);assert.equal(G.el['#passAim']?.disabled,true);
+  aimIn(G,-40,0);assert.equal(G.el['#passAim']?.textContent,'Pass #3');
+  tap(G,'Aim');assert.equal(G.run('g.flight.to'),1);
+});
+test('the right-thumb tap keeps the target visible at press, not a new target after aim release',()=>{
+  const G=aimCourt();aimIn(G,-46,0);
+  action(G,'Aim','pointerdown');
+  aimIn(G,0,0);
+  action(G,'Aim','pointerup');
+  assert.equal(G.run('g.flight.to'),1);
 });

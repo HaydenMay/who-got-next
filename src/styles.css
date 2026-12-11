@@ -177,6 +177,7 @@ button{padding:8px}
 #passButtons:not([hidden]){display:flex;gap:4px}
 #passButtons.pass-unavailable{visibility:hidden;pointer-events:none}
 #passButtons button{width:44px;min-width:44px;min-height:46px;padding:0;font-size:14px}
+#passButtons #passAim{width:86px;min-width:86px}
 #passButtons button:focus-visible{outline:2px solid #fff6bd;outline-offset:1px}
 main.pass-buttons-preview>footer{flex-wrap:nowrap;gap:6px}
 main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
