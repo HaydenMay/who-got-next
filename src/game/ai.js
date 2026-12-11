@@ -58,11 +58,11 @@ function redRedriveSide(a,beat,l){const R=g.rr,sc=s=>redDriveRoom(a,redDriveTo(s
 // Draws come from a KEYED stream: decSeed x matchup (decGame, +1 per reset('game')) x stream ('ball' | 'plan') x per-matchup event count.
 // Plan selection (planRandom), shots / rebounds (rebRandom, Math.random) and tie-breaks (redRandom) are other streams: extra draws there
 // cannot move a decision. Same seed + same ordered matchups = same draws; a new matchup never repeats the previous one's.
-let decSeed=0,decGame=0,decCount={ball:0,plan:0};function setDecSeed(s){decSeed=(s>>>0)||1;return decSeed;}
-function decNewGame(){decGame++;decCount={ball:0,plan:0};}
+let decSeed=0,decGame=0,decCount={ball:0,plan:0,pool:0};function setDecSeed(s){decSeed=(s>>>0)||1;return decSeed;}
+function decNewGame(){decGame++;decCount={ball:0,plan:0,pool:0};}
 const decMix=x=>{x=(x^(x>>>16))>>>0;x=Math.imul(x,0x7FEB352D)>>>0;x=(x^(x>>>15))>>>0;x=Math.imul(x,0x846CA68B)>>>0;return (x^(x>>>16))>>>0;};
 function decDraw(stream,idx){if(!decSeed)setDecSeed(Math.floor(Math.random()*4294967295));let x=decMix(decSeed);   // each key folded in through the full mixer
-  for(const k of [decGame,stream==='plan'?2:1,idx])x=decMix((x^Math.imul(k+1,0x9E3779B1))>>>0);return x/4294967296;}
+  for(const k of [decGame,stream==='plan'?2:stream==='pool'?3:1,idx])x=decMix((x^Math.imul(k+1,0x9E3779B1))>>>0);return x/4294967296;}
 function decPull(kind,i){const st=CFG.decPulls[kind];return st&&prOn()&&i>=0?clamp(1+CFG.decShootK*(PR(i,st)-50)/50,.25,3):1;}
 // cands: [{key, v, puller:{kind,i} | null, ...}] -> {opts (near-best, with p), pick, draw}. mode 'best' = deterministic best (comparison).
 function decSelect(cands,stream,idx){if(!cands.length)return {opts:[],pick:null,draw:null};const top=Math.max(...cands.map(c=>c.v)),near=cands.filter(c=>c.v>=top-CFG.decBand);

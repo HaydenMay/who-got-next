@@ -29,6 +29,7 @@ for(let i=0;i<3;i++){
 let oi=g.possession*3+i,off=g.p[oi],def=g.p[(1-g.possession)*3+i];if(off.off){if(g.possession===0&&g.rx)g.rx[3+i]=null;continue;}
 if(off!==a){const rs=roleSpot(oi),oc=g.possession===0&&(g.outlet&&g.outlet.i===oi?g.outlet:trapMate(oi)?g.trap.show:null)||null,pt=!oc&&!(g.possession===0&&g.trap&&g.trap.show)&&(g.possession===0||CFG.redPlans)&&CFG.gamePlans?planOffTarget(oi):null;if(oc){stepTo(off,oc.x,oc.y,CFG.outletSpeed*dt);if(!oc.arrived&&dist(off,oc)<1){oc.arrived=true;oc.arrivedAt=oc.t;}}else if(pt)stepTo(off,pt.x,pt.y,pt.speed*dt);else if(g.possession===1&&oi===wi&&!g.mustClear&&roleOf(oi)!=='stretch')stepTo(off,spot.x,spot.y,CFG.cornerCutSpeed*dt);else if(rs)stepTo(off,rs.x,rs.y,rs.speed*dt);else{let z=bases[i];stepTo(off,z.x,z.y-CFG.swayUp+CFG.swayAmp*Math.sin(g.think*CFG.swayRate+i*CFG.swayPhase+g.turn),CFG.offBallSpeed*dt);}}
 if(g.possession===1&&i===g.control)continue;
+const dPrev=g.scr||g.scrTail?{x:def.x,y:def.y}:null;
 if(g.possession===0&&g.rh&&g.rh.helper===3+i&&off!==a){if(g.rx)g.rx[3+i]=null;stepTo(def,g.rh.tx,g.rh.ty,CFG.denySpeed*dt);continue;}   // Red help: one defender in the lane
 if(off===a){let d=dist(h,off)||1,bx=(h.x-off.x)/d,by=(h.y-off.y)/d;if(g.possession===0&&g.obsV){const v=g.obsV,vs=Math.hypot(v.x,v.y);if(vs>CFG.driveMinSpeed){const mx=v.x/vs,my=v.y/vs;if(mx*bx+my*by>CFG.redShadeMinDot){const w=CFG.redShade;bx=bx*(1-w)+mx*w;by=by*(1-w)+my*w;const n=Math.hypot(bx,by)||1;bx/=n;by/=n;}}}stepTo(def,off.x+bx*CFG.onBallGap,off.y+by*CFG.onBallGap,(g.possession===1&&g.kicked&&oi===wi?CFG.aiCloseoutSpeed:CFG.onBallSpeed)*defSpeed((1-g.possession)*3+i)*dt);}
 else if(CFG.gamePlans&&planStay(off)){let d=dist(h,off)||1,sg=previewOffBall()?CFG.previewNoThreeGap:CFG.planNoThreeGap;stepTo(def,off.x+(h.x-off.x)*sg/d,off.y+(h.y-off.y)*sg/d,CFG.denySpeed*dt);}   // No Threes: stay home on the shooter
@@ -37,6 +38,7 @@ else if(dist(a,h)<CFG.nailRange&&Math.abs(off.x-a.x)<CFG.nailWidth&&(nailI>=0?i=
 else if(g.possession===0&&g.rx&&g.rx[3+i]&&g.rx[3+i].t>0){const r=g.rx[3+i];r.t-=dt;stepTo(def,r.x,r.y,CFG.denySpeed*dt);}   // Red reaction: still on his old deny line for a beat
 else if(CFG.offBallCushion){const s=offBallSpot(off,oi);stepTo(def,s.x,s.y,CFG.denySpeed*dt);}   // cushion by ball distance and danger
 else{let d=dist(h,off)||1;stepTo(def,off.x+(h.x-off.x)*CFG.denyGap/d,off.y+(h.y-off.y)*CFG.denyGap/d,CFG.denySpeed*dt);}
+if(dPrev)screenRoute((1-g.possession)*3+i,def,dPrev);
 }
 if(g.possession===0&&!g.pickedUp&&!g.shot&&redCutCheck(dt)){const d=g.p[g.carry+3];g.pickedUp=true;g.rCutHold=0;g.goFlash=0;g.cutFx={x:(a.x+d.x)/2,y:Math.min(a.y,d.y)-LAYOUT.cutFx.rise,t:CFG.cutFx};g.msg=TEXT.msg.blueCutOff;renderHud();}
 if(g.possession===0){const cr=g.p[g.carry+3];g.dLast={x:cr.x,y:cr.y};}

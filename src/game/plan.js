@@ -103,11 +103,11 @@ function planCutTick(dt,T=0,H=g,start=true){if(g.possession!==T){H.pc=null;H.pcC
 // man WAS for redReactTime, then tracks normally (denySpeed, as always). One beat per move; moves are already bounded per catch.
 function redReactStart(i){if(!(CFG.redReactTime>0))return;const m=g.p[i],d=dist(m,h)||1;(g.rx||(g.rx=[]))[i+3]={t:CFG.redReactTime,x:m.x+(h.x-m.x)*CFG.denyGap/d,y:m.y+(h.y-m.y)*CFG.denyGap/d};}
 // Target for a Blue off-ball AI teammate this frame (null = normal spacing). Outlet cut keeps priority (checked by the caller first).
-function planOffTarget(i){if(i>=3)return redPlanOffTarget(i);if(planOff('space')&&g.ps&&g.ps.i===i)return {x:g.ps.x,y:g.ps.y,speed:CFG.planSpaceSpeed};
+function planOffTarget(i){if(i>=3)return redPlanOffTarget(i);if(g.scr){const t=OFFBALL_POOL.screen.target(i,g);if(t)return t;}if(planOff('space')&&g.ps&&g.ps.i===i)return {x:g.ps.x,y:g.ps.y,speed:CFG.planSpaceSpeed};
   if(planOff('cut')&&g.pc&&g.pc.i===i){const c=g.pc;if(!c.arrived&&dist(g.p[i],c)<1){c.arrived=true;c.arrivedAt=c.t;}return {x:c.x,y:c.y,speed:c.kind==='show'?CFG.planShowSpeed:CFG.planCutSpeed};}return null;}
 function redPlanOffTarget(i){const H=g.rp;if(!redPlanOn()||!H)return null;if(H.ps&&H.ps.i===i)return {x:H.ps.x,y:H.ps.y,speed:CFG.planSpaceSpeed};
   if(H.pc&&H.pc.i===i){const c=H.pc;if(!c.arrived&&dist(g.p[i],c)<1){c.arrived=true;c.arrivedAt=c.t;}return {x:c.x,y:c.y,speed:c.kind==='show'?CFG.planShowSpeed:CFG.planCutSpeed};}return null;}
-function planTick(dt){if(!planOn())return;if(g.plan.offense==='space')planSpaceTick(dt);else if(g.ps)g.ps=null;if(g.plan.offense==='cut')planCutTick(dt);else if(g.pc)g.pc=null;if(redPlanOn())redPlanTick(dt);}
+function planTick(dt){if(!planOn())return;if(previewScreen()||g.scr)poolTick(dt,0,g);if(g.plan.offense==='space')planSpaceTick(dt);else if(g.ps)g.ps=null;if(g.plan.offense==='cut')planCutTick(dt);else if(g.pc)g.pc=null;if(redPlanOn())redPlanTick(dt);}
 // Red ball: the same actions on Red's own state (g.rp). Space: the lift on a drive that beats its man. Cut: direct cut, else a show.
 // Either plan: a show the handler asks for when his best pass is blocked (redPlanAngle), kept going and ended by the same rules.
 // Red Cut plan through the selector (CFG.redDecide). Legality = the existing gates; cut if any cut is legal, a show only when every cut is
@@ -136,3 +136,57 @@ function redPlanAngle(blocked,mv){const H=g.rp;if(!redPlanOn()||!H||H.pc||H.ps)r
 // him: tighter deny (planNoThreeGap), no weak-side help, no nail sag. The trade: less help at the rim and fewer bodies near the boards.
 const planPerim=o=>dist(o,h)>=arc-CFG.planPerimPad;
 const planStay=off=>g.possession===1?planDef('no-threes')&&planPerim(off):redPlanDef('no-threes')&&planPerim(off);   // Red: the same rule on Red's hidden plan
+
+// ---- Off-ball play pool. Named entries; one keyed 'pool' draw per possession picks an eligible entry or none (no fixed play every time).
+// Team-generic (T, H = the team's state holder: g for Blue); wired for Blue in the aim preview only (previewScreen) under the Space plan.
+// screen: an AI teammate (S) moves to a reachable, legal spot on the trailing defender's route, PLANTS (holds scrPlantTime), then the other
+// AI teammate (C) curls to a reachable passing angle on the ring whose lane is clear. Backs out to ordinary spacing on a pass/turnover, if
+// either becomes the handler, if S cannot plant in scrSetTime, or if C's defender gets ahead of him (covered). Never touches the human.
+const previewScreen=()=>typeof aimPassOn!=='undefined'&&aimPassOn&&CFG.screenPlay===true;
+function screenPlan(T,H){const a=g.p[g.carry],ids=planAtk(T).filter(k=>k!==g.carry&&!g.p[k].off),R0=arc+CFG.planSpaceRingPad,B=CFG.bodyRadius,SB=CFG.scrBody;let best=null,bs=-1e9;
+  for(const S of ids)for(const C of ids){if(S===C)continue;const s=g.p[S],c=g.p[C],di=planDefOf(C),dc=g.p[di];
+    for(const R of [R0,Math.max(R0,dist(c,h))])for(let k=0;k<=24;k++){const ang=Math.PI*k/24,P={x:h.x+Math.cos(ang)*R,y:h.y+Math.sin(ang)*R};if(P.x<BND.minX||P.x>BND.maxX||P.y>BND.maxY)continue;   // the ring, or his own depth
+      const cl=dist(c,P);if(cl>CFG.scrCutReach||cl<B*2||dist(P,a)<CFG.planSpacing)continue;
+      const dd=dist(dc,c)||1;if(((P.x-c.x)*(dc.x-c.x)+(P.y-c.y)*(dc.y-c.y))/(cl*dd)>CFG.scrAwayDot)continue;   // the cut leaves his defender, never runs into him
+      const L=dist(P,h)||1,Tt={x:P.x+(h.x-P.x)*CFG.denyGap/L,y:P.y+(h.y-P.y)*CFG.denyGap/L},td=dist(dc,Tt)||1;   // where his defender is headed
+      if((td+CFG.scrDetour)/CFG.denySpeed-cl/CFG.scrCutSpeed<CFG.scrEdgeTime)continue;   // even with the screen's detour he gets there first: no screen
+      if(td<CFG.scrGap+SB)continue;   // the screen sits on the near part of his route, short of where he is going
+      const X={x:dc.x+(Tt.x-dc.x)*CFG.scrGap/td,y:dc.y+(Tt.y-dc.y)*CFG.scrGap/td};
+      if(X.x<BND.minX||X.x>BND.maxX||X.y<BND.minY||X.y>BND.maxY||dist(s,X)>CFG.scrReach||dist(X,P)<CFG.planSpacing*.6)continue;
+      if(g.p.some((o,j)=>j!==S&&j!==di&&!o.off&&dist(o,X)<B*2))continue;   // legal: no one standing there
+      if(segDist(X,c,P,0)<SB)continue;   // the cutter's own path clears the screener
+      let lane=1e9;for(let j=planDefIdx(T);j<planDefIdx(T)+3;j++)if(j!==di&&!g.p[j].off)lane=Math.min(lane,segDist(g.p[j],a,P,CFG.laneSkip));if(lane<CFG.planSpaceLane)continue;
+      const v=Math.min(lane,80)/100-(dist(s,X)+cl)/200;if(v>bs){bs=v;best={S,C,d:di,x:X.x,y:X.y,px:P.x,py:P.y};}}}
+  return best;}
+const OFFBALL_POOL=Object.freeze({
+  screen:{weight:()=>CFG.scrWeight,
+    eligible:(T,H)=>T===0&&previewScreen()&&planOff('space')&&g.control===g.carry&&!g.passFirst&&!g.mustClear&&!g.pickedUp&&!g.shot&&!g.outlet&&!(g.trap&&g.trap.show)&&!H.ps&&g.clock>=CFG.scrMinClock,
+    plan:screenPlan,
+    start:(T,H,p)=>{H.scr={...p,carry:g.carry,phase:'set',t:0};},
+    tick:screenTick,
+    target:(i,H)=>{const c=H.scr;if(!c)return null;if(i===c.S)return {x:c.x,y:c.y,speed:CFG.scrSpeed};if(i===c.C&&c.phase==='cut')return {x:c.px,y:c.py,speed:CFG.scrCutSpeed};return null;}},
+});
+function screenEnd(H,why){H.scrLast={...H.scr,why};if(H.scr.phase!=='set')H.scrTail={S:H.scr.S,d:H.scr.d,t:CFG.scrTail};H.scr=null;}   // tail: the same pair keeps the bounded route a moment longer (no walking through as both reset)
+function screenTick(dt,T,H){const c=H.scr;if(!c)return;
+  if(g.possession!==T)return screenEnd(H,'turnover');if(g.flight||g.shot)return screenEnd(H,g.flight&&g.flight.kind==='pass'?'pass':'shot');
+  if(g.carry!==c.carry||g.carry===c.S||g.carry===c.C)return screenEnd(H,'handler');if(g.outlet||(g.trap&&g.trap.show)||H.ps||g.pickedUp)return screenEnd(H,'urgent');
+  c.t+=dt;const s=g.p[c.S],cu=g.p[c.C],dc=g.p[c.d],P={x:c.px,y:c.py};
+  // covered: his defender would reach his deny spot at the angle before the cutter gets there (the screen's detour counts only while it is in his way)
+  const L=dist(P,h)||1,Tt={x:P.x+(h.x-P.x)*CFG.denyGap/L,y:P.y+(h.y-P.y)*CFG.denyGap/L},covered=()=>(dist(dc,Tt)+(segDist(s,dc,Tt,0)<CFG.scrBody?CFG.scrDetour:0))/CFG.denySpeed<dist(cu,P)/CFG.scrCutSpeed-CFG.scrCoverSlack;
+  if(c.phase==='set'){if(dist(s,c)<1){c.phase='plant';c.t=0;}else if(c.t>CFG.scrSetTime)screenEnd(H,'no plant');return;}
+  if(c.phase==='plant'){if(c.t<CFG.scrPlantTime)return;if(covered())return screenEnd(H,'covered');c.phase='cut';c.t=0;return;}
+  if(!c.arrived&&covered())return screenEnd(H,'covered');
+  if(!c.arrived&&dist(cu,P)<1){c.arrived=true;c.at=c.t;}if(c.t>CFG.scrCutTime||(c.arrived&&c.t>c.at+CFG.scrHold))screenEnd(H,'done');}
+// One decision per possession (keyed by g.turn): wait until an entry is eligible with a viable plan, then one 'pool' draw among those and none.
+function poolTick(dt,T=0,H=g){if(H.scrTail){H.scrTail.t-=dt;if(H.scrTail.t<=0||g.possession!==T)H.scrTail=null;}if(H.scr)return OFFBALL_POOL.screen.tick(dt,T,H);if(g.possession!==T||g.flight||H.poolTurn===g.turn)return;
+  const opts=[];for(const [id,e] of Object.entries(OFFBALL_POOL)){if(!e.eligible(T,H))continue;const p=e.plan(T,H);if(p)opts.push({id,e,p,w:e.weight()});}
+  if(!opts.length)return;H.poolTurn=g.turn;const all=[...opts,{id:'none',w:CFG.scrNoneWeight}],tot=all.reduce((t,o)=>t+o.w,0),u=decDraw('pool',++decCount.pool);
+  let acc=0,pick=all[all.length-1];for(const o of all){acc+=o.w/tot;if(u<acc){pick=o;break;}}H.poolPick={turn:g.turn,id:pick.id,u};if(pick.e)pick.e.start(T,H,pick.p);}
+// Trailing defender only: if his step this frame would pass through the planted screener, the same-length step goes around him instead.
+function screenRoute(di,def,prev){const c=g.possession!==0?null:g.scr&&g.scr.phase!=='set'?g.scr:g.scrTail;if(!c||c.d!==di)return;const s=g.p[c.S],R=CFG.scrBody,mx=def.x-prev.x,my=def.y-prev.y,len=Math.hypot(mx,my);
+  if(!len||segDist(s,prev,def,0)>=R)return;const vx=prev.x-s.x,vy=prev.y-s.y,d=Math.hypot(vx,vy)||1,th=Math.atan2(vy,vx);
+  if(d-R<len){const rr=Math.max(d,R),ts=(-Math.sin(th)*mx+Math.cos(th)*my)>=0?1:-1,de=ts*len/rr;   // at the body: an arc (chord <= his step), never inside
+    def.x=s.x+Math.cos(th+de)*rr;def.y=s.y+Math.sin(th+de)*rr;}
+  else{const al=Math.acos(R/d),pick=[th+al,th-al].map(t=>({x:s.x+Math.cos(t)*R,y:s.y+Math.sin(t)*R})).sort((p,q)=>((q.x-prev.x)*mx+(q.y-prev.y)*my)/(Math.hypot(q.x-prev.x,q.y-prev.y)||1)-((p.x-prev.x)*mx+(p.y-prev.y)*my)/(Math.hypot(p.x-prev.x,p.y-prev.y)||1))[0];
+    def.x=prev.x;def.y=prev.y;stepTo(def,pick.x,pick.y,len);}   // toward the tangent point on the side he was heading: a straight line that never enters
+  if(c===g.scr)c.routed=(c.routed||0)+1;}
