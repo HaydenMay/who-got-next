@@ -62,36 +62,70 @@ function circuitAfterGame(){if(!CIRCUIT.gameOver(g.score))return false;const r=C
 
 const cEl=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
 const cBtn=(text,fn,cls)=>{const b=cEl('button',cls,text);b.type='button';bindTap(b,fn);return b;};
-function statRows(p,vs){const box=cEl('div','circuit-stats');Object.entries(CT.stat).forEach(([k,name])=>{const v=p.ratings&&p.ratings[k],o=vs&&vs.ratings&&vs.ratings[k];
-  const line=cEl('div','circuit-stat');line.appendChild(cEl('span','',name));const num=cEl('strong','',Number.isFinite(v)?String(v):'—');
-  if(vs&&Number.isFinite(v)&&Number.isFinite(o)){num.dataset.diff=v>o?'better':v<o?'worse':'same';num.textContent+=v>o?' ▲':v<o?' ▼':' =';}
-  line.appendChild(num);box.appendChild(line);});return box;}
-function playerCard(p,{onTap,vs,tag}={}){const card=onTap?cEl('button','circuit-card'):cEl('div','circuit-card');if(onTap){card.type='button';bindTap(card,onTap);}
-  if(tag)card.appendChild(cEl('small','circuit-tag',tag));
-  card.appendChild(cEl('div','circuit-name',rosterLabel(p)));
-  card.appendChild(statRows(p,vs));return card;}
-// Values in the last column describe the recruit minus the current teammate.
-function comparisonRows(current,recruit){return Object.entries(CT.stat).map(([key,name])=>{const old=current.ratings&&current.ratings[key],incoming=recruit.ratings&&recruit.ratings[key];return {name,old:Number.isFinite(old)?old:null,incoming:Number.isFinite(incoming)?incoming:null,delta:Number.isFinite(old)&&Number.isFinite(incoming)?incoming-old:null};});}
-function comparisonCard(player,label,kind){const box=cEl('div','swap-person '+kind);box.appendChild(cEl('div','swap-label',label));box.appendChild(cEl('div','swap-name',rosterLabel(player)));return box;}
-function comparisonTable(current,recruit){const table=cEl('table','swap-table'),head=cEl('thead'),hr=cEl('tr');['Rating','Current','Recruit','Change'].forEach(t=>{const th=cEl('th','',t);th.scope='col';hr.appendChild(th);});head.appendChild(hr);table.appendChild(head);const body=cEl('tbody');
-  comparisonRows(current,recruit).forEach(({name,old,incoming,delta})=>{const row=cEl('tr'),th=cEl('th','',name);th.scope='row';row.appendChild(th);row.appendChild(cEl('td','',old===null?'—':String(old)));row.appendChild(cEl('td','',incoming===null?'—':String(incoming)));const change=cEl('td','',delta===null?'—':delta>0?'+'+delta:String(delta));change.dataset.diff=delta===null?'same':delta>0?'better':delta<0?'worse':'same';row.appendChild(change);body.appendChild(row);});table.appendChild(body);return table;}
+function playerCard(p){const card=cEl('div','circuit-card');card.appendChild(cEl('div','circuit-name',rosterLabel(p)));
+  const stats=cEl('div','circuit-stats');comparisonRows(p).forEach(({name,old})=>{const line=cEl('div','circuit-stat');line.appendChild(cEl('span','',name));line.appendChild(cEl('strong','',old===null?'—':String(old)));stats.appendChild(line);});card.appendChild(stats);return card;}
+const rating=(p,key)=>p?.ratings?.[key];
+// Changes are always recruit minus current, never the reverse.
+function comparisonRows(current,recruit){return Object.entries(CT.stat).map(([key,name])=>{const old=rating(current,key),incoming=rating(recruit,key);return {name,old:Number.isFinite(old)?old:null,incoming:Number.isFinite(incoming)?incoming:null,delta:Number.isFinite(old)&&Number.isFinite(incoming)?incoming-old:null};});}
+const validRecruitIndex=i=>Number.isInteger(i)&&i>=0&&i<3;
+function recruitGrid(players,key,pick,offer){
+  const grid=cEl('div','recruit-grid');const chosen=key==='slot'&&validRecruitIndex(pick.recruit)?CIRCUIT.beaten().players[pick.recruit]:null;
+  players.forEach((player,i)=>{
+    const card=cEl('button','recruit-card');card.type='button';card.dataset.selection=key+i;card.setAttribute('aria-pressed',String(pick[key]===i));
+    card.appendChild(cEl('span','recruit-name',rosterLabel(player)));
+    comparisonRows(player,chosen).forEach(({name,old,delta})=>{
+      const line=cEl('span','recruit-rating');line.appendChild(cEl('span','recruit-stat-label',name));
+      const values=cEl('span','recruit-values');values.appendChild(cEl('strong','',old===null?'—':String(old)));
+      if(chosen){const change=cEl('span','recruit-delta',delta===null?'—':delta>0?'+'+delta:String(delta));
+        change.dataset.diff=delta===null||delta===0?'same':delta>0?'better':'worse';
+        change.setAttribute('aria-label',delta===null?'Change unavailable':'Change '+change.textContent);values.appendChild(change);}
+      line.appendChild(values);card.appendChild(line);
+    });
+    bindTap(card,()=>{if(circuitView!=='offer'||CIRCUIT.run.offer!==offer)return;
+      circuitPick={...pick,[key]:i};renderCircuit();
+      const selected=circuitBody.querySelector?.('[data-selection="'+key+i+'"]');selected?.focus({preventScroll:true});
+    });
+    grid.appendChild(card);
+  });
+  return grid;
+}
 function renderCircuit(){
   if(!circuitBody||!circuitBody.appendChild)return;circuitBody.textContent='';
   const r=CIRCUIT.run,add=x=>circuitBody.appendChild(x),h=t=>add(cEl('h2','circuit-head',t)),p=t=>add(cEl('p','circuit-text',t)),row=(...b)=>{const d=cEl('div','circuit-actions');b.forEach(x=>d.appendChild(x));add(d);};
   const last=r.last;
+  circuitEl.classList.toggle('circuit-offer-view',circuitView==='offer'||circuitView==='confirm-keep');
   if(circuitView==='scout'){const f=CIRCUIT.final();h(CT.title);p(CT.rules(CIRCUIT.games,CFG.winScore));
     add(cEl('h3','circuit-sub',CT.scout+' · '+f.name));const list=cEl('div','circuit-list');f.players.forEach(x=>list.appendChild(playerCard(x)));add(list);
     row(cBtn(CT.start,()=>{CIRCUIT.start();circuitPregame();}),cBtn(CT.back,()=>{hideCircuit();circuitPregame();},'secondary'));}
-  else if(circuitView==='offer'){h(CT.won(last.s0,last.s1,last.opp,r.wins,CIRCUIT.games));p(CT.nextUp);
-    row(cBtn(CT.keep,()=>{if(CIRCUIT.keep())circuitPregame();}),cBtn(CT.recruit,()=>showCircuit('recruit'),'secondary'));}
-  else if(circuitView==='recruit'){const b=CIRCUIT.beaten();h(CT.pickRecruit(b.name));const list=cEl('div','circuit-list');
-    b.players.forEach((x,k)=>list.appendChild(playerCard(x,{onTap:()=>showCircuit('replace',{recruit:k})})));add(list);row(cBtn(CT.back,()=>showCircuit('offer'),'secondary'));}
-  else if(circuitView==='replace'){const inP=CIRCUIT.beaten().players[circuitPick.recruit];h(CT.pickReplace);add(playerCard(inP,{tag:CT.in}));const list=cEl('div','circuit-list');
-    r.team.forEach((x,k)=>list.appendChild(playerCard(x,{onTap:()=>showCircuit('compare',{recruit:circuitPick.recruit,slot:k})})));add(list);
-    row(cBtn(CT.back,()=>showCircuit('recruit'),'secondary'));}
-  else if(circuitView==='compare'){const {recruit,slot}=circuitPick,inP=CIRCUIT.beaten().players[recruit],outP=r.team[slot];h(CT.compare);
-    const pair=cEl('div','swap-pair');pair.appendChild(comparisonCard(outP,'CURRENT · OUT','out'));pair.appendChild(cEl('div','swap-arrow','→'));pair.appendChild(comparisonCard(inP,'RECRUIT · IN','in'));add(pair);add(comparisonTable(outP,inP));
-    row(cBtn(CT.confirm,()=>{if(CIRCUIT.swap(recruit,slot))circuitPregame();}),cBtn(CT.back,()=>showCircuit('replace',{recruit}),'secondary'));}
+  else if(circuitView==='offer'&&CIRCUIT.canSwap()){
+    const beaten=CIRCUIT.beaten(),offer=r.offer,pick=circuitPick||{recruit:null,slot:null};
+    h(CT.compareTitle);p(CT.won(last.s0,last.s1,last.opp,r.wins,CIRCUIT.games));
+    add(cEl('h3','recruit-heading',CT.recruits));add(recruitGrid(beaten.players,'recruit',pick,offer));
+    add(cEl('h3','recruit-heading',validRecruitIndex(pick.recruit)?CT.teamCompare:CT.team));add(recruitGrid(r.team,'slot',pick,offer));
+    const ready=validRecruitIndex(pick.recruit)&&validRecruitIndex(pick.slot);
+    const recruit=cBtn(CT.recruit,()=>{if(ready&&circuitView==='offer'&&r.offer===offer&&CIRCUIT.swap(pick.recruit,pick.slot))circuitPregame();});
+    recruit.disabled=!ready;
+    const nobody=cBtn(CT.nobody,()=>{if(circuitView==='offer'&&r.offer===offer)showCircuit('confirm-keep',pick);},'secondary');
+    nobody.id='recruitNobody';row(recruit,nobody);
+  }
+  else if(circuitView==='confirm-keep'&&CIRCUIT.canSwap()){
+    const offer=r.offer,pick=circuitPick;
+    const panel=cEl('div','recruit-confirm');panel.setAttribute('role','alertdialog');panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-labelledby','recruitKeepTitle');panel.setAttribute('aria-describedby','recruitKeepWarning');
+    const heading=cEl('h2','circuit-head',CT.keepTitle), warning=cEl('p','circuit-text',CT.keepWarning);
+    heading.id='recruitKeepTitle';warning.id='recruitKeepWarning';panel.appendChild(heading);panel.appendChild(warning);
+    const actions=cEl('div','circuit-actions');
+    actions.appendChild(cBtn(CT.keepYes,()=>{if(circuitView==='confirm-keep'&&r.offer===offer&&CIRCUIT.keep())circuitPregame();}));
+    actions.appendChild(cBtn(CT.keepNo,()=>{if(circuitView!=='confirm-keep'||r.offer!==offer)return;
+        showCircuit('offer',pick);circuitBody.querySelector?.('#recruitNobody')?.focus({preventScroll:true});},'secondary'));
+    panel.appendChild(actions);add(panel);
+    panel.addEventListener('keydown',e=>{const [yes,no]=actions.children;
+      if(e.key==='Escape'){e.preventDefault();no.click();}
+      else if(e.key==='Tab'&&(e.shiftKey?document.activeElement!==no:document.activeElement===no)){
+        e.preventDefault();(e.shiftKey?no:yes).focus({preventScroll:true});
+      }
+    });
+  }
   else if(circuitView==='lost'||circuitView==='cleared'){h(circuitView==='lost'?CT.lost(last.s0,last.s1,last.opp,last.game):CT.cleared(CIRCUIT.games));
     row(cBtn(CT.again,()=>{CIRCUIT.start();circuitPregame();}),cBtn(CT.quick,leaveCircuit,'secondary'));}
 }
