@@ -81,6 +81,8 @@ shooting:{
 // ---------------------------------------------------------------- movement + input
 movement:{
   stickMaxSpeed:   n(165, 'px/s',20,600,  'Full-tilt stick speed for the controlled player.'),
+  catchRampStart:  n(.6,  'frac',0,1,     'Aim-pass preview only: a Blue receiver starts at this share of his requested speed right after the catch.'),
+  catchRampTime:   n(.15, 's',.01,1,      'Aim-pass preview only: ...and eases (linearly) to full speed over this long from the catch.'),
   stickCurve:      n(1.6, 'x',.5,4,       'Stick response curve; >1 = finer control near center.'),
   stickRadius:     n(46,  'css px',10,150,'Thumb travel for full deflection.'),
   stickDead:       n(7,   'css px',0,40,  'Dead zone. Must be < stickRadius.'),

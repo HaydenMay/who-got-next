@@ -15,6 +15,9 @@ function handoffAimStick(nextControl){
   if(aimPassOn&&!PAUSED&&ptr&&!ptr.dead&&ptr.kind==='stick'&&ptr.poss===0&&g.stick&&
      !stickStale(ptr)&&g.control===g.carry)ptr.ctrl=nextControl;
 }
+// Aim preview only: a completed Blue pass (the mandatory first pass included) starts the receiver at catchRampStart of the requested speed,
+// easing to full over catchRampTime. The clock starts at the catch and runs whether or not he moves (waiting leaves no late ramp).
+function startCatchRamp(i){if(aimPassOn)g.catchRamp={i,t:0};}
 const directPassReady=()=>!PAUSED&&live()&&g.mode==='game'&&g.possession===0&&
   !g.flight&&!g.shot&&g.carry===g.control&&!!g.p[g.carry]&&!g.p[g.carry].off;
 const directPassTargets=()=>[0,1,2].filter(i=>i!==g.carry);
