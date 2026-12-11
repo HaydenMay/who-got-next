@@ -27,8 +27,9 @@ function aimedPassTarget(){
   if(!directPassReady())return null;
   // Use raw intent, not actual velocity: the check and a stopped dribble still allow aiming.
   const v=ptr&&!ptr.dead&&g.stick?g.stick:keyVec();
-  if(!v)return null;
-  const m=Math.hypot(v.dx,v.dy);if(m<=CFG.stickDead)return null;
+  const m=v?Math.hypot(v.dx,v.dy):0;
+  // Neutral stick, or nobody inside the aim cone: the nearest eligible teammate (lower roster slot on a tie). Positive aim always wins.
+  if(m<=CFG.stickDead)return nearestPassTarget();
   const p=g.p[g.carry],minAlign=Math.cos(Math.PI*48/180);
   let best=null,align=minAlign,distance=Infinity;
   for(const i of directPassTargets()){
@@ -37,6 +38,11 @@ function aimedPassTarget(){
     const dot=(dx*v.dx+dy*v.dy)/(d*m);
     if(dot>align||(best!==null&&dot===align&&d<distance)){best=i;align=dot;distance=d;}
   }
+  return best??nearestPassTarget();
+}
+function nearestPassTarget(){
+  const p=g.p[g.carry];let best=null,distance=Infinity;
+  for(const i of directPassTargets()){const q=g.p[i];if(q.off)continue;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<distance){best=i;distance=d;}}   // strict <: slot order breaks ties
   return best;
 }
 function tryDirectPass(i,from){

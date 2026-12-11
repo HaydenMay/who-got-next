@@ -56,22 +56,21 @@ const aimCourt=()=>{
   return G;
 };
 const aimIn=(G,dx,dy)=>G.run(`ptr={dead:false};g.stick={dx:${dx},dy:${dy}};syncPassButtons()`);
-test('one button selects the best aligned teammate and never auto-passes with no aim',()=>{
-  const G=aimCourt();
-  assert.equal(G.el['#passAim']?.textContent,'Pass');
-  assert.equal(G.el['#passAim'].disabled,true);
-  tap(G,'Aim');assert.equal(G.run('g.flight'),null);
-  aimIn(G,0,-48);assert.equal(G.el['#passAim'].disabled,true);
-  aimIn(G,-49,-5);assert.equal(G.el['#passAim'].textContent,'Pass #3');
-  aimIn(G,50,3);assert.equal(G.el['#passAim'].textContent,'Pass #11');
-  tap(G,'Aim');assert.equal(G.run('g.flight.to'),2);
-  assert.equal(G.run('g.passFirst'),true);
+test('one button: positive aim wins over distance; neutral or no one in the cone falls back to the nearest; never auto-passes',()=>{
+  const G=aimCourt();   // #3 (slot 1) and #11 (slot 2) are both 95 px from the carrier
+  assert.equal(G.el['#passAim']?.textContent,'Pass #3','neutral: nearest, tie -> lower roster slot');assert.equal(G.el['#passAim'].disabled,false);
+  aimIn(G,0,-48);assert.equal(G.el['#passAim'].textContent,'Pass #3','nobody in the cone: nearest');
+  G.run('g.p[2].x=380;syncPassButtons()');aimIn(G,50,3);assert.equal(G.el['#passAim'].textContent,'Pass #11','aimed at the farther man: aim wins');
+  tap(G,'Aim');assert.equal(G.run('g.flight.to'),2);assert.equal(G.run('g.passFirst'),true,'check-ball gate unchanged');
+  const N=aimCourt();N.run('g.p[1].x=60;syncPassButtons()');assert.equal(N.el['#passAim'].textContent,'Pass #11','neutral: the nearer man (#11 at 95 px vs #3 at 145)');
+  tap(N,'Aim');assert.equal(N.run('g.flight.to'),2,'the tap passes to the cued man');
+  const W=aimCourt();for(let k=0;k<30;k++)W.run('update(1/60);syncPassButtons()');assert.equal(W.run('g.flight'),null,'a cue alone never passes');
 });
-test('a trapped ball handler can use raw stick aim without moving, including neutral/no receiver',()=>{
+test('a trapped ball handler can use raw stick aim without moving; neutral or no receiver in the cone falls back to the nearest eligible',()=>{
   const G=aimCourt();G.run("g.passFirst=false;g.pickedUp=true;g.drv=null;g.p[2].off=true");
-  aimIn(G,40,0);assert.equal(G.el['#passAim']?.disabled,true);
-  aimIn(G,-40,0);assert.equal(G.el['#passAim']?.textContent,'Pass #3');
-  tap(G,'Aim');assert.equal(G.run('g.flight.to'),1);
+  aimIn(G,40,0);assert.equal(G.el['#passAim']?.textContent,'Pass #3','#11 is off: nobody aimed, nearest eligible');
+  aimIn(G,0,0);assert.equal(G.el['#passAim']?.textContent,'Pass #3','neutral while trapped');
+  const x=G.run('g.p[0].x');tap(G,'Aim');assert.equal(G.run('g.flight.to'),1);assert.equal(G.run('g.p[0].x'),x,'no movement while trapped');
 });
 test('the right-thumb tap keeps the target visible at press, not a new target after aim release',()=>{
   const G=aimCourt();aimIn(G,-46,0);
@@ -122,4 +121,12 @@ test('normal game and two-button comparison keep their original stick reset',()=
     const G=game(preview);holdLeft(G);G.run('pass(1)');catchAtPassOrigin(G);
     assert.equal(G.run('g.stick'),null);
   }
+});
+test('neutral fallback: snapshot on button-down, stale touches never pass, other modes unchanged',()=>{
+  const G=aimCourt();action(G,'Aim','pointerdown');G.run('g.p[2].x=230;syncPassButtons()');   // #11 becomes nearer after the press
+  assert.equal(G.el['#passAim'].textContent,'Pass #3','the cue keeps the pressed target');action(G,'Aim','pointerup');assert.equal(G.run('g.flight.to'),1,'passes to the snapshot, not the new nearest');
+  const S=aimCourt();action(S,'Aim','pointerdown');S.run('g.deadTurn++');action(S,'Aim','pointerup');assert.equal(S.run('g.flight'),null,'stale touch');
+  const T=aimCourt();action(T,'Aim','pointerdown');T.run('g.turn++');action(T,'Aim','pointerup');assert.equal(T.run('g.flight'),null,'new possession turn');
+  const two=game(true);assert.equal(two.el['#passAim'].hidden,true);assert.equal(two.el['#passToA'].textContent,'#3');
+  const def=game(false);def.run('pick(2)');assert.equal(def.run('g.flight'),null,'default: first tap only selects');
 });
