@@ -172,3 +172,14 @@ button{padding:8px}
   #matchup.faceoff-view .plan-row{padding:0 4px;gap:2px}
   #matchup.faceoff-view .plan-detail{font-size:11px;line-height:1.1;margin:0 2px 2px}
 }
+
+/* Review-only passing controls. Reserve the same footer row so the court never jumps. */
+#passButtons:not([hidden]){display:flex;gap:4px}
+#passButtons.pass-unavailable{visibility:hidden;pointer-events:none}
+#passButtons button{width:44px;min-width:44px;min-height:46px;padding:0;font-size:14px}
+#passButtons button:focus-visible{outline:2px solid #fff6bd;outline-offset:1px}
+main.pass-buttons-preview>footer{flex-wrap:nowrap;gap:6px}
+main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
+@media(orientation:landscape) and (max-height:600px){
+  main.pass-buttons-preview>footer{max-width:none;right:max(8px,env(safe-area-inset-right))}
+}

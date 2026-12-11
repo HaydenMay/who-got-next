@@ -7,13 +7,14 @@ const fs=require('fs'),vm=require('vm');
 const rect={left:0,top:0,right:410,bottom:400,width:410,height:400};
 function recorder(log){const state={};return new Proxy(state,{get:(t,k)=>k in t?t[k]:(...a)=>{log.push([k,...a.map(v=>typeof v==='number'?+v.toFixed(6):v)]);},
   set:(t,k,v)=>{t[k]=v;log.push(['='+String(k),v]);return true;}});}
-function load(file,{preset,overrides}={}){
-  const log=[],E=()=>{const L={};return {L,style:{setProperty(){}},classList:{toggle(){},add(){},remove(){}},addEventListener(t,f){(L[t]??=[]).push(f);},setPointerCapture(){},
+function load(file,{preset,overrides,search}={}){
+  const log=[],E=()=>{const L={};return {L,style:{setProperty(){}},classList:{toggle(){},add(){},remove(){}},addEventListener(t,f){(L[t]??=[]).push(f);},setPointerCapture(){},setAttribute(){},
     closest:()=>null,getBoundingClientRect:()=>rect,getContext:()=>recorder(log),textContent:'',innerHTML:'',disabled:false};};
   const el={},clock={now:0},q=x=>el[x]||(el[x]=E());
   const ctx=vm.createContext({document:{querySelector:q,getElementById:x=>q('#'+x),documentElement:E(),createElement:E,title:''},
     addEventListener(){},requestAnimationFrame(){},innerWidth:410,innerHeight:800,performance:{now:()=>clock.now},
     localStorage:{getItem:()=>'1',setItem(){}},WGN_PRESET:preset,WGN_OVERRIDES:overrides});
+  if(search!==undefined)Object.assign(ctx,{location:{search,hash:''},URLSearchParams});
   const src=fs.readFileSync(file,'utf8').split('<script>')[1].split('</script>')[0];
   vm.runInContext(src,ctx,{filename:file});const run=s=>vm.runInContext(s,ctx);run('closeMenu()');run('sb.setPointerCapture=()=>{}');
   let T=1000;const ev=(type,x,y,id=1,target)=>{T+=40;(el.main.L[type]||[]).forEach(f=>f({isPrimary:id===1,pointerId:id,clientX:x,clientY:y,timeStamp:T,target:target||el.main,cancelable:true,preventDefault(){}}));};

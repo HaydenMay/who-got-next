@@ -2,7 +2,7 @@
 <link rel=stylesheet href="src/styles.css">
 <!-- Dev entry: open this file directly (no server needed). `npm run build` inlines everything below into dist/who-got-next.html. -->
 <!-- Text is filled from src/config/text.js at boot; colors come from src/config/colors.js. -->
-<main><header><h1><span id=gameName></span><small id=rules></small></h1><div class=hr><div id=score aria-live=polite></div><button id=menuBtn></button></div></header><div id=stage><canvas id=court width=410 height=400></canvas><span id=carrierId hidden aria-hidden=true></span></div><div id=note aria-live=polite></div><footer><button id=shoot disabled></button></footer><p id=tip></p></main>
+<main><header><h1><span id=gameName></span><small id=rules></small></h1><div class=hr><div id=score aria-live=polite></div><button id=menuBtn></button></div></header><div id=stage><canvas id=court width=410 height=400></canvas><span id=carrierId hidden aria-hidden=true></span></div><div id=note aria-live=polite></div><footer><div id=passButtons hidden role=group aria-label="Pass to teammate"><button id=passToA type=button class=secondary disabled></button><button id=passToB type=button class=secondary disabled></button></div><button id=shoot disabled></button></footer><p id=tip></p></main>
 <section id=matchup role=dialog aria-modal=true aria-labelledby=matchupTitle>
   <div class=matchup-inner>
     <header class=matchup-header><h1 id=matchupTitle>WHO GOT NEXT</h1><p>3v3 MATCHUP</p></header>
@@ -49,6 +49,7 @@
 <script src="src/ui/theme.js"></script>
 <script src="src/ui/hud.js"></script>
 <script src="src/input/input.js"></script>
+<script src="src/input/pass-buttons.js"></script>
 <script src="src/ui/menu.js"></script>
 <script src="src/ui/circuit.js"></script>
 <script src="src/main.js"></script>
