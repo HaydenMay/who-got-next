@@ -22,11 +22,13 @@ function aiShotRead(i){const p=g.p[i],rs=prOn()?curveAt(CFG.aiRangeCurve,PR(i,'t
 // no read of the passer's selection). Pure function of the frame: no state, so no per-frame role switching.
 function offBallSpot(m,oi){const b=g.p[g.carry],rd=dist(m,h)||1,rx=(h.x-m.x)/rd,ry=(h.y-m.y)/rd;
   const bd=dist(m,b)||1,bx=(b.x-m.x)/bd,by=(b.y-m.y)/bd,w=CFG.cushionBallBias;let ux=rx*(1-w)+bx*w,uy=ry*(1-w)+by*w;const n=Math.hypot(ux,uy)||1;ux/=n;uy/=n;
+  const pv=previewOffBall();   // aim-pass preview: a wider base gap and a smaller shooter cut (see previewDenyGap / previewShooterCut)
   let safe=clamp((rd-CFG.cushionDangerIn)/Math.max(1,CFG.cushionDangerOut-CFG.cushionDangerIn),0,1);
-  const mr=aiShotRead(oi).makeRange,sh=clamp((rd-arc+CFG.cushionBlend)/CFG.cushionBlend,0,1)*clamp((mr-rd)/CFG.cushionBlend,0,1);
-  safe*=1-CFG.cushionShooterCut*sh;   // a spot-up threat in his range: stay closer (blended over cushionBlend px at the arc and range edges)
   safe*=1-clamp((rd-dist(b,h))/Math.max(1,CFG.cushionInsideFade),0,1);   // ball deeper than his man: deny the kick-out, don't sit in its lane
-  const gap=CFG.denyGap+safe*Math.min(CFG.cushionMax-CFG.denyGap,Math.max(0,bd-CFG.cushionNear)*CFG.cushionPerPx);
+  const base=pv?CFG.denyGap+safe*(CFG.previewDenyGap-CFG.denyGap):CFG.denyGap;   // the wider base fades back to denyGap near the rim / ball inside
+  const mr=aiShotRead(oi).makeRange,sh=clamp((rd-arc+CFG.cushionBlend)/CFG.cushionBlend,0,1)*clamp((mr-rd)/CFG.cushionBlend,0,1);
+  safe*=1-(pv?CFG.previewShooterCut:CFG.cushionShooterCut)*sh;   // a spot-up threat in his range: stay closer (blended over cushionBlend px at the arc and range edges)
+  const gap=base+safe*Math.max(0,Math.min(CFG.cushionMax-base,Math.max(0,bd-CFG.cushionNear)*CFG.cushionPerPx));
   return {x:m.x+ux*gap,y:m.y+uy*gap};}
 // Off-ball spot for a Red role (offense only, not while clearing). null = default behavior.
 function roleSpot(i){const r=i>=3?roleOf(i):null;if(!r||g.mustClear)return null;const p=g.p[i];   // Red AI only: your Blue teammates keep their normal spots (stable tap/pass targets)

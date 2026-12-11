@@ -17,6 +17,9 @@ function handoffAimStick(nextControl){
 }
 // Aim preview only: a completed Blue pass (the mandatory first pass included) starts the receiver at catchRampStart of the requested speed,
 // easing to full over catchRampTime. The clock starts at the catch and runs whether or not he moves (waiting leaves no late ramp).
+// Aim preview only: AI off-ball defenders (both teams) give a modest visible cushion (previewDenyGap, previewShooterCut, previewNoThreeGap).
+// Movement stays bounded (denySpeed off ball; on the catch the normal on-ball defense closes at onBallSpeed).
+const previewOffBall=()=>aimPassOn&&CFG.offBallCushion;
 function startCatchRamp(i){if(aimPassOn)g.catchRamp={i,t:0};}
 const directPassReady=()=>!PAUSED&&live()&&g.mode==='game'&&g.possession===0&&
   !g.flight&&!g.shot&&g.carry===g.control&&!!g.p[g.carry]&&!g.p[g.carry].off;
