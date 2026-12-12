@@ -77,13 +77,6 @@ test('one registry entry tagged for Space and Cut to the Rim; matching a tag mak
   const C=live({plan:'cut'});assert.equal(C.run('OFFBALL_POOL.screen.eligible(0,g)||!!g.scr||g.poolTurn===g.turn'),true,'eligible under Cut to the Rim');
   const N=load(DIST,{preset:'player-roles',search:'?passButtons=aim',overrides:{defense:{gamePlans:false}}});N.run("reset('game');lineup(0);g.ready=0;g.passFirst=false");assert.equal(N.run('OFFBALL_POOL.screen.eligible(0,g)'),false,'plans off');});
 
-test('the same screen reads differently: Space pops to the wing, Cut to the Rim curls toward the basket (both legal)',()=>{
-  const route=plan=>{const G=live({plan});assert.ok(untilScr(G,'g'),plan+': a screen starts');const c=J(G,'g.scr');
-    const legal=G.run(`(()=>{const c=g.scr,cu=g.p[c.C],P={x:c.px,y:c.py};return P.x>=BND.minX&&P.x<=BND.maxX&&P.y<=BND.maxY&&segDist({x:c.x,y:c.y},cu,P,0)>=CFG.scrBody&&!g.p.some((o,j)=>j!==c.C&&!o.off&&dist(o,P)<CFG.bodyRadius);})()`);
-    return {...c,legal,rim:G.run(`dist({x:${c.px},y:${c.py}},h)`)};};
-  const sp=route('space'),cu=route('cut');assert.equal(sp.tag,'space');assert.equal(cu.tag,'cut');assert.equal(sp.kind,'pop');assert.equal(cu.kind,'curl');
-  assert.ok(sp.legal&&cu.legal,'both routes legal');assert.ok(cu.rim<sp.rim-40,`curl ends nearer the rim (${cu.rim.toFixed(0)} vs ${sp.rim.toFixed(0)})`);});
-
 test('defense takes the read away: another credible angle, or a clean reset when every angle is covered',()=>{
   // at the end of the plant, the cutter's defender is put on his deny spot for the planned angle (the read is taken away)
   const takeAway=(G)=>G.run(`(()=>{const c=g.scr,P={x:c.px,y:c.py},L=dist(P,h)||1;g.p[c.d].x=P.x+(h.x-P.x)*CFG.denyGap/L;g.p[c.d].y=P.y+(h.y-P.y)*CFG.denyGap/L;})()`);
@@ -119,3 +112,59 @@ test('one draw per team and possession: no re-roll after a catch, and a fresh ma
 test('flag off: Red never screens and Red possessions match exactly',()=>{
   const A=redLive({on:false}),B=redLive({on:false});for(let k=0;k<300;k++){step(A);step(B);assert.equal(A.run('!!(g.rp&&g.rp.scr)'),false);}assert.equal(pos(A),pos(B));
   assert.equal(A.run('decCount.pool'),0,'no pool draw');});
+
+// ---- Acceptance follow-up (2026-12-12): curls that really get down the lane, the defended fallback, Red's own read of the cutter. ----
+// Blue: the human aims the mandatory first pass with the real fixed stick (direction ad, eighths of a turn), then stands or drives.
+function blue({plan,ad=null,drive=null,seed=2,on=true}){const G=load(DIST,{preset:'player-roles',search:'?passButtons=aim',overrides:{defense:{screenPlay:on}}});
+  G.run(`{const mk=k=>{let x=((7*1103515245+k*12345+${seed}*977)%2147483647)||1;return ()=>(x=x*48271%2147483647)/2147483647;};planRandom=mk(1);redRandom=mk(2);rebRandom=mk(3);}
+    stickEl.getBoundingClientRect=()=>({left:70,top:520,width:0,height:0});setStickMode('fixed');setDecSeed(${seed});setGamePlan({offense:'${plan}',defense:'balanced'});applyLineups('mixed');reset('game');lineup(0);0`);
+  while(G.run('g.ready>0'))step(G);if(ad!==null){const a=ad*Math.PI/8;G.ev('pointerdown',70,520,1);G.ev('pointermove',70+Math.cos(a)*50,520+Math.sin(a)*50,1);}G.run('syncPassButtons()');
+  const cue=G.el['#passAim'].textContent;for(const t of ['pointerdown','pointerup','click'])act(G,t);if(ad!==null)G.ev('pointerup',70,520,1);
+  for(let k=0;k<120&&G.run('!!g.flight');k++)step(G);assert.equal(G.run('g.possession===0&&!g.passFirst'),true,'first pass caught');G.cue=cue;
+  if(drive){const a=drive[0]*Math.PI/8;G.ev('pointerdown',70,520,1);G.drive={a,F:drive[1]};}return G;}
+// run the possession; returns the route summary and the cutter's path during the cut
+function play(G,frames=330,{passAt=null}={}){const ev=[];let cut=-1,C=null,res=null,path=[];
+  for(let k=0;k<frames&&G.run('g.possession===0&&!g.flight');k++){if(G.drive){if(k<G.drive.F)G.ev('pointermove',70+Math.cos(G.drive.a)*55,520+Math.sin(G.drive.a)*55,1);else if(k===G.drive.F)G.ev('pointerup',70,520,1);}
+    step(G);const c=J(G,'g.scr?{ph:g.scr.phase,kind:g.scr.kind,w:!!g.scr.wDone,alt:!!g.scr.alt,C:g.scr.C}:null');if(c){const s=c.ph+'/'+c.kind+(c.w?'<':'')+(c.alt?'*':'');if(ev[ev.length-1]!==s)ev.push(s);
+      if(c.ph==='cut'){if(cut<0){cut=k;C=c.C;}path.push(J(G,`[g.p[${C}].x,g.p[${C}].y]`));}}
+    if(passAt!==null&&cut>=0&&k===cut+passAt){G.run(`pick(${C})`);step(G,15);G.run(`pick(${C})`);for(let q=0;q<120&&G.run('!!(g.flight&&g.flight.kind==="pass")');q++)step(G);
+      res=G.run(`g.possession===0&&g.carry===${C}`)?'caught':G.run('g.possession===1')?'stolen':'other';break;}}
+  return {ev,path,res,last:J(G,'g.scrLast?{why:g.scrLast.why,kind:g.scrLast.kind,alt:!!g.scrLast.alt,w:g.scrLast.w}:null')};}
+const nearRim=(G,path)=>Math.min(...path.map(([x,y])=>G.run(`dist({x:${x},y:${y}},h)`)));
+
+test('matched possession (ball on the left wing, handler still): Space pops; Cut curls down the lane and the curl is catchable',()=>{
+  const sp=blue({plan:'space',ad:8}),cu=blue({plan:'cut',ad:8});assert.equal(sp.cue,'Pass #3');assert.equal(cu.cue,'Pass #3');
+  const a=play(sp),b=play(cu);assert.ok(a.ev.includes('cut/pop')&&!a.ev.some(e=>/curl/.test(e)),'Space pops: '+a.ev.join(' '));
+  assert.ok(b.ev.includes('cut/curl<')&&b.last.kind==='curl'&&!b.last.alt&&b.last.why==='done','Cut curls through: '+b.ev.join(' '));
+  assert.ok(nearRim(cu,b.path)<=cu.run('CFG.scrCurlR')+8,'the cutter visibly gets down the lane');assert.ok(nearRim(sp,a.path)>cu.run('arc')-10,'the pop stays out');
+  for(const o of [0,30,60]){const G=blue({plan:'cut',ad:8});assert.equal(play(G,330,{passAt:o}).res,'caught',`the human's pass during the curl (+${o} frames) is caught`);}
+  const S=blue({plan:'space',ad:8});assert.equal(play(S,330,{passAt:0}).res,'stolen','(the matched pop is not yet open at that moment)');});
+
+test('defended fallback: ball on the right wing, handler still: the curl never gets down the lane; it re-reads to a pop or resets',()=>{
+  const G=blue({plan:'cut'});const r=play(G);assert.ok(r.ev.includes('plant/curl'),'a curl was planned: '+r.ev.join(' '));
+  assert.ok(!r.ev.some(e=>/curl</.test(e)),'never reached the lane');assert.ok(r.last.why==='covered'||r.last.alt&&r.last.kind==='pop','defended: '+JSON.stringify(r.last));});
+
+test('second genuine shape: ball on the right wing, the handler drives left for 0.67 s and lets go: the curl completes',()=>{
+  const G=blue({plan:'cut',drive:[8,40]});const r=play(G);assert.ok(r.ev.includes('cut/curl<'),r.ev.join(' '));assert.equal(r.last.kind,'curl');assert.equal(r.last.why,'done');
+  assert.ok(nearRim(G,r.path)<=G.run('CFG.scrCurlR')+8);});
+
+test('Seed 13 repro: no curl is planned to a catch at the rim (a set on-ball defender takes every rim entry); catches are on the ring',()=>{
+  const G=live({plan:'cut'});const curls=J(G,'scrSpots(g.p[1]).filter(p=>p.kind==="curl").map(p=>dist(p,h))');assert.ok(curls.length>0);
+  for(const d of curls)assert.ok(d>=G.run('arc'),'catch on the ring: '+d.toFixed(0));assert.notEqual(J(G,'screenPlan(0,g)').kind,'curl','seed 13 from the right wing: the pop');});
+
+// Red: the hidden plan forced, Red's own AI decides; nothing is placed or passed for it.
+test('Red AI reads the open cutter on its own: an unforced pass, chosen among options by an existing read, reaches him',()=>{
+  const G=redLive({seed:3,red:'average',offense:'cut'});let C=null,thrown=null;
+  G.run('globalThis.__ar=null;const _log=decLog;decLog=(dst,stream,ev,c,res,idx,extra)=>{if(stream==="ball")__ar={ev,pick:res.pick&&res.pick.key,opts:res.opts.map(o=>o.key)};return _log(dst,stream,ev,c,res,idx,extra);}');
+  for(let k=0;k<600&&G.run('g.possession===1');k++){const before=G.run('g.flight&&g.flight.kind==="pass"?g.flight.to:-1');step(G);if(G.run('!!(g.rp&&g.rp.scr)'))C=G.run('g.rp.scr.C');
+    const now=G.run('g.flight&&g.flight.kind==="pass"?g.flight.to:-1');if(now>=0&&before<0&&now===C){thrown={read:J(G,'__ar'),inCut:G.run("!!(g.rp&&g.rp.scrLast&&g.rp.scrLast.phase==='cut')")};break;}}
+  assert.ok(thrown,'Red threw to the screen cutter');assert.equal(thrown.inCut,true,'during the cut');assert.equal(thrown.read.pick,'pass'+C,"Red's own "+thrown.read.ev+' read');
+  assert.ok(thrown.read.opts.length>=2,'chosen among options: '+thrown.read.opts.join(' '));
+  for(let k=0;k<120&&G.run('!!(g.flight&&g.flight.kind==="pass")');k++)step(G);assert.equal(G.run(`g.possession===1&&g.carry===${C}`),true,'caught');});
+
+test('Red: a clearly better immediate choice outranks the cutter in its own selector (and a denied lane drops him)',()=>{
+  const G=redLive({seed:3,red:'average',offense:'cut'});let C=null;const offered=()=>C!==null&&G.run(`!!(g.rp&&g.rp.scr&&g.rp.scr.phase==='cut')&&decBallCands(1,g.carry,{canPass:redCanPass()}).some(x=>x.key==='pass'+${C})`);
+  for(let k=0;k<600&&G.run('g.possession===1')&&!offered();k++){step(G);if(G.run('!!(g.rp&&g.rp.scr)'))C=G.run('g.rp.scr.C');}assert.ok(offered(),"during the cut, Red's selector offers the cutter");
+  const top=()=>J(G,`(()=>{const c=decBallCands(1,g.carry,{canPass:redCanPass(),shotAlways:true});return c.reduce((b,x)=>x.v>b.v?x:b).key;})()`);
+  G.run('g.p[g.carry-3].x=h.x;g.p[g.carry-3].y=h.y-200');   // his own man far off: a clean look
+  assert.notEqual(top(),'pass'+C,'the better immediate choice is ranked first: '+top());});

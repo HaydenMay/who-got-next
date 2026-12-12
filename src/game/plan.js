@@ -149,39 +149,56 @@ const previewScreen=()=>typeof aimPassOn!=='undefined'&&aimPassOn&&CFG.screenPla
 const planOffense=T=>T===0?(planOn()?g.plan.offense:null):(redPlanOn()?g.redPlan.offense:null);
 const poolMatches=(e,tag)=>!!tag&&e.tags.includes(tag);
 const SCR_PREF=Object.freeze({space:'pop',cut:'curl'});
-// candidate angles for cutter c: pops on the ring / at his own depth, curls at scrCurlR from the rim
-function scrSpots(c){const R0=arc+CFG.planSpaceRingPad,out=[];for(const [R,kind] of [[R0,'pop'],[Math.max(R0,dist(c,h)),'pop'],[CFG.scrCurlR,'curl']])
-  for(let k=0;k<=24;k++){const ang=Math.PI*k/24,P={x:h.x+Math.cos(ang)*R,y:h.y+Math.sin(ang)*R,kind};if(P.x>=BND.minX&&P.x<=BND.maxX&&P.y<=BND.maxY)out.push(P);}return out;}
+// Candidate reads for cutter c. Pops: an angle on the ring or at his own depth. Curls: around the screen DOWN THE LANE to a waypoint w at
+// scrCurlR from the rim, then out to a catch angle on the ring (a set on-ball defender always covers a catch at the rim itself: no lob).
+function scrSpots(c){const R0=arc+CFG.planSpaceRingPad,out=[],on=p=>p.x>=BND.minX&&p.x<=BND.maxX&&p.y<=BND.maxY,at=(R,k)=>({x:h.x+Math.cos(Math.PI*k/24)*R,y:h.y+Math.sin(Math.PI*k/24)*R});
+  for(const R of [R0,Math.max(R0,dist(c,h))])for(let k=0;k<=24;k++){const P={...at(R,k),kind:'pop'};if(on(P))out.push(P);}
+  for(let kw=0;kw<=24;kw+=2){const w=at(CFG.scrCurlR,kw);if(!on(w))continue;const ux=w.x-c.x,uy=w.y-c.y,ul=Math.hypot(ux,uy)||1;
+    for(let k=0;k<=24;k+=2){const P=at(R0,k);if(!on(P))continue;const vx=P.x-w.x,vy=P.y-w.y,vl=Math.hypot(vx,vy)||1;if((ux*vx+uy*vy)/(ul*vl)<CFG.scrCurlTurn)continue;   // keeps going through, no U-turn
+      out.push({...P,kind:'curl',w});}}
+  return out;}
+const scrPathLen=(c,P)=>P.w?dist(c,P.w)+dist(P.w,P):dist(c,P);
 const scrDeny=P=>{const L=dist(P,h)||1;return {x:P.x+(h.x-P.x)*CFG.denyGap/L,y:P.y+(h.y-P.y)*CFG.denyGap/L};};
 // a credible read for cutter C toward P (screen at X): reachable, spaced, path clear of the screener and of his defender, lane clear of the
 // other defenders, and his defender (with the screen's detour while it is in his way) not at the deny spot first. Returns a score or null.
-function scrRead(T,C,di,X,P,pref){const a=g.p[g.carry],c=g.p[C],dc=g.p[di],cl=dist(c,P);
-  if(cl>CFG.scrCutReach||cl<CFG.bodyRadius*2||dist(P,a)<CFG.planSpacing||dist(X,P)<CFG.planSpacing*.6||segDist(X,c,P,0)<CFG.scrBody)return null;
-  if(P.kind==='pop'){const dd=dist(dc,c)||1;if(((P.x-c.x)*(dc.x-c.x)+(P.y-c.y)*(dc.y-c.y))/(cl*dd)>CFG.scrAwayDot)return null;}   // a pop leaves his defender
-  else if(segDist(dc,c,P,0)<CFG.scrBody)return null;   // a curl goes around the screen, never through his defender
+// The ball handler's own defender is judged where he will be when the cut starts (ahead s): stepping toward his on-ball spot at his on-ball
+// speed (a closeout in progress finishes; nobody is assumed out of position). Planning only; the live coverage check uses real positions.
+function scrOnBallAhead(T,ahead){const a=g.p[g.carry],di=planDefOf(g.carry),q=g.p[di],d=dist(h,a)||1,spot={x:a.x+(h.x-a.x)*CFG.onBallGap/d,y:a.y+(h.y-a.y)*CFG.onBallGap/d};
+  const r=Math.min(dist(q,spot),CFG.onBallSpeed*defSpeed(di)*ahead),L=dist(q,spot)||1;return {di,x:q.x+(spot.x-q.x)*r/L,y:q.y+(spot.y-q.y)*r/L};}
+function scrRead(T,C,di,X,P,pref,ahead=0,dcAt=null){const a=g.p[g.carry],c=g.p[C],dc=dcAt||g.p[di],cl=scrPathLen(c,P);
+  if(cl>(P.w?CFG.scrCurlReach:CFG.scrCutReach)||dist(c,P)<CFG.bodyRadius*2||dist(P,a)<CFG.planSpacing||dist(X,P)<CFG.planSpacing*.6)return null;
+  const legs=P.w?[[c,P.w],[P.w,P]]:[[c,P]];if(legs.some(([u,v])=>segDist(X,u,v,0)<CFG.scrBody))return null;   // every leg clears the screener
+  if(P.kind==='pop'){const dd=dist(dc,c)||1,l=dist(c,P);if(((P.x-c.x)*(dc.x-c.x)+(P.y-c.y)*(dc.y-c.y))/(l*dd)>CFG.scrAwayDot)return null;}   // a pop leaves his defender
+  else{if(legs.some(([u,v])=>segDist(dc,u,v,0)<CFG.scrBody))return null;if(g.p.some((o,j)=>j!==C&&!o.off&&dist(o,P.w)<CFG.bodyRadius))return null;}   // a curl goes around the screen, never through his defender or a body
   if(g.p.some((o,j)=>j!==C&&!o.off&&dist(o,P)<CFG.bodyRadius))return null;
   const Tt=scrDeny(P),td=dist(dc,Tt);if((td+(segDist(X,dc,Tt,0)<CFG.scrBody?CFG.scrDetour:0))/CFG.denySpeed-cl/CFG.scrCutSpeed<CFG.scrEdgeTime)return null;
-  let lane=1e9;for(let j=planDefIdx(T);j<planDefIdx(T)+3;j++)if(j!==di&&!g.p[j].off)lane=Math.min(lane,segDist(g.p[j],a,P,CFG.laneSkip));if(lane<CFG.planSpaceLane)return null;
-  return Math.min(lane,80)/100-cl/200+(P.kind===pref?CFG.scrPrefBonus:0);}
+  const ob=scrOnBallAhead(T,ahead);let lane=1e9;for(let j=planDefIdx(T);j<planDefIdx(T)+3;j++)if(j!==di&&!g.p[j].off)lane=Math.min(lane,segDist(g.p[j],a,P,CFG.laneSkip),j===ob.di?segDist(ob,a,P,CFG.laneSkip):1e9);
+  if(lane<CFG.planSpaceLane)return null;
+  // score: lane, nearness of the catch angle (straight distance: a curl is not penalised for going down the lane), the plan's preference
+  return Math.min(lane,80)/100-dist(c,P)/200+(P.kind===pref?CFG.scrPrefBonus:0);}
+// The cutter holds through the set and plant, so his defender settles where his man-defense puts him (offBallSpot, when the cushion is on):
+// the screen spot and the race are planned from there, not from a passing moment. The live checks still use real positions.
+const scrDefAt=(C,di)=>CFG.offBallCushion&&typeof offBallSpot==='function'&&!(CFG.gamePlans&&planStay(g.p[C]))?offBallSpot(g.p[C],C):g.p[di];
 function screenPlan(T,H){const tag=planOffense(T),pref=SCR_PREF[tag],ids=planAtk(T).filter(k=>k!==g.carry&&!g.p[k].off),B=CFG.bodyRadius,SB=CFG.scrBody;let best=null,bs=-1e9;
-  for(const S of ids)for(const C of ids){if(S===C)continue;const s=g.p[S],c=g.p[C],di=planDefOf(C),dc=g.p[di];
+  for(const S of ids)for(const C of ids){if(S===C)continue;const s=g.p[S],c=g.p[C],di=planDefOf(C),dc=scrDefAt(C,di);
     for(const P of scrSpots(c)){const Tt=scrDeny(P),td=dist(dc,Tt)||1;if(td<CFG.scrGap+SB)continue;   // the screen sits on the near part of his route
       const X={x:dc.x+(Tt.x-dc.x)*CFG.scrGap/td,y:dc.y+(Tt.y-dc.y)*CFG.scrGap/td};
       if(X.x<BND.minX||X.x>BND.maxX||X.y<BND.minY||X.y>BND.maxY||dist(s,X)>CFG.scrReach)continue;
       if(g.p.some((o,j)=>j!==S&&j!==di&&!o.off&&dist(o,X)<B*2))continue;   // legal: no one standing there
-      const r=scrRead(T,C,di,X,P,pref);if(r===null)continue;const v=r-dist(s,X)/200;if(v>bs){bs=v;best={S,C,d:di,x:X.x,y:X.y,px:P.x,py:P.y,kind:P.kind,tag};}}}
+      // ahead: the cut starts after the set and the plant
+      const r=scrRead(T,C,di,X,P,pref,dist(s,X)/CFG.scrSpeed+CFG.scrPlantTime,dc);if(r===null)continue;const v=r-dist(s,X)/200;if(v>bs){bs=v;best={S,C,d:di,x:X.x,y:X.y,px:P.x,py:P.y,kind:P.kind,w:P.w||null,tag};}}}
   return best;}
 // covered read: one other credible angle for the same planted screen, else null
 function screenAlt(T,c){const X={x:c.x,y:c.y},pref=SCR_PREF[c.tag];let best=null,bs=-1e9;
-  for(const P of scrSpots(g.p[c.C])){if(Math.hypot(P.x-c.px,P.y-c.py)<=20)continue;const r=scrRead(T,c.C,c.d,X,P,pref);if(r!==null&&r>bs){bs=r;best=P;}}return best;}
+  for(const P of scrSpots(g.p[c.C])){if(Math.hypot(P.x-c.px,P.y-c.py)<=20&&P.kind===c.kind)continue;const r=scrRead(T,c.C,c.d,X,P,pref);if(r!==null&&r>bs){bs=r;best=P;}}return best;}
 const OFFBALL_POOL=Object.freeze({
   screen:{tags:Object.freeze(['space','cut']),weight:()=>CFG.scrWeight,
     eligible:(T,H)=>previewScreen()&&poolMatches(OFFBALL_POOL.screen,planOffense(T))&&g.possession===T&&!g.passFirst&&!g.mustClear&&!g.pickedUp&&!g.shot&&!g.windup&&!H.ps&&!H.pc&&g.clock>=CFG.scrMinClock
       &&(T===0?g.control===g.carry&&!g.outlet&&!(g.trap&&g.trap.show):true),
     plan:screenPlan,
-    start:(T,H,p)=>{H.scr={...p,carry:g.carry,phase:'set',t:0};},
+    start:(T,H,p)=>{H.scr={...p,carry:g.carry,phase:'set',t:0,len:scrPathLen(g.p[p.C],{x:p.px,y:p.py,w:p.w})};},
     tick:screenTick,
-    target:(i,H)=>{const c=H.scr;if(!c)return null;if(i===c.S)return {x:c.x,y:c.y,speed:CFG.scrSpeed};if(i===c.C&&c.phase==='cut')return {x:c.px,y:c.py,speed:CFG.scrCutSpeed};return null;}},
+    target:(i,H)=>{const c=H.scr;if(!c)return null;if(i===c.S)return {x:c.x,y:c.y,speed:CFG.scrSpeed};if(i===c.C&&c.phase==='cut')return c.w&&!c.wDone?{x:c.w.x,y:c.w.y,speed:CFG.scrCutSpeed}:{x:c.px,y:c.py,speed:CFG.scrCutSpeed};return null;}},
 });
 function screenEnd(H,why){H.scrLast={...H.scr,why};if(H.scr.phase!=='set')H.scrTail={S:H.scr.S,d:H.scr.d,t:CFG.scrTail};H.scr=null;}   // tail: the same pair keeps the bounded route a moment longer (no walking through as both reset)
 function screenTick(dt,T,H){const c=H.scr;if(!c)return;
@@ -190,12 +207,14 @@ function screenTick(dt,T,H){const c=H.scr;if(!c)return;
   c.t+=dt;const s=g.p[c.S],cu=g.p[c.C],dc=g.p[c.d],P={x:c.px,y:c.py};
   // covered: his defender would reach his deny spot at the angle before the cutter gets there (the screen's detour counts only while it is in his way)
   const Tt=scrDeny(P),a=g.p[g.carry],laneShut=()=>{for(let j=planDefIdx(T);j<planDefIdx(T)+3;j++)if(!g.p[j].off&&(j!==c.d||dist(cu,P)<CFG.scrBody)&&segDist(g.p[j],a,P,CFG.laneSkip)<CFG.planSpaceLane)return true;return false;},   // his own man counts once he is at the angle
-    covered=()=>laneShut()||(dist(dc,Tt)+(segDist(s,dc,Tt,0)<CFG.scrBody?CFG.scrDetour:0))/CFG.denySpeed<dist(cu,P)/CFG.scrCutSpeed-CFG.scrCoverSlack;   // or the lane to the angle is shut (any defender)
-  const reread=()=>{const A=c.alt?null:screenAlt(T,c);if(!A)return screenEnd(H,'covered');c.px=A.x;c.py=A.y;c.kind=A.kind;c.alt=true;c.phase='cut';c.t=0;c.arrived=false;};
+    left=()=>c.w&&!c.wDone?dist(cu,c.w)+dist(c.w,P):dist(cu,P),
+    covered=()=>laneShut()||(dist(dc,Tt)+(segDist(s,dc,Tt,0)<CFG.scrBody?CFG.scrDetour:0))/CFG.denySpeed<left()/CFG.scrCutSpeed-CFG.scrCoverSlack;   // the race is to the catch angle, along the route left   // or the lane to the angle is shut (any defender)
+  const reread=()=>{const A=c.alt?null:screenAlt(T,c);if(!A)return screenEnd(H,'covered');c.px=A.x;c.py=A.y;c.kind=A.kind;c.w=A.w||null;c.len=scrPathLen(cu,A);c.wDone=false;c.alt=true;c.phase='cut';c.t=0;c.arrived=false;};
   if(c.phase==='set'){if(dist(s,c)<1){c.phase='plant';c.t=0;}else if(c.t>CFG.scrSetTime)screenEnd(H,'no plant');return;}
   if(c.phase==='plant'){if(c.t<CFG.scrPlantTime)return;if(covered())return reread();c.phase='cut';c.t=0;return;}
+  if(c.w&&!c.wDone&&dist(cu,c.w)<6)c.wDone=true;   // down the lane: now out to the catch angle
   if(!c.arrived&&covered())return reread();
-  if(!c.arrived&&dist(cu,P)<1){c.arrived=true;c.at=c.t;}if(c.t>CFG.scrCutTime||(c.arrived&&c.t>c.at+CFG.scrHold))screenEnd(H,'done');}
+  if(!c.arrived&&dist(cu,P)<1){c.arrived=true;c.at=c.t;}if(c.t>Math.max(CFG.scrCutTime,c.len/CFG.scrCutSpeed+CFG.scrHold)||(c.arrived&&c.t>c.at+CFG.scrHold))screenEnd(H,'done');}   // a longer route gets the time to run it
 // One decision per possession (keyed by g.turn): wait until an entry is eligible with a viable plan, then one 'pool' draw among those and none.
 function poolTick(dt,T=0,H=g){if(H.scrTail){H.scrTail.t-=dt;if(H.scrTail.t<=0||g.possession!==T)H.scrTail=null;}if(H.scr)return OFFBALL_POOL.screen.tick(dt,T,H);if(g.possession!==T||g.flight||H.poolTurn===g.turn)return;
   const opts=[];for(const [id,e] of Object.entries(OFFBALL_POOL)){if(!e.eligible(T,H))continue;const p=e.plan(T,H);if(p)opts.push({id,e,p,w:e.weight()});}
