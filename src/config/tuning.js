@@ -215,6 +215,8 @@ defense:{
   scrGap:          n(40,  'px',10,120,    'Screen spot: this far from the trailing defender, on his route to the cutter.'),
   scrBody:         n(26,  'px',5,80,      'Screen body: the trailing defender stays at least this far from the planted screener (collision is bodyRadius).'),
   scrAwayDot:      n(.2,  'cos',-1,1,     'The cut must leave his defender: cos(cut direction, direction to his defender) at most this.'),
+  scrCurlR:        n(95,  'px',30,250,    'Cut to the Rim read: curl angles sit this far from the rim.'),
+  scrPrefBonus:    n(.5,  'score',0,5,    'Score bonus for the read the plan prefers (Space: wing pop, Cut: rim curl); legal routes only.'),
   scrDetour:       n(40,  'px',0,200,     'Planning allowance: the extra path a planted screen costs the trailing defender.'),
   scrEdgeTime:     n(.1,  's',0,2,        'Only screen if, with that detour, the cutter reaches the angle at least this much before his defender reaches his deny spot.'),
   scrSpeed:        n(130, 'px/s',10,400,  'Screener speed to the spot.'),
