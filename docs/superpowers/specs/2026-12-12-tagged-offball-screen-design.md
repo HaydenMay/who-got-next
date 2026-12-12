@@ -1,0 +1,8 @@
+# Shared play pool: off-ball screen
+Approved 2026-12-12. Reuse one screen entry rather than clone it into separate plan-specific plays or move it from Space to Cut.
+
+- Both teams draw from one play registry. The existing screen entry is tagged for Space and Cut to the Rim; matching a tag makes it eligible, not mandatory. Keep an optional seeded draw among viable entries and none, once per team/possession. Preserve other RNG streams.
+- The same set-and-plant screen yields different reads: Space favors popping to the wing; Cut to the Rim favors a tight curl toward the basket. Live geometry, reachability, coverage and passing lanes outrank the preference. If the first read is covered, use another credible angle or reset. Good defense can beat it.
+- Blue shows the option without taking over, passing or shooting for the player. Red uses the same entry with its hidden plan and can take the open read through its current pass/drive/shot decision system; no guaranteed pass or forced screen follow-up.
+- Preserve check-pass-first, clear, outlet, urgent-clock gates, possession/restart cleanup, bounded defender routing, existing controls and unrelated behavior. No new plays, menus, character/visual changes or deployment in this candidate.
+- Validate with small deterministic actual-loop cases: one registry entry eligible under both tags but not unrelated plans; distinct preferred routes; defense takes away a route; both covered resets; Red reads a safe target and skips an unsafe one; Blue never auto-passes; no redraw on catch and fresh match reset; disabled path unchanged. Run full suite/build and capture matched game-only evidence or give exact replay steps.
