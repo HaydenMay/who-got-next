@@ -98,5 +98,5 @@ if(typeof window!=='undefined'&&typeof setTimeout==='function'){
   document.addEventListener('visibilitychange',()=>{if(!visible())cancelMatchupAuto();});window.addEventListener('pagehide',cancelMatchupAuto);
   if(motion&&motion.addEventListener)motion.addEventListener('change',e=>{if(e.matches)cancelMatchupAuto();});
   if(typeof MutationObserver!=='undefined'){autoObserver=new MutationObserver(()=>{if(!visible())cancelMatchupAuto();});autoObserver.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});}
-  autoPregame.start();
+  // Home owns cold launch; the sequence starts on entering a matchup.
 }

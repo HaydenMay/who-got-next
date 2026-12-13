@@ -12,7 +12,8 @@ if(preset&&!(preset in WGN.presets)){console.error(`unknown preset "${preset}". 
 const cfg=WGN.resolveConfig(preset||WGN.ACTIVE,null);
 let html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
 const read=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
-html=html.replace(/<link rel=stylesheet href="([^"]+)">/,(_,f)=>'<style>\n'+read(f)+'</style>');
+html=html.replace('src="who-got-next-logo.png"', 'src="data:image/png;base64,'+fs.readFileSync(path.join(ROOT,'who-got-next-logo.png')).toString('base64')+'"');
+html=html.replace(/<link rel=stylesheet href="([^"]+)">/,(_,f)=>'<style>\n'+read(f).replace(/url\('\.\.\/assets\/(home-court|circuit-map)\.webp'\)/g,(_m,name)=>"url('data:image/webp;base64,"+fs.readFileSync(path.join(ROOT,'assets',name+'.webp')).toString('base64')+"')")+'</style>');
 const block=(name,prefix='')=>{html=html.replace(new RegExp(`<!-- build:${name}[\\s\\S]*?-->([\\s\\S]*?)<!-- /build:${name} -->`),(_,body)=>{
   const files=[...body.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]);
   return '<script>\n'+prefix+files.map(f=>`// ---- ${f} ----\n`+read(f).replace(/<\/script/gi,'<\\/script')).join('\n')+'</script>';});};

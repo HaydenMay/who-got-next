@@ -184,3 +184,44 @@ main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
 @media(orientation:landscape) and (max-height:600px){
   main.pass-buttons-preview>footer{max-width:none;right:max(8px,env(safe-area-inset-right))}
 }
+
+/* WIP review navigation; artwork and visual verification pending. */
+#homeScreen,#mapScreen{position:fixed;inset:0;z-index:40;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(165deg,#273a83,#40246b 48%,#14192d);color:#ffefd2}
+#homeScreen.hide,#mapScreen.hide{display:none}
+.landing-inner{max-width:430px;min-height:calc(100dvh - 24px);margin:auto;display:flex;flex-direction:column;gap:12px;justify-content:space-between}
+.landing-inner h1{font-size:clamp(32px,10vw,58px);font-weight:950;font-style:italic;text-align:center}.landing-inner h1 strong{display:block;color:#ffad00}
+.landing-actions{display:grid;gap:10px}.landing-actions button,#enterPark{width:100%;background:#ffbb0a;color:#12172c;font-size:24px;font-weight:900}.landing-actions .secondary{background:#ffefd2}.landing-actions small{display:block;font-size:13px}.map-locations{display:grid;gap:14px}.map-locations div{padding:16px;background:#ffefd2;color:#151a2c;border-radius:10px;font-weight:900}.map-locations div:first-child{background:#ffbb0a}.map-locations span{float:right;font-size:12px}
+
+/* Illustrated landing screens: artwork is decorative, controls remain native buttons. */
+#homeScreen,#mapScreen{overflow:hidden;background:linear-gradient(170deg,#202f80 0%,#5c2e7c 44%,#1b203c 75%,#11172c 100%)}
+#homeScreen .landing-inner,#mapScreen .landing-inner{position:relative;isolation:isolate;width:min(100%,430px);min-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)))}
+#homeTitle{position:relative;z-index:2;margin:0;padding:0;background:#090d28;box-shadow:0 5px 18px #0008;transform:rotate(-2deg)}
+#homeTitle img{display:block;width:100%;height:auto}
+.court-art{position:absolute;inset:18% -5% 18%;z-index:-1;overflow:hidden}
+.art-fence{position:absolute;inset:37% 0 19%;background:repeating-linear-gradient(45deg,transparent 0 14px,#a77649 15px 16px,transparent 17px 29px),repeating-linear-gradient(-45deg,transparent 0 14px,#a77649 15px 16px,transparent 17px 29px);border:3px solid #665365}
+.art-hoop{position:absolute;z-index:2;top:34%;left:40%;width:21%;height:17%;background:#f8dcbb;border:4px solid #fb973a;box-shadow:0 0 25px #ffa84188}
+.art-hoop:after{content:"";position:absolute;left:30%;top:68%;width:40%;height:30%;border:3px solid #8f3217;border-radius:50%}
+.art-light{position:absolute;left:5%;top:10%;color:#ffd17b;font-size:58px;text-shadow:0 0 24px #ff8e20}
+.art-floor{position:absolute;bottom:3%;left:-5%;width:110%;height:22%;border-radius:50%;background:radial-gradient(ellipse at 30% 35%,#bf6232,#493146 70%);border:3px solid #d9a58a;box-shadow:inset 0 0 0 15px #0002}
+.landing-actions{position:relative;z-index:2}.landing-actions button,#enterPark{min-height:52px}.landing-actions button:focus-visible,#mapScreen button:focus-visible,#matchupBack:focus-visible{outline:3px solid white;outline-offset:3px}
+#mapBack{align-self:flex-start;min-width:52px}.map-scene{position:absolute;z-index:-1;inset:17% -4% 15%;overflow:hidden}.map-path{position:absolute;left:24%;top:12%;width:50%;height:80%;border:16px solid #d3a6a0;border-right-color:transparent;border-radius:45%;transform:rotate(-18deg)}
+.map-court,.map-night{position:absolute;width:52%;height:18%;border:5px solid #dfb192;background:repeating-linear-gradient(0deg,#994c31 0 24%,#e6ac8b 25% 27%,#994c31 28% 48%);transform:skewY(-8deg);box-shadow:0 0 20px #ffab4a77}.map-court{left:3%;top:9%}.map-night{right:0;bottom:8%;background:#273b88;border-color:#8f9de0;box-shadow:0 0 22px #759bff88}.map-building{position:absolute;right:0;top:37%;width:48%;height:25%;background:repeating-linear-gradient(90deg,#644069 0 15%,#ffd28c 16% 24%,#644069 25% 40%);border:8px solid #3d2c56;transform:skewY(-6deg)}
+.map-locations{position:relative;gap:clamp(14px,7dvh,64px);padding-left:34%}.map-locations div{box-shadow:0 4px 12px #0009}.map-locations div:not(:first-child){opacity:.85}.map-locations span{float:none;display:block}.landing-actions button:disabled{opacity:.55}
+@media (max-height:580px){#homeTitle img{max-height:25dvh;object-fit:contain}.landing-inner{gap:4px}.landing-actions{gap:4px}.landing-actions button,#enterPark{min-height:44px;font-size:18px;padding:5px}.map-locations{gap:10px}.map-locations div{padding:8px}}
+@media (prefers-reduced-motion:reduce){#homeScreen *,#mapScreen *{animation:none!important;transition:none!important}}
+
+/* Artwork contains no interface; all controls remain native and accessible. */
+#homeScreen{background:#10152f url('../assets/home-court.webp') center center / cover no-repeat}
+#mapScreen{background:#10152f url('../assets/circuit-map.webp') center center / cover no-repeat}
+.court-art,.map-scene{display:none}
+#homeTitle{background:transparent;box-shadow:none;transform:none}
+#homeTitle img{mix-blend-mode:screen}
+.map-locations{gap:clamp(14px,7dvh,64px)}
+.map-locations div{background:#ffefd2ed}.map-locations div:first-child{background:#ffbb0a}
+/* Keep map labels over their locations and the entry action inside short viewports. */
+#mapScreen .landing-inner{justify-content:initial}
+#mapTitle{position:absolute;top:7%;left:22%;right:2%;margin:0;text-shadow:0 3px 8px #000}
+#mapScreen .map-locations{position:absolute;top:30%;bottom:26%;left:35%;right:0;padding:0;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+#mapScreen .map-locations div{padding:clamp(7px,1.5dvh,14px);font-size:clamp(13px,3.7vw,17px)}
+#enterPark{position:absolute;bottom:0;left:0}
+@media (orientation:landscape) and (max-height:500px){#mapTitle{top:0;left:28%;font-size:24px}#mapScreen .map-locations{top:15%;bottom:19%;left:40%;right:4%}#mapScreen .map-locations div{padding:3px 10px;line-height:1.05}#mapScreen .map-locations span{display:inline;margin-left:10px}#enterPark{min-height:42px;padding:4px;font-size:18px}}

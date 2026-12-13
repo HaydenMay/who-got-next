@@ -55,7 +55,7 @@ function circuitPregame(){hideCircuit();circuitSwitched();menu.classList.add('hi
   autoPregame=createPregameSequence({schedule:setTimeout,cancel:clearTimeout,isAvailable:visible,isReduced:()=>!!(motion&&motion.matches),onView:v=>{matchupView=v;renderMatchup();}});
   autoPregame.start();}
 function syncCircuitButtons(){const on=CIRCUIT.run.active;
-  [['#circuitEnter',!on],['#circuitMenu',!on],['#circuitQuit',on],['#mode',!on],['#redLineup',!on&&!!CFG.playerRatings]].forEach(([s,show])=>{const b=document.querySelector(s);if(b)b.classList.toggle('hide',!show);});}
+  [['#circuitEnter',!on&&!document.getElementById('homeScreen')],['#circuitMenu',!on],['#circuitQuit',on],['#mode',!on],['#redLineup',!on&&!!CFG.playerRatings]].forEach(([s,show])=>{const b=document.querySelector(s);if(b)b.classList.toggle('hide',!show);});}
 function leaveCircuit(){CIRCUIT.quit();hideCircuit();circuitPregame();}
 // Called by winMenu once a game is decided; true = the circuit owns the post-game screen.
 function circuitAfterGame(){if(!CIRCUIT.gameOver(g.score))return false;const r=CIRCUIT.run;showCircuit(r.over?r.over:'offer');return true;}
@@ -96,7 +96,7 @@ function renderCircuit(){
   circuitEl.classList.toggle('circuit-offer-view',circuitView==='offer'||circuitView==='confirm-keep');
   if(circuitView==='scout'){const f=CIRCUIT.final();h(CT.title);p(CT.rules(CIRCUIT.games,CFG.winScore));
     add(cEl('h3','circuit-sub',CT.scout+' · '+f.name));const list=cEl('div','circuit-list');f.players.forEach(x=>list.appendChild(playerCard(x)));add(list);
-    row(cBtn(CT.start,()=>{CIRCUIT.start();circuitPregame();}),cBtn(CT.back,()=>{hideCircuit();circuitPregame();},'secondary'));}
+    row(cBtn(CT.start,()=>{CIRCUIT.start();circuitPregame();}),cBtn(CT.back,()=>{hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();},'secondary'));}
   else if(circuitView==='offer'&&CIRCUIT.canSwap()){
     const beaten=CIRCUIT.beaten(),offer=r.offer,pick=circuitPick||{recruit:null,slot:null};
     h(CT.compareTitle);p(CT.won(last.s0,last.s1,last.opp,r.wins,CIRCUIT.games));

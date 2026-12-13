@@ -3,8 +3,11 @@
 <!-- Dev entry: open this file directly (no server needed). `npm run build` inlines everything below into dist/who-got-next.html. -->
 <!-- Text is filled from src/config/text.js at boot; colors come from src/config/colors.js. -->
 <main><header><h1><span id=gameName></span><small id=rules></small></h1><div class=hr><div id=score aria-live=polite></div><button id=menuBtn></button></div></header><div id=stage><canvas id=court width=410 height=400></canvas><span id=carrierId hidden aria-hidden=true></span></div><div id=note aria-live=polite></div><footer><div id=passButtons hidden role=group aria-label="Pass to teammate"><button id=passToA type=button class=secondary disabled></button><button id=passToB type=button class=secondary disabled></button><button id=passAim type=button class=secondary hidden disabled>Pass</button></div><button id=shoot disabled></button></footer><p id=tip></p></main>
-<section id=matchup role=dialog aria-modal=true aria-labelledby=matchupTitle>
+<section id=homeScreen role=dialog aria-modal=true aria-labelledby=homeTitle><div class=landing-inner><h1 id=homeTitle><img src="who-got-next-logo.png" alt="Who Got Next"></h1><div class=court-art aria-hidden=true><div class=art-light>✦</div><div class=art-hoop></div><div class=art-fence></div><div class=art-floor></div></div><div class=landing-actions><button id=homeCircuit>Circuit<small>Win games. Recruit players.</small></button><button id=homeQuick class=secondary>Quick Game</button></div></div></section>
+<section id=mapScreen class=hide role=dialog aria-modal=true aria-labelledby=mapTitle><div class=landing-inner><button id=mapBack class=secondary>Back</button><h1 id=mapTitle>Circuit</h1><div class=map-scene aria-hidden=true><div class=map-path></div><div class=map-court></div><div class=map-building></div><div class=map-night></div></div><div class=map-locations><div>The Park <span>Available</span></div><div>The Rec <span>Locked</span></div><div>Night Court <span>Locked</span></div></div><button id=enterPark>Enter The Park</button></div></section>
+<section id=matchup class=hide role=dialog aria-modal=true aria-labelledby=matchupTitle>
   <div class=matchup-inner>
+    <button id=matchupBack type=button class=secondary>Back</button>
     <header class=matchup-header><h1 id=matchupTitle>WHO GOT NEXT</h1><p>3v3 MATCHUP</p></header>
     <nav class=matchup-nav aria-label="Pregame views"><button type=button id=viewYour>Your team</button><button type=button id=viewOpponent>Opponent</button><button type=button id=viewFaceoff>Face-off</button></nav>
     <div id=matchupRows></div>
@@ -52,6 +55,7 @@
 <script src="src/input/pass-buttons.js"></script>
 <script src="src/ui/menu.js"></script>
 <script src="src/ui/circuit.js"></script>
+<script src="src/ui/home.js"></script>
 <script src="src/main.js"></script>
 <!-- /build:game -->
 <!-- build:gfx (separate block: if the 3D layer fails, the game keeps running in 2D) -->

@@ -1,0 +1,5 @@
+# Home and Circuit map — review candidate
+
+Base: 96f00cac5b9abccc9a415bd75fd09c56553a3c57. Home starts before the matchup timer. Circuit opens the map and the existing scout. The approved wordmark is unchanged. Clean court and map art are local WebP backgrounds; buttons and locked labels remain HTML. Quick Game is disabled while a Circuit run is active so it cannot discard that run.
+
+Verification: 225 tests passed; default and player-roles builds completed. A local Chromium/Playwright run at 320×538, 390×844, 844×390 and 1280×800 found Home and map action buttons within the viewport, and reached the scout. At 390×844 it waited 6.5 seconds on Home, entered Quick Game at Your Team, backed out and re-entered at Your Team. A separate 390×844 run started Circuit, entered the game, performed a mouse drag with document scroll remaining at zero, explicitly quit the run and entered Quick Game with the original roster restored. No page errors were observed in these runs. Screenshots are browser emulation, not a physical iPhone. Touch drag, full gameplay, assistive technology, and actual iPhone Safari remain unverified.
