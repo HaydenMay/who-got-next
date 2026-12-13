@@ -247,3 +247,8 @@ main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
 @keyframes home-title-in{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:translateY(0)}}
 @keyframes home-actions-in{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#homeScreen:not(.hide) #homeTitle,#homeScreen:not(.hide) .landing-actions button::before,#homeScreen:not(.hide) .home-action-visual{animation:none;opacity:1;transform:none}}
+
+/* The Rec (review candidate): one compact map button under Enter The Park. */
+#enterRec{position:absolute;left:0;bottom:60px;width:100%;min-height:44px;background:#ffefd2;color:#12172c;font-size:18px;font-weight:900}#enterRec:disabled,#enterPark:disabled{opacity:.5}
+@media (max-height:580px){#enterRec{bottom:50px;min-height:40px;font-size:16px;padding:4px}}
+@media (orientation:landscape) and (max-height:500px){#enterRec{bottom:48px;width:38%;min-height:34px;font-size:15px;padding:2px}}

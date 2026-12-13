@@ -24,9 +24,14 @@ WGN.circuit={
     lost:(s0,s1,opp,game)=>'Run over · lost '+s0+'–'+s1+' to '+opp+' in game '+game,
     cleared:n=>'Circuit cleared · '+n+' straight wins',
     again:'New Run', quick:'Quick Play',
+    place:{park:'The Park',rec:'The Rec'}, enterRec:'Enter The Rec', recStage:'THE REC',
+    unlocked:'The Rec is unlocked on this device.',
+    unlockFailed:"The Rec is unlocked for now, but this device couldn't save it: it will be locked again after you close or reload the page.",
     stat:{three:'Shooting',defense:'Defense',rebounding:'Rebounding'},
   },
   colors:{better:'#7bd88f',worse:'#ff8a7a',same:'#d6e0f0'},
+  // Device-local progression (no accounts, no currency, no run save): which places are unlocked. Unknown/other versions read as locked.
+  progress:{key:'wgn-progress',version:1,places:['rec']},
   opponents:[
     {name:'Rec Center Regulars',players:[
       {displayName:'#22 Pop',name:'Pop',jersey:22,skin:1,look:'bald',role:'stretch',ratings:{three:70,defense:50,rebounding:84}},
@@ -41,4 +46,22 @@ WGN.circuit={
       {displayName:'#33 Tower',name:'Tower',jersey:33,skin:1,look:'bald',role:'stretch',ratings:{three:75,defense:62,rebounding:88}},
       {displayName:'#0 Lock',name:'Lock',jersey:0,skin:1,look:'brown',role:'stopper',ratings:{three:40,defense:96,rebounding:62}}]},
   ],
+  // THE REC (unlocked by a Park clear). Same flow and rules; the difference is how each trio plays, not how good it is on paper
+  // (each trio's rating mean sits inside The Park's range). tendency: hidden multipliers (clamped to CFG.recLeanMin..recLeanMax) on Red's
+  // existing hidden plan weights (offense: space/cut, defense: balanced/no-threes) and on the shared tagged pool (screen vs none). Red
+  // still plays every possession through its own legal reads; nothing is scripted or forced, and the plan is never shown.
+  rec:{name:'The Rec',opponents:[
+    {name:'Downtown Cutters',tendency:{offense:{cut:3,space:.5},defense:{balanced:1.5,'no-threes':.75},pool:{screen:2.5,none:.5}},players:[
+      {displayName:'#8 Slash',name:'Slash',jersey:8,skin:1,look:'brown',role:null,ratings:{three:58,defense:62,rebounding:66}},
+      {displayName:'#21 Pick',name:'Pick',jersey:21,skin:0,look:'bald',role:'stretch',ratings:{three:66,defense:60,rebounding:80}},
+      {displayName:'#5 Curl',name:'Curl',jersey:5,skin:1,look:'blond',role:'shooter',ratings:{three:78,defense:52,rebounding:44}}]},
+    {name:'Arc Spacers',tendency:{offense:{space:3,cut:.5},defense:{balanced:1.5,'no-threes':.75},pool:{screen:1,none:1}},players:[
+      {displayName:'#11 Swish',name:'Swish',jersey:11,skin:0,look:'blond',role:'shooter',ratings:{three:88,defense:46,rebounding:40}},
+      {displayName:'#3 Corner',name:'Corner',jersey:3,skin:1,look:'brown',role:'shooter',ratings:{three:84,defense:52,rebounding:42}},
+      {displayName:'#44 Anchor',name:'Anchor',jersey:44,skin:1,look:'bald',role:'stretch',ratings:{three:70,defense:64,rebounding:82}}]},
+    {name:'The Wall',tendency:{offense:{space:1,cut:1},defense:{'no-threes':4,balanced:.25},pool:{screen:.3,none:1.5}},players:[
+      {displayName:'#50 Brick',name:'Brick',jersey:50,skin:1,look:'bald',role:'stopper',ratings:{three:34,defense:90,rebounding:70}},
+      {displayName:'#7 Hands',name:'Hands',jersey:7,skin:0,look:'brown',role:'stopper',ratings:{three:46,defense:88,rebounding:58}},
+      {displayName:'#24 Board',name:'Board',jersey:24,skin:1,look:'brown',role:'stretch',ratings:{three:62,defense:66,rebounding:86}}]},
+  ]},
 };

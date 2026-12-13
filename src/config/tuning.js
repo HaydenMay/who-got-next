@@ -168,6 +168,8 @@ defense:{
   // Red's hidden plan (src/game/plan.js, with gamePlans): same options and actions as Blue's, locked at matchup start, never shown.
   redPlans:        x(false,'on/off',v=>typeof v==='boolean'?'':'must be true or false','Red picks a hidden game plan (roster-weighted) and runs the same off-ball actions and No Threes rule; plus Red handler plan reads.'),
   redPlanFloor:    n(.25, 'weight',0,5,     'Every plan option keeps at least this weight (variation)...'),
+  recLeanMin:      n(.25, 'x',.05,1,      'Circuit place tendencies (The Rec): the smallest multiplier a trio may put on a plan or pool weight.'),
+  recLeanMax:      n(4,   'x',1,10,       '...and the largest (bounded leans, never a forced plan).'),
   redPlanPivot:    n(50,  'rating',0,100,   '...plus how far its team stat sits above this...'),
   redPlanScale:    n(50,  'rating',1,100,   '...per this many rating points.'),
   redPlanBias:     x({space:'three',cut:'rebounding',balanced:'defense','no-threes':'oppThree'},'option->stat',v=>v&&['space','cut','balanced','no-threes'].every(k=>['three','rebounding','defense','oppThree'].includes(v[k]))?'':'each option needs three | rebounding | defense | oppThree','Team stat behind each option: Red average three / rebounding / defense, or Blue average three (oppThree).'),

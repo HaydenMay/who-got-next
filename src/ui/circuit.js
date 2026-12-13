@@ -4,36 +4,50 @@
 // ROSTER / pregame names while a run is active and restores the quick-play snapshot when the run is left.
 // Logic (CIRCUIT.*) is pure state and is driven directly by tests; the screen below only calls it.
 // ============================================================================================
+// Device-local progression: which Circuit places are unlocked (WGN.circuit.progress). Read once and validated (wrong version, shape or an
+// unknown place = locked). unlock() writes and reads back: 'saved', or 'failed' (still unlocked in memory for this page only).
+const PROGRESS=(()=>{const P=WGN.circuit.progress,known=new Set(P.places);let open=new Set();
+  try{const raw=localStorage.getItem(P.key),o=raw?JSON.parse(raw):null;if(o&&o.v===P.version&&Array.isArray(o.unlocked)&&o.unlocked.every(x=>known.has(x)))open=new Set(o.unlocked);}catch(_){}
+  function unlock(id){if(!known.has(id))return 'invalid';if(open.has(id))return 'already';open.add(id);const val=JSON.stringify({v:P.version,unlocked:[...open]});
+    try{localStorage.setItem(P.key,val);return localStorage.getItem(P.key)===val?'saved':'failed';}catch(_){return 'failed';}}
+  return {unlocked:id=>open.has(id),unlock};})();
 const CIRCUIT=(()=>{
   const D=WGN.circuit,N=D.opponents.length,clone=p=>({...p,ratings:p.ratings?{...p.ratings}:null});
-  const run={active:false,game:0,wins:0,over:null,team:[],offer:null,inGame:false,last:null};
+  // Places share the flow and rules; each has N trios. 'park' is always open; others need PROGRESS.
+  const places={park:{name:D.text.place.park,opponents:D.opponents},rec:{name:D.text.place.rec,opponents:D.rec.opponents}};
+  const run={active:false,where:'park',game:0,wins:0,over:null,team:[],offer:null,inGame:false,last:null,unlock:null};
+  const list=w=>places[w||run.where].opponents;
   let base=null,baseName=null;   // quick-play snapshot, restored by quit()
-  const opp=()=>D.opponents[Math.min(run.game,N-1)];
+  const opp=()=>list()[Math.min(run.game,N-1)];
   const refresh=()=>{if(GL&&GL.refreshRoster)GL.refreshRoster();};
   function apply(){run.team.forEach((p,k)=>ROSTER[k]=clone(p));opp().players.forEach((p,k)=>ROSTER[3+k]=clone(p));matchupData.teams[1].name=opp().name;refresh();}
-  function start(){
+  function start(where='park'){if(!places[where]||(where!=='park'&&!PROGRESS.unlocked(where)))return false;
     if(!run.active){base=ROSTER.map(clone);baseName=matchupData.teams[1].name;}
-    Object.assign(run,{active:true,game:0,wins:0,over:null,offer:null,inGame:false,last:null,team:base.slice(0,3).map(clone)});apply();}
+    Object.assign(run,{active:true,where,game:0,wins:0,over:null,offer:null,inGame:false,last:null,unlock:null,team:base.slice(0,3).map(clone)});apply();return true;}   // always the original trio
   function quit(){if(!run.active)return;base.forEach((p,k)=>ROSTER[k]=clone(p));matchupData.teams[1].name=baseName;
-    Object.assign(run,{active:false,game:0,wins:0,over:null,offer:null,inGame:false,last:null,team:[]});refresh();}
+    Object.assign(run,{active:false,where:'park',game:0,wins:0,over:null,offer:null,inGame:false,last:null,unlock:null,team:[]});refresh();}
   // A finished game. Only counts once, and only for a game that was actually started from the circuit pregame.
   function gameOver(score){if(!run.active||!run.inGame)return false;run.inGame=false;const won=score[0]>score[1];
     run.last={s0:score[0],s1:score[1],opp:opp().name,game:run.game+1,won};
-    if(!won){run.over='lost';run.offer=null;}else{run.wins++;if(run.wins>=N){run.over='cleared';run.offer=null;}else run.offer={after:run.wins,used:false,from:run.game};}
+  // a verified Park clear opens The Rec
+    if(!won){run.over='lost';run.offer=null;}else{run.wins++;if(run.wins>=N){run.over='cleared';run.offer=null;if(run.where==='park')run.unlock=PROGRESS.unlock('rec');}else run.offer={after:run.wins,used:false,from:run.game};}
     return true;}
   const canSwap=()=>!!(run.active&&!run.over&&run.offer&&!run.offer.used&&run.wins<N);
   const advance=()=>{run.offer.used=true;run.game++;apply();};
   function keep(){if(!canSwap())return false;advance();return true;}
   // The only mutation of your team. recruit: 0-2 in the beaten team; slot: any of your 0-2.
-  function swap(recruit,slot){if(!canSwap())return false;const from=D.opponents[run.offer.from].players[recruit];
-    if(!from||!(slot>=0&&slot<3))return false;run.team[slot]=clone(from);advance();return true;}
-  const beaten=()=>run.offer?D.opponents[run.offer.from]:null;
-  return {run,start,quit,gameOver,keep,swap,canSwap,beaten,opp,final:()=>D.opponents[N-1],games:N,clone};
+  function swap(recruit,slot){if(!canSwap())return false;const from=list()[run.offer.from].players[recruit];
+  // one stable identity per roster
+    if(!from||!(slot>=0&&slot<3))return false;if(run.team.some((p,k)=>k!==slot&&p.name===from.name))return false;run.team[slot]=clone(from);advance();return true;}
+  const beaten=()=>run.offer?list()[run.offer.from]:null;
+  return {run,start,quit,gameOver,keep,swap,canSwap,beaten,opp,final:w=>list(w)[N-1],place:w=>places[w||run.where],games:N,clone};
 })();
+// The current Circuit opponent's hidden tendency (The Rec), or null (Quick Game, The Park, no active game). Read by plan.js.
+function circuitTendency(){const r=CIRCUIT.run;return r.active&&!r.over?CIRCUIT.opp().tendency||null:null;}
 
 // ---------------- screen (simple functional UI) ----------------
 const circuitEl=document.getElementById('circuit'),circuitBody=document.getElementById('circuitBody');
-const CT=WGN.circuit.text;let circuitView=null,circuitPick=null;
+const CT=WGN.circuit.text;let circuitView=null,circuitPick=null,circuitPlace='park';
 if(circuitEl&&circuitEl.style)Object.entries(WGN.circuit.colors).forEach(([k,v])=>circuitEl.style.setProperty('--circuit-'+k,v));
 const matchupSub=document.querySelector('.matchup-header p'),matchupSubText=matchupSub&&matchupSub.textContent;
 // Ghost-click guard for screen switches: a touch that switches screens is followed by a synthetic click at the same spot, which
@@ -44,10 +58,13 @@ if(document.addEventListener){document.addEventListener('pointerup',e=>{if(e.poi
   document.addEventListener('click',e=>{if(Date.now()-circuitSwitchAt>=CFG.ghostClickMs||!circuitUp)return;const a=circuitUp,b=e.target;
     if(a===b||(a.contains&&a.contains(b))||(b&&b.contains&&b.contains(a)))return;e.stopPropagation();e.preventDefault();},true);}
 function showCircuit(view,pick){circuitSwitched();circuitView=view;circuitPick=pick||null;PAUSED=true;cancelInputs();cancelMatchupAuto();matchupScreen.classList.add('hide');menu.classList.add('hide');circuitEl.classList.remove('hide');renderCircuit();circuitEl.scrollTop=0;const heading=circuitBody.querySelector&&circuitBody.querySelector('.circuit-head');if(heading&&heading.focus){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});}}
+// The clear screen's progression line: saved, or an honest note that this device could not save it.
+function circuitUnlockNote(){const u=CIRCUIT.run.unlock;return u==='saved'?CT.unlocked:u==='failed'?CT.unlockFailed:'';}
+function showScout(place){circuitPlace=place||'park';showCircuit('scout');}
 function hideCircuit(){circuitSwitched();circuitView=null;circuitPick=null;circuitEl.classList.add('hide');}
 // Show the current matchup through the existing pregame (with its own auto sequence, reduced motion respected).
 function circuitPregame(){hideCircuit();circuitSwitched();menu.classList.add('hide');PAUSED=true;cancelMatchupAuto();
-  if(matchupSub)matchupSub.textContent=CIRCUIT.run.active?CT.stage(CIRCUIT.run.game+1,CIRCUIT.games):matchupSubText;
+  if(matchupSub)matchupSub.textContent=CIRCUIT.run.active?(CIRCUIT.run.where==='park'?'':CT.recStage+' · ')+CT.stage(CIRCUIT.run.game+1,CIRCUIT.games):matchupSubText;
   syncCircuitButtons();matchupView='your';renderMatchup();matchupScreen.classList.remove('hide');
   if(typeof window==='undefined'||typeof setTimeout!=='function')return;
   const motion=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
@@ -94,9 +111,9 @@ function renderCircuit(){
   const r=CIRCUIT.run,add=x=>circuitBody.appendChild(x),h=t=>add(cEl('h2','circuit-head',t)),p=t=>add(cEl('p','circuit-text',t)),row=(...b)=>{const d=cEl('div','circuit-actions');b.forEach(x=>d.appendChild(x));add(d);};
   const last=r.last;
   circuitEl.classList.toggle('circuit-offer-view',circuitView==='offer'||circuitView==='confirm-keep');
-  if(circuitView==='scout'){const f=CIRCUIT.final();h(CT.title);p(CT.rules(CIRCUIT.games,CFG.winScore));
+  if(circuitView==='scout'){const f=CIRCUIT.final(circuitPlace);h(CT.title);if(circuitPlace!=='park')add(cEl('h3','circuit-sub',CIRCUIT.place(circuitPlace).name));p(CT.rules(CIRCUIT.games,CFG.winScore));
     add(cEl('h3','circuit-sub',CT.scout+' · '+f.name));const list=cEl('div','circuit-list');f.players.forEach(x=>list.appendChild(playerCard(x)));add(list);
-    row(cBtn(CT.start,()=>{CIRCUIT.start();circuitPregame();}),cBtn(CT.back,()=>{hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();},'secondary'));}
+    row(cBtn(CT.start,()=>{if(CIRCUIT.start(circuitPlace))circuitPregame();}),cBtn(CT.back,()=>{hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();},'secondary'));}
   else if(circuitView==='offer'&&CIRCUIT.canSwap()){
     const beaten=CIRCUIT.beaten(),offer=r.offer,pick=circuitPick||{recruit:null,slot:null};
     h(CT.compareTitle);p(CT.won(last.s0,last.s1,last.opp,r.wins,CIRCUIT.games));
@@ -127,12 +144,13 @@ function renderCircuit(){
     });
   }
   else if(circuitView==='lost'||circuitView==='cleared'){h(circuitView==='lost'?CT.lost(last.s0,last.s1,last.opp,last.game):CT.cleared(CIRCUIT.games));
-    row(cBtn(CT.again,()=>{CIRCUIT.start();circuitPregame();}),cBtn(CT.quick,leaveCircuit,'secondary'));}
+    if(r.where!=='park')p(CIRCUIT.place().name);const note=circuitUnlockNote();if(note)p(note);
+    row(cBtn(CT.again,()=>{if(CIRCUIT.start(r.where))circuitPregame();}),cBtn(CT.quick,leaveCircuit,'secondary'));}
 }
 { // entries: one on the pregame, one in the pause menu; Quit Run in the pause menu during a run. Quick play's own Play is wrapped only to mark a circuit game as started.
   const enter=document.querySelector('#circuitEnter'),menuEnter=document.querySelector('#circuitMenu'),quit=document.querySelector('#circuitQuit');
-  if(enter){enter.textContent=CT.entry;bindTap(enter,()=>showCircuit('scout'));}
-  if(menuEnter){menuEnter.textContent=CT.menuEntry;bindTap(menuEnter,()=>showCircuit('scout'));}
+  if(enter){enter.textContent=CT.entry;bindTap(enter,()=>showScout('park'));}
+  if(menuEnter){menuEnter.textContent=CT.menuEntry;bindTap(menuEnter,()=>showScout('park'));}
   if(quit){quit.textContent=CT.quit;bindTap(quit,leaveCircuit);}
   if(matchupPlay){const quickGo=matchupPlay.onclick;matchupPlay.onclick=()=>{if(CIRCUIT.run.active&&!CIRCUIT.run.over)CIRCUIT.run.inGame=true;quickGo();};}
   syncCircuitButtons();
