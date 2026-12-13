@@ -225,3 +225,25 @@ main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
 #mapScreen .map-locations div{padding:clamp(7px,1.5dvh,14px);font-size:clamp(13px,3.7vw,17px)}
 #enterPark{position:absolute;bottom:0;left:0}
 @media (orientation:landscape) and (max-height:500px){#mapTitle{top:0;left:28%;font-size:24px}#mapScreen .map-locations{top:15%;bottom:19%;left:40%;right:4%}#mapScreen .map-locations div{padding:3px 10px;line-height:1.05}#mapScreen .map-locations span{display:inline;margin-left:10px}#enterPark{min-height:42px;padding:4px;font-size:18px}}
+
+/* The landing page settles together; its native controls never move or wait. */
+#homeScreen::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 30% 65%,rgba(255,164,55,.11),transparent 48%);animation:court-glow 5s ease-in-out infinite alternate}
+#homeScreen .landing-inner{z-index:1}
+#homeScreen:not(.hide) #homeTitle{animation:landing-light .36s ease-out both}
+#mapScreen:not(.hide) .landing-inner{animation:landing-light .36s ease-out both}
+@keyframes landing-light{from{filter:brightness(.82)}to{filter:brightness(1)}}
+@keyframes court-glow{from{opacity:.35}to{opacity:.8}}
+@media(prefers-reduced-motion:reduce){#homeScreen::before,#homeScreen:not(.hide) #homeTitle,#homeScreen:not(.hide) .landing-actions,#mapScreen:not(.hide) .landing-inner{animation:none}}
+
+.home-load-status{position:absolute;left:0;right:0;bottom:100%;padding:6px;text-align:center;background:#10152fe8;color:#fff3d6;font-weight:800;border-radius:8px}.home-pending{box-shadow:0 0 0 3px #fff3d6}
+
+/* Entrance: visual layers move; button hit targets and focus outlines remain fixed. */
+#homeScreen:not(.hide) #homeTitle{animation:home-title-in .52s ease-out both}
+.landing-actions button{position:relative;isolation:isolate;background:transparent!important}
+.landing-actions button::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:#ffbb0a;pointer-events:none}
+.landing-actions button.secondary::before{background:#ffefd2}
+.home-action-visual{display:block}
+#homeScreen:not(.hide) .landing-actions button::before,#homeScreen:not(.hide) .home-action-visual{animation:home-actions-in .52s ease-out both}
+@keyframes home-title-in{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes home-actions-in{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#homeScreen:not(.hide) #homeTitle,#homeScreen:not(.hide) .landing-actions button::before,#homeScreen:not(.hide) .home-action-visual{animation:none;opacity:1;transform:none}}
