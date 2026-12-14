@@ -1,67 +1,160 @@
 'use strict';
-// Rebound-lane hash marks, mirrored on both sides of the lane. lane = COURT.lines.lane [x,y,w,h]; returns [x0,y,x1,y] segments.
-function recLaneHashes(lane,hash){const [lx,ly,lw]=lane,out=[];
-  for(const d of hash.at){const y=ly+d;out.push([lx-hash.len,y,lx,y],[lx+lw,y,lx+lw+hash.len,y]);}return out;}
-// ===== The Rec gym set for the 3D layer (render-only). Built once inside makeGL and shown or hidden per venue. =====
-// Everything sits outside the playable area or on the floor texture. Court lines come from COURT.lines like The Park's,
-// so the paint registers with the sim. The rim and net are shared with The Park, so the rim never moves.
-// o: {W,H,sinP,cosP,rimC,bz,boardY,rimY,K,h,arc,aniso}
+// Bake the linked Blender instances into two static draws. Layer 1 is the
+// cutaway portion, visible only from the interior. Axes are X, up, depth.
+function recStructure(T,set,cx,wz,surfaces){
+  const setMesh=(geo,material,name,inside)=>{
+    const m=new T.Mesh(geo,material);m.name=name;m.layers.set(inside?1:2);
+    m.position.set(cx,0,wz);set.add(m);return m;
+  };
+  const batches=[[],[]],rgb=[[],[]],normal=new T.Vector3(),ab=new T.Vector3(),ac=new T.Vector3();
+  for(const [name,layer,origins,palette,points,faces,uv] of WGN.recRoom){
+    if(uv.length||['Rim','Glass','Net'].includes(name)){
+      const geo=new T.BufferGeometry(),indices=[];
+      geo.setAttribute('position',new T.Float32BufferAttribute(points.map(x=>x/100),3));
+      for(let i=0;i<faces.length;i+=4)indices.push(faces[i],faces[i+1],faces[i+2]);
+      geo.setIndex(indices);geo.computeVertexNormals();
+      let mat;
+      if(uv.length){
+        geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+        mat=new T.MeshBasicMaterial({map:surfaces[name]});
+      }else{
+        const color='#'+palette[0];
+        if(name==='Net')mat=new T.MeshBasicMaterial({color,wireframe:true,transparent:true,opacity:.75});
+        if(name==='Rim')mat=new T.MeshPhongMaterial({color,flatShading:true,shininess:5});
+        if(name==='Glass')mat=new T.MeshLambertMaterial({color,transparent:true,opacity:.26,depthWrite:false});
+      }
+      const m=setMesh(geo,mat,name,layer);
+      m.position.add(new T.Vector3(...origins[0]));
+      if(name==='Glass')m.renderOrder=1;
+      continue;
+    }
+    const colors=palette.map(k=>new T.Color('#'+k));
+    const v=i=>new T.Vector3().fromArray(points,i*3).multiplyScalar(.01);
+    for(let i=0;i<faces.length;i+=4){
+      const a=v(faces[i]),b=v(faces[i+1]),c=v(faces[i+2]),id=faces[i+3];
+      normal.crossVectors(ab.subVectors(b,a),ac.subVectors(c,a)).normalize();
+      const lamp=palette[id]==='f7f3ea'||palette[id]==='fff1cf',col=colors[id];
+      const sun=.83+.19*normal.y+.09*normal.z-.08*normal.x;
+      for(const [x,y,z] of origins)for(const p of [a,b,c]){
+        const height=y+p.y,depth=z+p.z;
+        const ao=.78+.22*Math.min(1,height/19);
+        const light=lamp?1:ao*(sun+.07*Math.cos((depth-58)*Math.PI/48)+.11*Math.cos((x+p.x)*Math.PI/72));
+        batches[layer].push(x+p.x,height,depth);
+        rgb[layer].push(light*col.r,light*col.g,light*col.b);
+      }
+    }
+  }
+  batches.forEach((positions,i)=>{
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(rgb[i],3));
+    setMesh(geo,new T.MeshBasicMaterial({vertexColors:true}),i?'Rafters':'Joinery',i);
+  });
+}
+
+// Seeded surface finishes on Blender UVs. Coordinates use the same court
+// units as the markings exported by rec_room.py. No gameplay state.
 function buildGymSet(T,o){
-  const V=WGN.venues.rec,{W,H,sinP,cosP,K}=o,set=new T.Group();set.name='gym';
-  const L=(col,opt={})=>new T.MeshLambertMaterial(Object.assign({color:col},opt));
-  const lit=(col,opt={})=>{const m=L(col,opt);m.emissive.set(opt.map?'#ffffff':col).multiplyScalar(V.wall.lift);if(opt.map)m.emissiveMap=opt.map;return m;};   // walls and pads
+  const V=WGN.venues.rec,{W,sinP,K}=o,set=new T.Group();set.name='gym';
   let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   const tone=(hex,k)=>{const n=parseInt(hex.slice(1),16),c=[n>>16,(n>>8)&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*k))));return `rgb(${c})`;};
   const canvasTex=(w,hh,draw,s=4)=>{const c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(hh*s);const x=c.getContext('2d');x.scale(s,s);draw(x);
     const t=new T.CanvasTexture(c);t.anisotropy=o.aniso;return t;};
-  // --- floor: staggered maple strips, light grain, satin, painted border and key, then the same lines as The Park
-  const F=V.floor,P=V.paint,Wl=V.wall,Pd=V.pads;
-  const floorTex=canvasTex(W,H,x=>{
-    x.fillStyle=F.maple;x.fillRect(0,0,W,H);
-    for(let bx=0;bx<W;bx+=F.boardW){let by=-rnd()*F.boardMax;
-      while(by<H){const len=F.boardMin+rnd()*(F.boardMax-F.boardMin);
-        x.fillStyle=tone(F.maple,1+(rnd()*2-1)*F.mapleVar);x.fillRect(bx,by,F.boardW,len);
-        x.globalAlpha=F.grainA;x.strokeStyle=F.grain;x.lineWidth=.28;
-        for(let k=0;k<F.grainPerBoard;k++){const gx=bx+.5+rnd()*(F.boardW-1);x.beginPath();x.moveTo(gx,by);
-          x.bezierCurveTo(gx+(rnd()-.5)*.8,by+len*.33,gx+(rnd()-.5)*.8,by+len*.66,gx+(rnd()-.5)*.6,by+len);x.stroke();}
-        x.globalAlpha=F.endA;x.fillStyle=F.seam;x.fillRect(bx,by+len-.3,F.boardW,.35);x.globalAlpha=1;by+=len;}
-      x.globalAlpha=F.seamA;x.fillStyle=F.seam;x.fillRect(bx,0,.28,H);x.globalAlpha=1;}
-    const bw2=W*F.sheenW/2,sb=x.createLinearGradient(W/2-bw2,0,W/2+bw2,0);sb.addColorStop(0,'rgba(255,247,234,0)');sb.addColorStop(.5,F.sheen);sb.addColorStop(1,'rgba(255,247,234,0)');
-    x.globalAlpha=F.sheenA;x.fillStyle=sb;x.fillRect(0,0,W,H);
-    const sh=x.createRadialGradient(o.h.x,o.h.y+40,6,o.h.x,o.h.y+40,120);sh.addColorStop(0,F.sheen);sh.addColorStop(1,'rgba(255,247,234,0)');
-    x.globalAlpha=F.sheenA*.8;x.fillStyle=sh;x.fillRect(0,0,W,H);
-    const rf=x.createLinearGradient(0,Wl.y,0,Wl.y+F.reflectLen);rf.addColorStop(0,F.reflect);rf.addColorStop(1,'rgba(34,52,76,0)');
-    x.globalAlpha=F.reflectA;x.fillStyle=rf;x.fillRect(0,Wl.y,W,F.reflectLen);x.globalAlpha=1;
-    const [ox,oy,ow,oh]=K.outer;x.globalAlpha=P.borderA;x.fillStyle=P.border;                       // out-of-bounds band
-    x.fillRect(0,0,W,oy);x.fillRect(0,oy+oh,W,H-oy-oh);x.fillRect(0,oy,ox,oh);x.fillRect(ox+ow,oy,W-ox-ow,oh);
-    x.globalAlpha=F.reflectA*.8;x.fillStyle=rf;x.fillRect(0,Wl.y,W,F.reflectLen);                    // the reflection also sits on the paint
-    x.globalAlpha=P.keyA;x.fillStyle=P.key;x.fillRect(...K.lane);x.globalAlpha=1;                      // painted key
-    x.strokeStyle=P.line;x.lineWidth=P.lineW;x.lineCap='butt';
-    x.strokeRect(...K.outer);x.strokeRect(...K.lane);x.beginPath();for(const [x0,y0,x1,y1] of recLaneHashes(K.lane,V.laneHash)){x.moveTo(x0,y0);x.lineTo(x1,y1);}x.stroke();x.beginPath();x.arc(o.h.x,o.h.y,o.arc,0,Math.PI);x.stroke();x.beginPath();x.arc(K.ft.x,K.ft.y,K.ft.r,0,Math.PI);x.stroke();});
-  const floor=new T.Mesh(new T.PlaneGeometry(W,H/sinP),L('#ffffff',{map:floorTex}));floor.rotation.x=-Math.PI/2;floor.position.set(W/2,0,(H/2)/sinP);set.add(floor);
-  // --- back wall: plain painted block behind the pads; at this camera only its lowest strip shows
-  const wz=Wl.y/sinP,ww=W+60;
-  const blockTex=canvasTex(64,32,x=>{x.fillStyle=Wl.block;x.fillRect(0,0,64,32);x.fillStyle=Wl.mortar;
-    for(let r=0;r<4;r++){x.fillRect(0,r*8,64,.6);const off=r%2?8:0;for(let c=-1;c<5;c++)x.fillRect(c*16+off,r*8,.6,8);}},8);
-  blockTex.wrapS=blockTex.wrapT=T.RepeatWrapping;blockTex.repeat.set(ww/(Wl.blockW*4),Wl.h/(Wl.blockH*4));
-  const wall=new T.Mesh(new T.PlaneGeometry(ww,Wl.h),lit('#ffffff',{map:blockTex}));wall.position.set(W/2,Wl.h/2,wz);set.add(wall);
-  // --- wall pads: plain panels with clear seams and a lighter top cap (no lettering: the court clock sits over them)
-  const padTex=canvasTex(ww,Pd.h,x=>{x.fillStyle=Pd.color;x.fillRect(0,0,ww,Pd.h);x.fillStyle=Pd.seam;
-    for(let px=(ww/2)%Pd.panelW;px<ww;px+=Pd.panelW)x.fillRect(px-Pd.seamW/2,0,Pd.seamW,Pd.h);x.fillRect(0,Pd.h-1.2,ww,1.2);},4);
-  const padSide=lit(Pd.color),pads=new T.Mesh(new T.BoxGeometry(ww,Pd.h,Pd.d),[padSide,padSide,padSide,padSide,lit('#ffffff',{map:padTex}),padSide]);
-  pads.position.set(W/2,Pd.h/2,wz+Pd.d/2+.2);set.add(pads);
-  const cap=new T.Mesh(new T.BoxGeometry(ww,Pd.capH,Pd.d+.6),lit(Pd.cap));cap.position.set(W/2,Pd.h+Pd.capH/2,wz+Pd.d/2+.3);set.add(cap);
-  // --- gym hoop: glass board, framed edge and square, bottom pad, two struts back to the wall (rim and net are shared)
-  const Hp=V.hoop,bx=o.rimC.x,by=o.boardY,bz=o.bz,bw=36,bh=23,fw=Hp.frameW;
-  const glass=new T.Mesh(new T.BoxGeometry(bw,bh,1.2),L(Hp.glass,{transparent:true,opacity:Hp.glassA,depthWrite:false}));
-  glass.position.set(bx,by,bz);glass.renderOrder=1;set.add(glass);
-  const bar=(w,hh,d,col,px,py,pz)=>{const m=new T.Mesh(new T.BoxGeometry(w,hh,d),L(col));m.position.set(px,py,pz);set.add(m);return m;};
-  bar(bw,fw,1.8,Hp.frame,bx,by+bh/2-fw/2,bz);bar(fw,bh,1.8,Hp.frame,bx-bw/2+fw/2,by,bz);bar(fw,bh,1.8,Hp.frame,bx+bw/2-fw/2,by,bz);
-  bar(bw+1,2.8,2.8,Hp.pad,bx,by-bh/2+.4,bz+.3);                                                   // padded bottom edge
-  const sqW=13,sqH=10,sqY=o.rimY+5,sf=1.1;                                                         // shooter's square (same place as The Park's)
-  bar(sqW,sf,.4,Hp.square,bx,sqY+sqH/2,bz+.85);bar(sf,sqH,.4,Hp.square,bx-sqW/2,sqY,bz+.85);bar(sf,sqH,.4,Hp.square,bx+sqW/2,sqY,bz+.85);
-  Hp.braces.forEach(([hb,hw])=>{const a=new T.Vector3(bx,hw,wz+Pd.d+.3),b=new T.Vector3(bx,hb,bz-1.4),len=a.distanceTo(b);   // board back -> wall, sloping down
-    const s=new T.Mesh(new T.BoxGeometry(2.6,2.6,len),L(Hp.steel));s.position.copy(a).lerp(b,.5);s.lookAt(b);set.add(s);});
-  bar(2.4,Hp.braces[1][0]-Hp.braces[0][0],2.4,Hp.steel,bx,(Hp.braces[0][0]+Hp.braces[1][0])/2,bz-1.4);   // upright tying both braces to the board
+  const F=V.floor,P=V.paint,Wl=V.wall,wz=Wl.y/sinP;
+  const fwRoom=460,fhRoom=500*sinP,left=(W-fwRoom)/2;
+  const floorTex=canvasTex(fwRoom,fhRoom,x=>{
+    x.translate(-left,-Wl.y);
+    const bottom=Wl.y+fhRoom,all=()=>x.fillRect(left,Wl.y,fwRoom,fhRoom);
+    x.fillStyle=F.maple;all();
+    let lastStart=0;
+    for(let bx=left;bx<W-left;bx+=F.boardW){
+      // Stagger courses and individual end joints. Grain follows each plank.
+      let by=Wl.y-lastStart;lastStart=(lastStart+23+rnd()*19)%F.boardMin;
+      while(by<bottom){
+        const len=F.boardMin+rnd()*(F.boardMax-F.boardMin);
+        x.fillStyle=tone(F.maple,1+(rnd()*2-1)*F.mapleVar);x.fillRect(bx,by,F.boardW+.25,len+.25);
+        x.globalAlpha=F.grainA;x.strokeStyle=F.grain;
+        for(let k=0;k<F.grainPerBoard;k++){
+          const gx=bx+.45+rnd()*(F.boardW-.9);x.lineWidth=.12+rnd()*.48;x.beginPath();x.moveTo(gx,by);
+          x.bezierCurveTo(gx+rnd(),by+len*.24,gx-rnd(),by+len*.61,gx+rnd()-.5,by+len);x.stroke();
+        }
+        x.globalAlpha=F.endA;x.fillStyle=F.seam;x.fillRect(bx,by+len-.35,F.boardW,.35);x.globalAlpha=1;by+=len;
+      }
+      x.globalAlpha=F.seamA;x.fillStyle=F.seam;x.fillRect(bx,Wl.y,.28,fhRoom);x.globalAlpha=1;
+    }
+    const [ox,oy,ow,oh]=K.outer;x.globalAlpha=P.borderA;x.fillStyle=P.border;
+    x.fillRect(left,Wl.y,fwRoom,oy-Wl.y);x.fillRect(left,oy+oh,fwRoom,bottom-oy-oh);
+    x.fillRect(left,oy,ox-left,oh);x.fillRect(ox+ow,oy,W-left-ox-ow,oh);
+    x.globalAlpha=P.keyA;x.fillStyle=P.key;x.fillRect(...K.lane);x.globalAlpha=1;
+    // Broad satin reflections of the two banks of fittings and the high windows.
+    for(const cx of [W/2-133,W/2+133]){
+      const sh=x.createLinearGradient(cx-55,0,cx+55,0);
+      for(const [t,a] of [[0,'00'],[.35,'1e'],[.5,'31'],[.65,'1e'],[1,'00']])sh.addColorStop(t,F.sheen+a);
+      x.fillStyle=sh;all();
+    }
+    for(let d=0;d<5;d++){
+      const y=Wl.y+(d*96+15)*sinP;
+      for(let j=0;j<190;j++){
+        x.fillStyle=F.sheen;x.globalAlpha=rnd()*.115;
+        x.fillRect(1+rnd()*42,y+rnd()*68,1+rnd()*18,.5+rnd()*1.6);
+      }
+    }
+    x.globalAlpha=1;
+    const rf=x.createLinearGradient(0,Wl.y,0,Wl.y+F.reflectLen);
+    rf.addColorStop(0,F.reflect);rf.addColorStop(.21,F.reflect+'55');rf.addColorStop(1,F.reflect+'00');
+    x.fillStyle=rf;all();
+    const edge=x.createLinearGradient(left,0,W-left,0);
+    for(const [t,a] of [[0,'ab'],[.025,'30'],[.13,'00'],[.88,'00'],[.97,'31'],[1,'ab']])edge.addColorStop(t,'#452719'+a);
+    x.fillStyle=edge;all();
+    x.shadowColor='#3a2119aa';x.shadowBlur=24;x.fillStyle='#52290c4a';
+    for(const z of [177,313])x.fillRect(W/2+207,Wl.y+(z-65)*sinP,11,130*sinP);
+    x.shadowBlur=0;
+  });
+  // A running bond with warm light from the pendant rows and darker
+  // corners. Window reveals sit behind the physical sill and steel bars.
+  const wall=(span,windows=false,layer=0)=>{
+    const wh=Wl.h,map=canvasTex(span,wh,x=>{
+      for(let j=0;j<wh/Wl.blockH;j++)for(let i=-1;i<span/Wl.blockW;i++){
+        const l=(i+(j%2)/2)*Wl.blockW,t=wh-(j+1)*Wl.blockH;
+        x.fillStyle=Wl.mortar;x.fillRect(l,t,Wl.blockW+.6,Wl.blockH+.6);
+        x.fillStyle=tone(Wl.block,1+(rnd()-.5)*.054);x.fillRect(l+.34,t+.36,Wl.blockW-.35,Wl.blockH-.4);
+        x.fillStyle='#fff9ee52';x.fillRect(l+.4,t+.4,Wl.blockW-.6,.32);
+      }
+      const band=x.createLinearGradient(0,0,0,wh);
+      for(const [t,col] of [[0,'#301c1aaa'],[.15,'#63351935'],[.3,'#ffb9672b'],[.67,'#7d48231c'],[.97,'#2c15243e'],[1,'#251e27a8']])band.addColorStop(t,col);
+      x.fillStyle=band;x.fillRect(0,0,span,wh);
+      const side=x.createLinearGradient(0,0,span,0);
+      for(const t of [0,1])side.addColorStop(t,'#3321216b');
+      for(const t of [.07,.93])side.addColorStop(t,'#33212100');
+      x.fillStyle=side;x.fillRect(0,0,span,wh);
+      if(span===460){
+        for(let i=0;i<span;i++){
+          x.globalAlpha=.095*(1-Math.cos((i-span/2)*Math.PI/66.5));
+          x.fillStyle='#491f15';x.fillRect(i,0,1,wh);
+        }
+        x.globalAlpha=1;
+        if(!layer){x.shadowColor='#29151b';x.shadowBlur=18;x.fillStyle='#42333a';x.fillRect(0,wh-62,span,62);}
+      }else{
+        for(let i=10;i<span;i+=96){
+          x.shadowColor='#4f3928a0';x.shadowBlur=15;x.fillStyle='#615042';x.fillRect(i-3,0,6,wh);
+          if(!windows)continue;
+          const t=wh-130,l=i+5;
+          const sky=x.createLinearGradient(0,t,0,t+32);sky.addColorStop(0,'#a6c5db');sky.addColorStop(1,'#fff3d0');
+          x.fillStyle=sky;x.fillRect(l,t,86,32);x.shadowBlur=0;
+          x.save();x.beginPath();x.rect(l,t,86,32);x.clip();
+          // Distant soft tree line, broken by mullions.
+          for(let j=0;j<75;j++){
+            const u=rnd()*86,horizon=23+6*Math.sin(u*.12+i);
+            x.fillStyle=['#9396597a','#b9ae6780','#6b804e52','#fbe2a654'][j%4];
+            x.beginPath();x.arc(l+u,t+horizon+12*rnd(),1+rnd()*8,0,2*Math.PI);x.fill();
+          }
+          x.restore();
+        }
+      }
+    },2);
+    return map;
+  };
+  recStructure(T,set,W/2,wz,{Maple:floorTex,Baseline:wall(460),Entry:wall(460,false,1),
+    Windows:wall(500,true),'Bench wall':wall(500)});
   return {set};
 }

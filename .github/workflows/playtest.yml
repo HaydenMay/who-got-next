@@ -1,6 +1,10 @@
 name: Deploy playtest
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/render/camera-pose.js'
   workflow_dispatch:
     inputs:
       crew_cut:
@@ -42,6 +46,7 @@ jobs:
       - run: npm test
       - run: npm run build:preset -- player-roles --playtest
       - run: install -D dist/who-got-next-player-roles.html site/index.html
+      - run: install -D dist/who-got-next-player-roles.html site/camera/index.html
       - name: Verify current live root for preview deployment
         if: ${{ inputs.crew_cut || inputs.ots_camera || inputs.blue_five || inputs.six_lineup }}
         run: echo "f9f73ca1e2a45df7e70ec9ee1fca50326b6ae7b85dc78acc9cce6c000993a93f  site/index.html" | sha256sum -c

@@ -4,7 +4,16 @@
 <!-- Dev entry: open this file directly (no server needed). `npm run build` inlines everything below into dist/who-got-next.html. -->
 <!-- Text is filled from src/config/text.js at boot; colors come from src/config/colors.js. -->
 <main><header><h1><span id=gameName></span><small id=rules></small></h1><div class=hr><div id=score aria-live=polite></div><button id=menuBtn></button></div></header><div id=stage><canvas id=court width=410 height=400></canvas><span id=carrierId hidden aria-hidden=true></span></div><div id=note aria-live=polite></div><footer><div id=passButtons hidden role=group aria-label="Pass to teammate"><button id=passToA type=button class=secondary disabled></button><button id=passToB type=button class=secondary disabled></button><button id=passAim type=button class=secondary hidden disabled>Pass</button></div><button id=shoot disabled></button></footer><p id=tip></p></main>
-<section id=homeScreen role=dialog aria-modal=true aria-labelledby=homeTitle><div class=landing-inner><h1 id=homeTitle><img src="assets/wordmark.webp" alt="Who Got Next"></h1><div class=court-art aria-hidden=true><div class=art-light>✦</div><div class=art-hoop></div><div class=art-fence></div><div class=art-floor></div></div><div class=landing-actions><button id=homeCircuit><span class=home-action-visual>Circuit<small>Win games. Recruit players.</small></span></button><button id=homeQuick class=secondary><span class=home-action-visual>Quick Game</span></button></div></div></section>
+<details id="cameraStudio" hidden><summary>Camera Studio</summary><div class="studio-body">
+<p>Live view. The camera always faces the hoop end.</p>
+<label for="studio-tilt">Tilt from floor view <output id="studio-tilt-value"></output></label><input id="studio-tilt" type="range" min="-20" max="45" step="1">
+<label for="studio-height">Height <output id="studio-height-value"></output></label><input id="studio-height" type="range" min="32" max="75" step="1">
+<label for="studio-fov">Field of view <output id="studio-fov-value"></output></label><input id="studio-fov" type="range" min="55" max="100" step="1">
+<label for="studio-framing">Lift players in frame <output id="studio-framing-value"></output></label><input id="studio-framing" type="range" min="0" max="100" step="1">
+<label for="studio-follow">Follow controlled player <input id="studio-follow" type="checkbox"></label>
+<div class="studio-actions"><button id="studio-floor" type="button">Original floor</button><button id="studio-reset" type="button">Reset to +30°</button></div>
+</div></details>
+<section id=homeScreen role=dialog aria-modal=true aria-labelledby=homeTitle><div class=landing-inner><h1 id=homeTitle><img src="assets/wordmark.webp" alt="Who Got Next"></h1><div class=court-art aria-hidden=true><div class=art-light>✦</div><div class=art-hoop></div><div class=art-fence></div><div class=art-floor></div></div><div class=landing-actions><button type="button" id="studio-play" hidden>Play The Rec · Camera Studio</button><button id=homeCircuit><span class=home-action-visual>Circuit<small>Win games. Recruit players.</small></span></button><button id=homeQuick class=secondary><span class=home-action-visual>Quick Game</span></button></div></div></section>
 <section id=mapScreen class=hide role=dialog aria-modal=true aria-labelledby=mapTitle><div class=landing-inner><button id=mapBack class=secondary>Back</button><h1 id=mapTitle>Circuit</h1><div class=map-scene aria-hidden=true><div class=map-path></div><div class=map-court></div><div class=map-building></div><div class=map-night></div></div><div class=map-locations><div>The Park <span>Available</span></div><div id=mapRec>The Rec <span id=mapRecState>Locked</span></div><div>Night Court <span>Locked</span></div></div><button id=enterPark>Enter The Park</button><button id=enterRec class=hide>Enter The Rec</button></div></section>
 <section id=matchup class=hide role=dialog aria-modal=true aria-labelledby=matchupTitle>
   <div class=matchup-inner>
@@ -60,6 +69,6 @@
 <script src="src/main.js"></script>
 <!-- /build:game -->
 <!-- build:gfx (separate block: if the 3D layer fails, the game keeps running in 2D) -->
-<script src="src/render/body-v2-data.js"></script><script src="src/render/hair-v2-data.js"></script><script src="src/render/body-v2.js"></script><script src="src/render/gym3d.js"></script><script src="src/render/gl3d.js"></script>
+<script src="src/render/body-v2-data.js"></script><script src="src/render/hair-v2-data.js"></script><script src="src/render/body-v2.js"></script><script src="src/render/rec-room-data.js"></script><script src="src/render/camera-pose.js"></script><script src="src/render/camera-studio.js"></script><script src="src/render/gym3d.js"></script><script src="src/render/gl3d.js"></script>
 <!-- /build:gfx -->
 </html>

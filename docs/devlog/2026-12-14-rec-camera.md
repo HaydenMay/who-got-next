@@ -1,0 +1,5 @@
+# The Rec: low follow camera and Camera Studio
+
+The Rec now uses its Blender-authored gym and a low perspective camera by default. The height remains 46 court units. Its pitch is 30 degrees upward from the original floor preview, with fixed yaw and an off-center lens to keep the court in frame. The rig eases toward the controlled player rather than turning with them. Park and Quick Game keep the original view. Use `?recCam=normal` for the legacy Rec camera or `?recCam=low` for the 47-degree comparison.
+
+The separate `/camera/` route runs the same build, with an in-memory Rec unlock for testing and sliders for tilt, height, field of view, framing and follow. Studio settings stay local to the studio; regular play uses the default settings. The existing Circuit, recruiting and scoring remain unchanged.

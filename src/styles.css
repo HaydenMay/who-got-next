@@ -252,3 +252,20 @@ main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
 #enterRec{position:absolute;left:0;bottom:60px;width:100%;min-height:44px;background:#ffefd2;color:#12172c;font-size:18px;font-weight:900}#enterRec:disabled,#enterPark:disabled{opacity:.5}
 @media (max-height:580px){#enterRec{bottom:50px;min-height:40px;font-size:16px;padding:4px}}
 @media (orientation:landscape) and (max-height:500px){#enterRec{bottom:48px;width:38%;min-height:34px;font-size:15px;padding:2px}}
+
+/* Camera Studio uses a fixed panel so it never increases page height. */
+#cameraStudio[hidden]{display:none}
+#cameraStudio{position:fixed;z-index:1500;top:max(8px,env(safe-area-inset-top));right:10px;width:min(305px,calc(100vw - 20px));text-align:left;color:#f5eee0;pointer-events:none;font:600 14px system-ui,sans-serif}
+#cameraStudio summary,#cameraStudio .studio-body{pointer-events:auto}
+#cameraStudio summary{list-style:none;cursor:pointer;display:table;margin-left:auto;background:#13212c;border:1px solid #c39355;border-radius:8px;padding:9px 13px;color:#ffe7c1;min-height:40px;box-sizing:border-box}
+#cameraStudio summary::-webkit-details-marker{display:none}
+#cameraStudio .studio-body{margin-top:5px;background:#14212cf7;border:1px solid #7f694d;border-radius:10px;padding:10px 12px 12px;box-shadow:0 6px 20px #0009;touch-action:manipulation;max-height:calc(100dvh - 64px);overflow:auto}
+#cameraStudio p{margin:0 0 8px;color:#dbcbaf;font-size:12px}
+#cameraStudio label{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#cameraStudio output{color:#ffe2a9;font-variant-numeric:tabular-nums}
+#cameraStudio input[type=range]{accent-color:#ffc978;width:100%;height:24px;margin:0 0 3px;touch-action:pan-y}
+#cameraStudio input[type=checkbox]{width:19px;height:19px;accent-color:#ffc978}
+#cameraStudio .studio-actions{display:flex;gap:8px;margin-top:8px}
+#cameraStudio button{flex:1;background:#23374a;min-height:38px;padding:3px 8px;border-radius:6px;color:#fff;border:1px solid #ffffff36;font:inherit}
+#studio-play{background:#efbd75;color:#152535;font-weight:900;border:0;border-radius:8px;padding:11px 15px;min-height:44px;margin-bottom:5px}
+#studio-play[hidden]{display:none}

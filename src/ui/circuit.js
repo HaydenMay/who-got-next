@@ -8,6 +8,7 @@
 // unknown place = locked). unlock() writes and reads back: 'saved', or 'failed' (still unlocked in memory for this page only).
 const PROGRESS=(()=>{const P=WGN.circuit.progress,known=new Set(P.places);let open=new Set();
   try{const raw=localStorage.getItem(P.key),o=raw?JSON.parse(raw):null;if(o&&o.v===P.version&&Array.isArray(o.unlocked)&&o.unlocked.every(x=>known.has(x)))open=new Set(o.unlocked);}catch(_){}
+  if(typeof location!=='undefined'&&(/\/camera(?:\/index\.html)?\/?$/.test(location.pathname)||new URLSearchParams(location.search).get('studio')==='1'))open.add('rec');
   function unlock(id){if(!known.has(id))return 'invalid';if(open.has(id))return 'already';open.add(id);const val=JSON.stringify({v:P.version,unlocked:[...open]});
     try{localStorage.setItem(P.key,val);return localStorage.getItem(P.key)===val?'saved':'failed';}catch(_){return 'failed';}}
   return {unlocked:id=>open.has(id),unlock};})();

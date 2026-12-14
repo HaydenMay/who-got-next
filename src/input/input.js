@@ -21,20 +21,30 @@ function showKnob(v){const R=CFG.stickRadius,d=v?Math.hypot(v.dx,v.dy):0,k=d>R?R
 function syncStick(){if(!fixedStick())return;const on=!!(g.active&&!g.win&&!PAUSED);if(on!==stickShown){stickShown=on;stickEl.style.display=on?'block':'none';}}
 function cancelStick(){if(ptr){ptr=null;g.stick=null;hideStick();}}
 function setStickMode(m){cancelStick();stickMode=m;try{localStorage.setItem('wgn-stick-mode',m);}catch(_){}stickEl.style.display='none';stickShown=null;styleStick();syncStick();}
+// Project the teammate onto the displayed court. Keep the original circular
+// touch radius and finger offset in canvas pixels, even on a foreshortened floor.
+function tapDistance(pt,p){
+  if(GL&&GL.floorView){
+    const b=canvas.getBoundingClientRect(),[x,y]=GL.torsoCss(g.p.indexOf(p));
+    return Math.hypot(pt.x-x*W/b.width,pt.y-CFG.tapPickYOffset-y*H/b.height);
+  }
+  const k=GL&&GL.groundScale;
+  return k&&k!==1?dist(pt,{x:p.x,y:H/2+(p.y-H/2)*k}):dist(pt,p);
+}
 // Valid tap target under the finger: offense = a teammate other than the ball handler (aim / confirm pass); defense = a teammate other than the one you control (switch).
 function tapTargetAt(e){const b=canvas.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)return undefined;
   const pt={x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height+CFG.tapPickYOffset},own=g.possession===0?g.carry:g.control;
-  return [0,1,2].find(i=>i!==own&&!g.p[i].off&&dist(pt,g.p[i])<CFG.tapPickRadius);}
+  return [0,1,2].find(i=>i!==own&&!g.p[i].off&&tapDistance(pt,g.p[i])<CFG.tapPickRadius);}
 function styleStick(){const s=(el,d)=>{el.style.width=el.style.height=d+'px';};s(ringEl,CFG.stickRadius*2);s(dzEl,CFG.stickDead*2);s(knobEl,CFG.stickKnob);const st=stickEl.style;st.setProperty('--stickR',CFG.stickRadius+'px');st.setProperty('--stickInsetX',CFG.stickInsetX+'px');st.setProperty('--stickInsetY',CFG.stickInsetY+'px');
   if(stickEl.classList){stickEl.classList.toggle('fixed',fixedStick());if(fixedStick()){st.left=st.top='';}}st.setProperty('--ring',COLORS.stick.ring);st.setProperty('--fill',COLORS.stick.fill);st.setProperty('--knob',COLORS.stick.knob);}
 function inZone(e){const r=canvas.getBoundingClientRect();return e.clientX<innerWidth*CFG.stickZoneW&&e.clientY>r.top+r.height*CFG.stickZoneTop;}
 function tapAt(e,offense){const b=canvas.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom){if(offense)g.target=null;return;}
-  const pt={x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height+CFG.tapPickYOffset};let i=[0,1,2].filter(i=>!g.p[i].off&&dist(pt,g.p[i])<CFG.tapPickRadius).sort((i,j)=>dist(pt,g.p[i])-dist(pt,g.p[j]))[0];
+  const pt={x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height+CFG.tapPickYOffset};let i=[0,1,2].filter(i=>!g.p[i].off&&tapDistance(pt,g.p[i])<CFG.tapPickRadius).sort((i,j)=>tapDistance(pt,g.p[i])-tapDistance(pt,g.p[j]))[0];
   if(offense){if(i!==undefined)pick(i);else g.target=null;}else if(i!==undefined)switchDef(i);}
 // Outlet cutter only: a touch whose touch-down picked HIM (same rule as tapAt: nearest of all three, your own handler included) still counts
 // at lift if he ran out from under the finger and nobody (handler included) is under it then. Same outlet run; stale / drag / cancel rules unchanged.
 function nearestTapAt(e){const b=canvas.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)return undefined;
-  const pt={x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height+CFG.tapPickYOffset};return [0,1,2].filter(i=>!g.p[i].off&&dist(pt,g.p[i])<CFG.tapPickRadius).sort((i,j)=>dist(pt,g.p[i])-dist(pt,g.p[j]))[0];}
+  const pt={x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height+CFG.tapPickYOffset};return [0,1,2].filter(i=>!g.p[i].off&&tapDistance(pt,g.p[i])<CFG.tapPickRadius).sort((i,j)=>tapDistance(pt,g.p[i])-tapDistance(pt,g.p[j]))[0];}
 function doTap(p,e){if(p.poss===0){if(p.liveAtDown&&live()){if(g.outlet&&p.downOutlet===g.outlet&&p.downHit===g.outlet.i&&nearestTapAt(e)===undefined)pick(g.outlet.i);else tapAt(e,true);}}else tapAt(e,false);}
 function keyVec(){let x=0,y=0;for(const k of held){const v=CFG.keys.move[k];if(v){x+=v[0];y+=v[1];}}const d=Math.hypot(x,y);return d?{dx:x/d*CFG.stickRadius,dy:y/d*CFG.stickRadius}:null;}
 app.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest(fixedStick()?'button:not([disabled])':'button'))return;   // fixed: a touch the browser snaps onto a DISABLED Shoot can still steer
