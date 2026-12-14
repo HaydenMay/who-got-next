@@ -20,3 +20,6 @@ test('normal perspective does not edit the lens matrix or adjust the lens when f
  assert.doesNotMatch(rig,/projectionMatrix\.elements|setViewOffset|fitWidth/);
  assert.match(rig,/floorCam\.fov=s\.fov/);
 });
+test('Rec uses the approved rounded follow-camera preset',()=>{
+ assert.deepEqual(defaults,{tilt:-20,height:130,fov:45,follow:true,distance:260});
+});

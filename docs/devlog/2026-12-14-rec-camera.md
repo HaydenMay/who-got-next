@@ -11,3 +11,7 @@ The first preview moved partway toward a player and clamped at the back of the r
 ## Fixed-lens revision
 
 Phone playtesting caught lean and stretching from the pitched, off-center, widening lens. This pass removes projection shifts and automatic FOV changes. The camera moves sideways, back, and slightly up to frame play through a centered perspective lens; the simulation, player scale and court geometry are unchanged. Camera Studio retains manual tilt, height, lens and following-distance controls.
+
+## iPhone playtest preset
+
+Hayden liked the fixed-lens view at −18° tilt, 129 height, 45° field of view and 258 follow distance. The new defaults round these to −20°, 130, 45° and 260, with Follow on. Camera Studio keeps saved adjustments and offers the new preset through Reset follow view.

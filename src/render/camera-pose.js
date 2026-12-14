@@ -1,6 +1,6 @@
 'use strict';
 const WgnCameraPose=(()=>{
- const defaults=Object.freeze({tilt:-10,height:96,fov:53,follow:true,distance:258});
+ const defaults=Object.freeze({tilt:-20,height:130,fov:45,follow:true,distance:260});
  function pose(s,p,points,x,z,dt,aspect=1){
    if(!s.follow||!p)return {x:205,y:s.height,z:512,pitch:s.tilt,yaw:0};
    const group=points.length?points:[p];
