@@ -27,7 +27,9 @@ function setRedPlanOverride(x){redPlanOverride=x?sanitizeGamePlan(x):null;return
 const redPlanOn=()=>CFG.redPlans===true&&planOn()&&!!g.redPlan;
 const redPlanOff=k=>redPlanOn()&&g.redPlan.offense===k,redPlanDef=k=>redPlanOn()&&g.redPlan.defense===k;
 function redPlanStat(k){const avg=(ids,r)=>ids.reduce((t,i)=>t+PR(i,r),0)/ids.length;return k==='oppThree'?avg([0,1,2],'three'):avg([3,4,5],k);}
-function redPlanWeights(side){return GAME_PLAN_OPTIONS[side].map(id=>({id,w:CFG.redPlanFloor+Math.max(0,(redPlanStat(CFG.redPlanBias[id])-CFG.redPlanPivot)/CFG.redPlanScale)}));}
+// A Circuit place's opponent may lean these weights (hidden, bounded multipliers: circuitLean); Quick Game and The Park have none.
+const circuitLean=(side,id)=>{const t=typeof circuitTendency==='function'?circuitTendency():null,v=t&&t[side]&&t[side][id];return Number.isFinite(v)?clamp(v,CFG.recLeanMin,CFG.recLeanMax):1;};
+function redPlanWeights(side){return GAME_PLAN_OPTIONS[side].map(id=>({id,w:(CFG.redPlanFloor+Math.max(0,(redPlanStat(CFG.redPlanBias[id])-CFG.redPlanPivot)/CFG.redPlanScale))*circuitLean(side,id)}));}
 function pickRedPlan(){if(redPlanOverride)return Object.freeze({...redPlanOverride});const out={};
   for(const side of ['offense','defense']){const ws=redPlanWeights(side),tot=ws.reduce((t,o)=>t+o.w,0);let r=planRandom()*tot;out[side]=ws[ws.length-1].id;for(const o of ws){if((r-=o.w)<0){out[side]=o.id;break;}}}
   return Object.freeze(out);}
@@ -192,7 +194,7 @@ function screenPlan(T,H){const tag=planOffense(T),pref=SCR_PREF[tag],ids=planAtk
 function screenAlt(T,c){const X={x:c.x,y:c.y},pref=SCR_PREF[c.tag];let best=null,bs=-1e9;
   for(const P of scrSpots(g.p[c.C])){if(Math.hypot(P.x-c.px,P.y-c.py)<=20&&P.kind===c.kind)continue;const r=scrRead(T,c.C,c.d,X,P,pref);if(r!==null&&r>bs){bs=r;best=P;}}return best;}
 const OFFBALL_POOL=Object.freeze({
-  screen:{tags:Object.freeze(['space','cut']),weight:()=>CFG.scrWeight,
+  screen:{tags:Object.freeze(['space','cut']),weight:T=>CFG.scrWeight*(T===1?circuitLean('pool','screen'):1),
     eligible:(T,H)=>previewScreen()&&poolMatches(OFFBALL_POOL.screen,planOffense(T))&&g.possession===T&&!g.passFirst&&!g.mustClear&&!g.pickedUp&&!g.shot&&!g.windup&&!H.ps&&!H.pc&&g.clock>=CFG.scrMinClock
       &&(T===0?g.control===g.carry&&!g.outlet&&!(g.trap&&g.trap.show):true),
     plan:screenPlan,
@@ -217,8 +219,8 @@ function screenTick(dt,T,H){const c=H.scr;if(!c)return;
   if(!c.arrived&&dist(cu,P)<1){c.arrived=true;c.at=c.t;}if(c.t>Math.max(CFG.scrCutTime,c.len/CFG.scrCutSpeed+CFG.scrHold)||(c.arrived&&c.t>c.at+CFG.scrHold))screenEnd(H,'done');}   // a longer route gets the time to run it
 // One decision per possession (keyed by g.turn): wait until an entry is eligible with a viable plan, then one 'pool' draw among those and none.
 function poolTick(dt,T=0,H=g){if(H.scrTail){H.scrTail.t-=dt;if(H.scrTail.t<=0||g.possession!==T)H.scrTail=null;}if(H.scr)return OFFBALL_POOL.screen.tick(dt,T,H);if(g.possession!==T||g.flight||H.poolTurn===g.turn)return;
-  const opts=[];for(const [id,e] of Object.entries(OFFBALL_POOL)){if(!e.eligible(T,H))continue;const p=e.plan(T,H);if(p)opts.push({id,e,p,w:e.weight()});}
-  if(!opts.length)return;H.poolTurn=g.turn;const all=[...opts,{id:'none',w:CFG.scrNoneWeight}],tot=all.reduce((t,o)=>t+o.w,0),u=decDraw('pool',++decCount.pool);
+  const opts=[];for(const [id,e] of Object.entries(OFFBALL_POOL)){if(!e.eligible(T,H))continue;const p=e.plan(T,H);if(p)opts.push({id,e,p,w:e.weight(T)});}
+  if(!opts.length)return;H.poolTurn=g.turn;const all=[...opts,{id:'none',w:CFG.scrNoneWeight*(T===1?circuitLean('pool','none'):1)}],tot=all.reduce((t,o)=>t+o.w,0),u=decDraw('pool',++decCount.pool);
   let acc=0,pick=all[all.length-1];for(const o of all){acc+=o.w/tot;if(u<acc){pick=o;break;}}H.poolPick={turn:g.turn,id:pick.id,u};if(pick.e)pick.e.start(T,H,pick.p);}
 // Trailing defender only: if his step this frame would pass through the planted screener, the same-length step goes around him instead.
 const scrH=()=>g.possession===0?g:g.rp;   // the screen state of the team with the ball

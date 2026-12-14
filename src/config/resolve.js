@@ -9,12 +9,12 @@
 //    - shooting.shotWinDeep = 0.5: must be 0.005..0.31 meter½
 //    - need shotWinNear >= shotWinMid >= shotWinDeep >= shotWinMin
 // ============================================================================================
-WGN.resolveConfig=function(name,extra){
+WGN.resolveConfig=function(name,extra,appearanceStart){
   const errs=[],clone=v=>v===undefined?v:JSON.parse(JSON.stringify(v)),isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
   if(!Object.prototype.hasOwnProperty.call(WGN.presets,name))throw new Error('Who Got Next: unknown preset "'+name+'". Known: '+Object.keys(WGN.presets).join(', '));
   const groups=WGN.tuning,flat={},owner={};
   for(const gname in groups)for(const k in groups[gname]){if(k in flat)errs.push('tuning key "'+k+'" is defined in both '+owner[k]+' and '+gname);flat[k]=clone(groups[gname][k].v);owner[k]=gname;}
-  const data={colors:clone(WGN.colors),layout:clone(WGN.layout),court:clone(WGN.court),visuals:clone(WGN.visuals),roster:clone(WGN.roster)};
+  const data={colors:clone(WGN.colors),layout:clone(WGN.layout),court:clone(WGN.court),visuals:clone(WGN.visuals),roster:clone(appearanceStart==null?WGN.roster:WGN.generateRoster(appearanceStart))};
   const merge=(base,over,path)=>{for(const k in over){const p=path+'.'+k,b=base[k],o=over[k];
     if(!(k in base)){errs.push(p+': unknown name');continue;}
     if(Array.isArray(b)){if(!Array.isArray(o)){errs.push(p+': must be a list');continue;}base[k]=clone(o);}
@@ -28,7 +28,12 @@ WGN.resolveConfig=function(name,extra){
       if(sec in groups){if(!isObj(o)){errs.push(sec+': must be an object');continue;}
         for(const k in o){if(!(k in groups[sec])){errs.push(sec+'.'+k+': unknown tuning name'+(k in owner?' (it lives in '+owner[k]+')':''));continue;}flat[k]=clone(o[k]);}}
       else if(sec==='roster'){if(!isObj(o)){errs.push('roster: override as {index: {...}}, e.g. {3:{jersey:9}}');continue;}
-        for(const i in o){if(!data.roster[i]){errs.push('roster.'+i+': no such player (0-5)');continue;}if(!isObj(o[i])){errs.push('roster.'+i+': must be an object');continue;}merge(data.roster[i],o[i],'roster.'+i);}}
+        for(const i in o){
+          const player=data.roster[i];
+          if(!player){errs.push('roster.'+i+': no such player (0-5)');continue;}
+          if(!isObj(o[i])){errs.push('roster.'+i+': must be an object');continue;}
+          if('look' in o[i]&&!('look' in player))player.look=null;
+          merge(player,o[i],'roster.'+i);}}
       else if(sec in data){if(!isObj(o)){errs.push(sec+': must be an object');continue;}merge(data[sec],o,sec);}
       else errs.push(label+': unknown section "'+sec+'" (use '+Object.keys(groups).concat(Object.keys(data)).join(', ')+')');}}
   // per-value checks
@@ -45,7 +50,10 @@ WGN.resolveConfig=function(name,extra){
   if(R.length!==6)errs.push('roster must have exactly 6 players (3 Blue, 3 Red)');
   R.forEach((p,i)=>{const q='roster.'+i;
     if(!(Number.isInteger(p.jersey)&&p.jersey>=0&&p.jersey<=99))errs.push(q+'.jersey must be a whole number 0..99');
-    if(p.hair!==0&&p.hair!==1)errs.push(q+'.hair must be 0 (short) or 1 (curls)');
+    if(!Number.isInteger(p.hair)||!WGN.hairStyles[p.hair])errs.push(q+'.hair must index WGN.hairStyles');
+    if('look' in p&&!['brown','blond','bald'].includes(p.look))errs.push(q+'.look must be brown, blond or bald');
+    // New hair explicitly selected for a historically bald slot needs a color.
+    if(p.hair>=2&&p.look===undefined&&i%3===2)p.look='brown';
     if(!(Number.isInteger(p.skin)&&p.skin>=0&&p.skin<skins.length))errs.push(q+'.skin must index colors.scene.skin (0..'+(skins.length-1)+')');
     if(p.role!==undefined&&!WGN.roles.includes(p.role))errs.push(q+'.role must be one of '+WGN.roles.map(String).join(', '));
     if(p.ratings!==null){if(!isObj(p.ratings))errs.push(q+'.ratings must be null or {'+WGN.ratingKeys.join(', ')+'}');
@@ -59,6 +67,14 @@ WGN.resolveConfig=function(name,extra){
 };
 WGN.presetName=()=>{if(typeof WGN_PRESET==='string'&&WGN_PRESET)return WGN_PRESET;
   try{const q=typeof location!=='undefined'&&location.search&&location.search.match(/[?&]preset=([^&]+)/);if(q)return decodeURIComponent(q[1]);}catch(_){}return WGN.ACTIVE;};
-WGN.config=(()=>{try{return WGN.resolveConfig(WGN.presetName(),typeof WGN_OVERRIDES==='object'?WGN_OVERRIDES:null);}
+// Only an explicit v2 request generates a new roster. Leave authored rosters
+// and persistent device progress alone. Individual overrides still win.
+WGN.appearanceStart=function(search){
+  if(!search||typeof URLSearchParams==='undefined')return;
+  const q=new URLSearchParams(search),value=q.get('looks');
+  if(q.get('body')==='v2'&&/^[0-9]+$/.test(value)&&Number.isSafeInteger(Number(value)))return Number(value);
+};
+WGN.config=(()=>{try{return WGN.resolveConfig(WGN.presetName(),typeof WGN_OVERRIDES==='object'?WGN_OVERRIDES:null,
+    WGN.appearanceStart(typeof location==='undefined'?'':location.search));}
   catch(e){try{const d=document.createElement('pre');d.textContent=e.message;d.style.cssText='position:fixed;inset:0;z-index:99;margin:0;padding:16px;background:#2a0f14;color:#ffd7d7;font:13px/1.4 monospace;white-space:pre-wrap';document.body.appendChild(d);}catch(_){}throw e;}})();
 const {CFG,COLORS,LAYOUT,COURT,VIS,ROSTER}=WGN.config;

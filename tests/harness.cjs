@@ -7,13 +7,14 @@ const fs=require('fs'),vm=require('vm');
 const rect={left:0,top:0,right:410,bottom:400,width:410,height:400};
 function recorder(log){const state={};return new Proxy(state,{get:(t,k)=>k in t?t[k]:(...a)=>{log.push([k,...a.map(v=>typeof v==='number'?+v.toFixed(6):v)]);},
   set:(t,k,v)=>{t[k]=v;log.push(['='+String(k),v]);return true;}});}
-function load(file,{preset,overrides,search}={}){
+// storage (optional): a plain object shared between loads to simulate a reload on this device; storage.__failWrites makes setItem throw.
+function load(file,{preset,overrides,search,storage}={}){
   const log=[],E=()=>{const L={};return {L,style:{setProperty(){}},classList:{toggle(){},add(){},remove(){}},addEventListener(t,f){(L[t]??=[]).push(f);},setPointerCapture(){},setAttribute(){},
     closest:()=>null,getBoundingClientRect:()=>rect,getContext:()=>recorder(log),textContent:'',innerHTML:'',disabled:false};};
   const el={},clock={now:0},q=x=>el[x]||(el[x]=E());
   const ctx=vm.createContext({document:{querySelector:q,getElementById:x=>q('#'+x),documentElement:E(),createElement:E,title:''},
     addEventListener(){},requestAnimationFrame(){},innerWidth:410,innerHeight:800,performance:{now:()=>clock.now},
-    localStorage:{getItem:()=>'1',setItem(){}},WGN_PRESET:preset,WGN_OVERRIDES:overrides});
+    localStorage:storage?{getItem:k=>Object.prototype.hasOwnProperty.call(storage,k)?storage[k]:k==='wgn-howto-seen'?'1':null,setItem(k,v){if(storage.__failWrites)throw new Error('QuotaExceededError');storage[k]=String(v);}}:{getItem:()=>'1',setItem(){}},WGN_PRESET:preset,WGN_OVERRIDES:overrides});
   if(search!==undefined)Object.assign(ctx,{location:{search,hash:''},URLSearchParams});
   const src=fs.readFileSync(file,'utf8').split('<script>')[1].split('</script>')[0];
   vm.runInContext(src,ctx,{filename:file});const run=s=>vm.runInContext(s,ctx);run('closeMenu()');run('sb.setPointerCapture=()=>{}');

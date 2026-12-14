@@ -1,0 +1,47 @@
+'use strict';
+// ===== Shared player body v2 (render-only, opt-in ?body=v2). =====
+// Dresses the EXISTING rig built by gl3d.js buildPlayer: the same hips/spine/head/hairSocket, hip/knee/ankle and
+// shoulder/elbow groups, so every current animation drives it unchanged. The legacy box meshes are only hidden: every
+// group and the hand anchors stay, so ball contact, markers and diagnostics read the same transforms. Geometry is
+// decoded once and shared by all six players; each instance only picks materials for its palette, skin and hair.
+const BODY_V2=(()=>{try{return new URLSearchParams(location.search).get('body')==='v2';}catch(_){return false;}})();
+let bodyV2Geo=null;
+function bodyV2Geometry(T){
+  if(bodyV2Geo)return bodyV2Geo;
+  const D=WGN.bodyV2Data,bytes=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer;};
+  const geo=([v,i])=>{const q=new Int16Array(bytes(v)),p=new Float32Array(q.length);for(let k=0;k<q.length;k++)p[k]=q[k]/100;
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setIndex(new T.BufferAttribute(new Uint16Array(bytes(i)),1));g.computeVertexNormals();return g;};
+  const slots=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,geo(v)]));
+  bodyV2Geo={parts:Object.fromEntries(Object.entries(D.parts).map(([k,p])=>[k,{group:p.group,mirror:p.mirror,slots:slots(p.slots)}])),
+    heads:Object.fromEntries(Object.entries(D.heads).map(([k,h])=>[k,slots(h)])),number:D.number};
+  // Reuse the approved head geometry. Only the socket attachment is new.
+  for(const [style,mesh] of Object.entries(WGN.bodyV2Hair)){
+    bodyV2Geo.heads[style]={...bodyV2Geo.heads.bald,hair:geo(mesh)};
+  }
+  return bodyV2Geo;
+}
+const bodyV2Shade=(hex,k)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(hex.slice(i,i+2),16)*k))).toString(16).padStart(2,'0')).join('');
+function bodyV2Palette(team){const B=WGN.bodyV2;return B.palettes[B.teams[team]]||B.palettes[B.teams[0]];}
+// P: the player object from buildPlayer. o: {M, team, skin, ro, look}
+function dressBodyV2(T,P,o){
+  const B=WGN.bodyV2,G=bodyV2Geometry(T),pal=bodyV2Palette(o.team),hair=o.look==='bald'?null:(B.hairColors[o.look]||B.hairColors.brown);
+  P.root.traverse(x=>{if(x.isMesh)x.visible=false;});                                        // legacy visuals off; groups/anchors stay
+  const col={primary:pal.primary,secondary:pal.secondary,skin:o.skin,sock:B.sock,sole:B.sole,eye:B.eye,sclera:B.sclera,
+    skin_shade:bodyV2Shade(o.skin,B.skinShade),mouth:bodyV2Shade(o.skin,B.mouthShade),brow:bodyV2Shade(hair||B.baldBrow,B.browShade),hair:hair||B.baldBrow};
+  const add=(slots,parent,mirror)=>{for(const [sl,g] of Object.entries(slots)){const m=new T.Mesh(g,o.M(col[sl]));m.userData.bodyV2=sl;if(mirror)m.scale.x=-1;parent.add(m);}};
+  // legs/arms are built for sd=-1 then sd=+1; parts are authored for the +x side and mirrored for -x
+  const side=(g,k)=>({hip:P.legs[k].hip,knee:P.legs[k].knee,ankle:P.legs[k].ankle,shoulder:P.arms[k].sh,elbow:P.arms[k].el})[g];
+  for(const p of Object.values(G.parts)){
+    if(!p.mirror)add(p.slots,p.group==='spine'?P.spine:P.hips,false);
+    else{add(p.slots,side(p.group,1),false);add(p.slots,side(p.group,0),true);}
+  }
+  const style=WGN.hairStyle(o.ro?.hair,o.look),head=G.heads[style];
+  for(const [sl,g] of Object.entries(head))add({[sl]:g},sl==='hair'?P.hairSocket:P.head,false);   // hair rides the existing socket
+  const num=G.number,tex=n=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle=pal.secondary;x.font=B.numberFont;
+    x.textAlign='center';x.textBaseline='middle';x.fillText(String(n),32,36);return new T.CanvasTexture(c);};
+  const mat=new T.MeshBasicMaterial({map:tex(o.ro.jersey),transparent:true});
+  const nf=new T.Mesh(new T.PlaneGeometry(num.size,num.size),mat);nf.position.set(0,num.y,num.zFront);nf.userData.matchupNumber=true;nf.userData.bodyV2='number';P.spine.add(nf);
+  const nb=new T.Mesh(nf.geometry,mat);nb.position.set(0,num.y+.6,num.zBack);nb.rotation.y=Math.PI;nb.userData.bodyV2='number';P.spine.add(nb);
+  P.root.userData.bodyV2={palette:B.teams[o.team],style,primary:pal.primary,secondary:pal.secondary,skin:o.skin};
+  return P;
+}

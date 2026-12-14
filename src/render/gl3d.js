@@ -18,7 +18,9 @@ function makeGL(){
   const scene=new T.Scene();scene.background=new T.Color(C.asphalt);
   const cam=new T.OrthographicCamera(-W/2,W/2,H/2,-H/2,1,4000),tgt=new T.Vector3(W/2,0,(H/2)/sinP);
   cam.position.set(tgt.x,1500*sinP,tgt.z+1500*cosP);cam.up.set(0,1,0);cam.lookAt(tgt);
-  scene.add(new T.HemisphereLight(C.sky,C.ground,.62));const sun=new T.DirectionalLight(C.light,.95);sun.position.set(-520,300,140);scene.add(sun);
+  const hemi=new T.HemisphereLight(C.sky,C.ground,.62);scene.add(hemi);const sun=new T.DirectionalLight(C.light,.95);sun.position.set(-520,300,140);scene.add(sun);
+  // Venue sets: The Park (below, unchanged) and The Rec gym (gym3d.js). Same lights in both (only color/intensity/position change), so no shader recompiles.
+  const parkSet=new T.Group();parkSet.name='park';scene.add(parkSet);
   const mats={};const M=(col,opt={})=>{const k=col+JSON.stringify(opt);return mats[k]||(mats[k]=new T.MeshPhongMaterial(Object.assign({color:col,flatShading:true,shininess:5},opt)));};
   // --- court: one textured plane drawn with the same geometry as the 2D court
   const tc=document.createElement('canvas'),S=4;tc.width=W*S;tc.height=H*S;{const x=tc.getContext('2d');x.scale(S,S);let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -36,23 +38,34 @@ function makeGL(){
     x.fillStyle=C.asphalt;for(let i=0;i<260;i++){x.globalAlpha=.35+rnd()*.35;const t=rnd();let px,py;
       if(t<.55){const a=rnd()*Math.PI;px=h.x+Math.cos(a)*arc;py=h.y+Math.sin(a)*arc;}else if(t<.8){px=K.outer[0]+rnd()*K.outer[2];py=rnd()<.5?K.outer[1]:K.outer[1]+K.outer[3];}else{px=rnd()<.5?K.lane[0]:K.lane[0]+K.lane[2];py=K.lane[1]+rnd()*K.lane[3];}x.fillRect(px-.8,py-.8,.7+rnd()*1.2,.7+rnd()*1.2);}x.globalAlpha=1;}
   const tex=new T.CanvasTexture(tc);tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  const floor=new T.Mesh(new T.PlaneGeometry(W,H/sinP),new T.MeshLambertMaterial({map:tex}));floor.rotation.x=-Math.PI/2;floor.position.set(W/2,0,(H/2)/sinP);scene.add(floor);
+  const floor=new T.Mesh(new T.PlaneGeometry(W,H/sinP),new T.MeshLambertMaterial({map:tex}));floor.rotation.x=-Math.PI/2;floor.position.set(W/2,0,(H/2)/sinP);parkSet.add(floor);
   // --- neighborhood dressing outside the playable area: chain-link fence behind the baseline, a corner light pole
   {const fc=document.createElement('canvas');fc.width=64;fc.height=64;const x=fc.getContext('2d');x.strokeStyle=C.fenceWire;x.lineWidth=2;for(let k=-64;k<128;k+=16){x.beginPath();x.moveTo(k,0);x.lineTo(k+64,64);x.moveTo(k+64,0);x.lineTo(k,64);x.stroke();}
     const ft=new T.CanvasTexture(fc);ft.wrapS=ft.wrapT=T.RepeatWrapping;ft.repeat.set(W/14,4);const fz=6/sinP,fh=58;
-    const mesh=new T.Mesh(new T.PlaneGeometry(W,fh),new T.MeshBasicMaterial({map:ft,transparent:true,depthWrite:false,side:T.DoubleSide,color:C.fence}));mesh.position.set(W/2,fh/2,fz);scene.add(mesh);
-    for(let px=4;px<=W;px+=58){const post=new T.Mesh(new T.CylinderGeometry(1.1,1.1,fh+4,5),M(C.post));post.position.set(px,(fh+4)/2,fz);scene.add(post);}
-    const rail=new T.Mesh(new T.BoxGeometry(W,1.6,1.6),M(C.post));rail.position.set(W/2,fh+3,fz);scene.add(rail);
-    const lp=new T.Mesh(new T.CylinderGeometry(1.6,2.2,150,6),M(C.lamp));lp.position.set(14,75,8/sinP);scene.add(lp);}
+    const mesh=new T.Mesh(new T.PlaneGeometry(W,fh),new T.MeshBasicMaterial({map:ft,transparent:true,depthWrite:false,side:T.DoubleSide,color:C.fence}));mesh.position.set(W/2,fh/2,fz);parkSet.add(mesh);
+    for(let px=4;px<=W;px+=58){const post=new T.Mesh(new T.CylinderGeometry(1.1,1.1,fh+4,5),M(C.post));post.position.set(px,(fh+4)/2,fz);parkSet.add(post);}
+    const rail=new T.Mesh(new T.BoxGeometry(W,1.6,1.6),M(C.post));rail.position.set(W/2,fh+3,fz);parkSet.add(rail);
+    const lp=new T.Mesh(new T.CylinderGeometry(1.6,2.2,150,6),M(C.lamp));lp.position.set(14,75,8/sinP);parkSet.add(lp);}
   // --- hoop (rim registered to the game rim at (h.x,h.y))
   const rimC=G(h.x,h.y,VIS.rimH);
   const rim=new T.Mesh(new T.TorusGeometry(9,1.2,6,18),M(C.rim));rim.rotation.x=Math.PI/2;rim.position.copy(rimC);scene.add(rim);
   const net=new T.Mesh(new T.CylinderGeometry(8.6,5.4,10,10,1,true),new T.MeshBasicMaterial({color:C.net,wireframe:true,transparent:true,opacity:.75}));net.position.set(rimC.x,rimC.y-5.5,rimC.z);scene.add(net);
-  const bz=rimC.z-11,board=new T.Mesh(new T.BoxGeometry(36,23,1.6),M(C.board));board.position.set(rimC.x,VIS.rimH+9,bz);scene.add(board);
-  const sq=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(13,10,.2)),new T.LineBasicMaterial({color:C.boardLine}));sq.position.set(rimC.x,VIS.rimH+5,bz+.9);scene.add(sq);
-  const edge=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(36,23,1.6)),new T.LineBasicMaterial({color:C.boardLine}));edge.position.copy(board.position);scene.add(edge);
-  const poleBase=new T.Vector3(rimC.x,0,14/sinP),ph=VIS.rimH+16,pole=new T.Mesh(new T.CylinderGeometry(2.2,2.6,ph,8),M(C.pole));pole.position.set(poleBase.x,ph/2,poleBase.z);scene.add(pole);
-  {const a=new T.Vector3(rimC.x,ph-2,poleBase.z),b=new T.Vector3(rimC.x,VIS.rimH+9,bz-1),L=a.distanceTo(b),arm=new T.Mesh(new T.BoxGeometry(3,3,L),M(C.pole));arm.position.copy(a).lerp(b,.5);arm.lookAt(b);scene.add(arm);}
+  const bz=rimC.z-11,board=new T.Mesh(new T.BoxGeometry(36,23,1.6),M(C.board));board.position.set(rimC.x,VIS.rimH+9,bz);parkSet.add(board);
+  const sq=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(13,10,.2)),new T.LineBasicMaterial({color:C.boardLine}));sq.position.set(rimC.x,VIS.rimH+5,bz+.9);parkSet.add(sq);
+  const edge=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(36,23,1.6)),new T.LineBasicMaterial({color:C.boardLine}));edge.position.copy(board.position);parkSet.add(edge);
+  const poleBase=new T.Vector3(rimC.x,0,14/sinP),ph=VIS.rimH+16,pole=new T.Mesh(new T.CylinderGeometry(2.2,2.6,ph,8),M(C.pole));pole.position.set(poleBase.x,ph/2,poleBase.z);parkSet.add(pole);
+  {const a=new T.Vector3(rimC.x,ph-2,poleBase.z),b=new T.Vector3(rimC.x,VIS.rimH+9,bz-1),L=a.distanceTo(b),arm=new T.Mesh(new T.BoxGeometry(3,3,L),M(C.pole));arm.position.copy(a).lerp(b,.5);arm.lookAt(b);parkSet.add(arm);}
+  const gym=buildGymSet(T,{W,H,sinP,cosP,rimC,bz,boardY:VIS.rimH+9,rimY:VIS.rimH,K:COURT.lines,h,arc,aniso:tex.anisotropy});gym.set.visible=false;scene.add(gym.set);
+  // The venue is derived from the run every frame (never stored, never read by the sim): a Rec run shows the gym, everything else The Park.
+  // ?venue=rec|park forces one look for review screenshots only.
+  const venueParam=(()=>{try{const v=new URLSearchParams(location.search).get('venue');return v==='rec'||v==='park'?v:null;}catch(_){return null;}})();
+  const venueFor=()=>venueParam||(typeof CIRCUIT!=='undefined'&&CIRCUIT.run&&CIRCUIT.run.active&&CIRCUIT.run.where==='rec'?'rec':'park');
+  const parkLook={ball:C.ball,bg:C.asphalt,sky:C.sky,ground:C.ground,hemi:.62,sun:C.light,sunI:.95,sunPos:[-520,300,140],shadow:C.shadow};
+  const RV=WGN.venues.rec,recLook={ball:RV.ball,bg:RV.bg,sky:RV.light.sky,ground:RV.light.ground,hemi:RV.light.hemi,sun:RV.light.sun,sunI:RV.light.sunI,sunPos:RV.light.sunPos,shadow:RV.shadow};
+  let venue=null;
+  function applyVenue(v){const k=v==='rec'?recLook:parkLook;venue=v;parkSet.visible=v!=='rec';gym.set.visible=v==='rec';
+    scene.background.set(k.bg);hemi.color.set(k.sky);hemi.groundColor.set(k.ground);hemi.intensity=k.hemi;sun.color.set(k.sun);sun.intensity=k.sunI;sun.position.set(...k.sunPos);
+    players.forEach(P=>P.blob.material.color.set(k.shadow));bm.material.color.set(k.ball);}
   // --- one shared modular low-poly body
   const box=(w,hh,d,col,taper)=>{const gm=new T.BoxGeometry(w,hh,d);if(taper){const p=gm.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)<0){p.setX(i,p.getX(i)*taper[0]);p.setZ(i,p.getZ(i)*taper[1]);}gm.computeVertexNormals();}return new T.Mesh(gm,M(col));};
   const numTex=n=>{const c2=document.createElement('canvas');c2.width=c2.height=64;const x=c2.getContext('2d');x.fillStyle=C.num;x.font='900 44px system-ui,Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(String(n),32,36);const t=new T.CanvasTexture(c2);return t;};
@@ -92,10 +105,12 @@ function makeGL(){
       const el=new T.Group();el.position.y=-10;sh.add(el);const fa=box(3.3,9,3.5,skin,[.85,.85]);fa.position.y=-4.5;el.add(fa);const hand=box(3.5,3.6,2.8,skin);hand.position.y=-10.4;el.add(hand);return {sh,el,hand};});
     const blob=new T.Mesh(new T.CircleGeometry(10.5,18),new T.MeshBasicMaterial({color:C.shadow,transparent:true,opacity:.3,depthWrite:false}));blob.rotation.x=-Math.PI/2;blob.position.y=.15;scene.add(blob);
     root.scale.setScalar(VIS.scale);root.userData.identity={jersey:ro.jersey,skin:ro.skin,look:hairOption,team};scene.add(root);
-    return {i,root,hips,spine,head,hairSocket,legs,arms,blob,yaw:team?0:Math.PI,ph:0,dp:i*.7,prev:null,sp:0,vx:0,vy:0,tw:0,hw:0,pose:{c:0,sw:0,out:0,up:0,fwd:0,bend:0,lean:0,hop:0,gat:0,fin:0}};};
+    const P={i,root,hips,spine,head,hairSocket,legs,arms,blob,yaw:team?0:Math.PI,ph:0,dp:i*.7,prev:null,sp:0,vx:0,vy:0,tw:0,hw:0,pose:{c:0,sw:0,out:0,up:0,fwd:0,bend:0,lean:0,hop:0,gat:0,fin:0}};
+    if(BODY_V2)dressBodyV2(T,P,{M,team,skin,ro,look:hairOption});   // opt-in review body on the same rig (default: off)
+    return P;};
   const players=[0,1,2,3,4,5].map(buildPlayer);
   // Rebuild players after ROSTER identity changes (circuit opponents / recruits). Team colors follow the slot (0-2 Blue, 3-5 Red).
-  function refreshRoster(){for(let i=0;i<6;i++){const o=players[i];scene.remove(o.root);scene.remove(o.blob);players[i]=buildPlayer(i);}}
+  function refreshRoster(){for(let i=0;i<6;i++){const o=players[i];scene.remove(o.root);scene.remove(o.blob);players[i]=buildPlayer(i);}venue=null;}   // new blobs pick up the venue next frame
   // --- markers
   const ring=(r1,r2,col,op)=>{const m=new T.Mesh(new T.RingGeometry(r1,r2,32),new T.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.y=.3;m.renderOrder=2;scene.add(m);return m;};
   const ctrlRing=ring(11,14.5,C.control,.95),tgtRing=ring(11,13.5,C.target,.9);
@@ -105,6 +120,7 @@ function makeGL(){
   [0,1].forEach(k=>{const s2=new T.Mesh(new T.TorusGeometry(5.65,.38,4,18),M(C.seam));s2.rotation[k?'y':'x']=Math.PI/2;ball.add(s2);});scene.add(ball);
   const halo=new T.Mesh(new T.RingGeometry(6.4,7.6,20),new T.MeshBasicMaterial({color:C.halo,transparent:true,opacity:.55,depthTest:false}));halo.renderOrder=19;scene.add(halo); // faint outline keeps the ball findable in a crowd
   const bshadow=new T.Mesh(new T.CircleGeometry(5.5,14),new T.MeshBasicMaterial({color:C.shadow,transparent:true,opacity:.35,depthWrite:false}));bshadow.rotation.x=-Math.PI/2;bshadow.position.y=.2;scene.add(bshadow);
+  gym.set.visible=true;renderer.compile(scene,cam);applyVenue(venueFor());   // compile both venue sets up front: the first switch never hitches
   // --- per-frame
   let last=performance.now(),lastCtrl=-1,ctrlT=9,fl=null,flStart=null,flD0=1,ballPos=new T.Vector3();const v=new T.Vector3(),v2=new T.Vector3();
   const lerpA=(a,b,k)=>{let d=((b-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return a+d*k;};
@@ -158,7 +174,7 @@ function makeGL(){
       A.sh.rotation.x=sx;A.sh.rotation.z=sz;A.el.rotation.x=ex;});
   }
   function frame(paused,fixedDt){   // fixedDt: test harness only (steps the sim at 1/60 per call); normal play uses real frame time
-    const now=performance.now(),dt=fixedDt||Math.min(.05,(now-last)/1000);last=now;if(paused){renderer.render(scene,cam);return;}   // menu open: frozen frame
+    const now=performance.now(),dt=fixedDt||Math.min(.05,(now-last)/1000);last=now;{const v=venueFor();if(v!==venue)applyVenue(v);}if(paused){renderer.render(scene,cam);return;}   // menu open: frozen frame
     // layup selector: decided when the gather starts (Blue holds Shoot / Red winds up) from the shooter's recent visual motion
     const holder=(g.shot||g.windup)&&!g.wait?g.carry:-1;
     if(holder>=0&&lay.i!==holder){const P=players[holder],p=g.p[holder],dx=h.x-p.x,dy=h.y-p.y,d=Math.hypot(dx,dy)||1,sp=Math.hypot(P.vx,P.vy),dot=sp?(P.vx*dx+P.vy*dy)/(sp*d):0;
@@ -224,5 +240,5 @@ function makeGL(){
       return {body:P.yaw,torso:P.tw,head:P.hw,headWorld:P.yaw+P.tw+P.hw,toBall:yw(ball.position.x,ball.position.z),toMate:yw(g.p[mi].x,g.p[mi].y/sinP),toHoop:yw(rimC.x,rimC.z),
         toTarget:g.target!==null?yw(g.p[g.target].x,g.p[g.target].y/sinP):null,ready:P.pose.fwd,gat:P.pose.gat,fin:P.pose.fin,hop:P.root.position.y};},
     layState:()=>({i:lay.i,ok:lay.ok,rel:lay.rel,snap:lay.snap}),
-    meshes:()=>{let n=0;scene.traverse(o=>{if(o.isMesh)n++;});return n;},drawCalls:()=>renderer.info.render.calls};
+    venue:()=>venue,meshes:()=>{let n=0;scene.traverse(o=>{if(o.isMesh)n++;});return n;},drawCalls:()=>renderer.info.render.calls};
 }
