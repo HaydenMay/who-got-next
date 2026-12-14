@@ -5,7 +5,7 @@
 <!-- Text is filled from src/config/text.js at boot; colors come from src/config/colors.js. -->
 <main><header><h1><span id=gameName></span><small id=rules></small></h1><div class=hr><div id=score aria-live=polite></div><button id=menuBtn></button></div></header><div id=stage><canvas id=court width=410 height=400></canvas><span id=carrierId hidden aria-hidden=true></span></div><div id=note aria-live=polite></div><footer><div id=passButtons hidden role=group aria-label="Pass to teammate"><button id=passToA type=button class=secondary disabled></button><button id=passToB type=button class=secondary disabled></button><button id=passAim type=button class=secondary hidden disabled>Pass</button></div><button id=shoot disabled></button></footer><p id=tip></p></main>
 <details id="cameraStudio" hidden><summary>Camera Studio</summary><div class="studio-body">
-<p>Live view. The camera always faces the hoop end.</p>
+<p>The camera follows your player without turning away from the hoop end.</p>
 <label for="studio-tilt">Tilt from floor view <output id="studio-tilt-value"></output></label><input id="studio-tilt" type="range" min="-20" max="45" step="1">
 <label for="studio-height">Height <output id="studio-height-value"></output></label><input id="studio-height" type="range" min="32" max="75" step="1">
 <label for="studio-fov">Field of view <output id="studio-fov-value"></output></label><input id="studio-fov" type="range" min="55" max="100" step="1">

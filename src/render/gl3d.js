@@ -57,27 +57,43 @@ function makeGL(){
   {const a=new T.Vector3(rimC.x,ph-2,poleBase.z),b=new T.Vector3(rimC.x,VIS.rimH+9,bz-1),L=a.distanceTo(b),arm=new T.Mesh(new T.BoxGeometry(3,3,L),M(C.pole));arm.position.copy(a).lerp(b,.5);arm.lookAt(b);parkSet.add(arm);}
   // One arena, three cameras. Layer 0 is play, 1 roof/entry, 2 arena, 3 warm-up cast.
   const gym=buildGymSet(T,{W,sinP,K:COURT.lines,aniso:tex.anisotropy});scene.add(gym.set);
+  // A following camera can sit just past the entrance. Keep the ceiling and
+  // side walls, but do not let the opaque rear panel cover the court.
+  gym.set.getObjectByName('Entry')?.layers.set(4);
   const lowRequested=(()=>{try{return new URLSearchParams(location.search).get('recCam')==='low';}catch(_){return false;}})();
   const floorRequested=(()=>{try{return (new URLSearchParams(location.search).get('recCam')||'floor')==='floor';}catch(_){return false;}})();
   const floorCam=new T.PerspectiveCamera(68,W/H,3,3000);
   floorCam.position.set(W/2,46,512);
   floorCam.lookAt(W/2,32,145);
-  let floorPitch=NaN,floorShift=NaN,floorFov=NaN;
+  let pivotZ;const playerAnchor=new T.Vector3(),laneAnchor=new T.Vector3();
   function updateStudio(dt){
     const s=CameraStudio.settings,p=g.p[g.control];
     const q=WgnCameraPose.pose(s,p?{x:p.x,z:p.y/sinP}:null,
-      Math.max(0,...g.p.filter(a=>!a.off).map(a=>a.y/sinP)),floorCam.position.x,floorCam.position.z,dt);
+      Math.max(0,...g.p.filter(a=>!a.off).map(a=>a.y/sinP)),floorCam.position.x,floorCam.position.z,dt,pivotZ);
+    pivotZ=q.pivotZ;
     floorCam.position.set(q.x,q.y,q.z);
-    const pitchRad=(q.pitch-2.184666)*Math.PI/180; // 0 = last floor camera; positive aims upward, yaw never changes.
-    if(q.pitch!==floorPitch){floorPitch=q.pitch;floorCam.rotation.set(pitchRad,0,0);}
-    if(s.framing!==floorShift||s.fov!==floorFov){
-      floorShift=s.framing;floorFov=s.fov;floorCam.fov=s.fov;floorCam.updateProjectionMatrix();
-      floorCam.projectionMatrix.elements[9]-=s.framing*.0132;
-      floorCam.projectionMatrixInverse.copy(floorCam.projectionMatrix).invert();
-    }
+    // Keep the fixed hoop-end heading. Tilt changes perspective; shift the
+    // lens around the tracked player's torso so it doesn't change the pivot.
+    floorCam.rotation.set((q.pitch-2.184666)*Math.PI/180,0,0);
+    floorCam.fov=s.fov;
     floorCam.updateMatrixWorld(true);
+    floorCam.updateProjectionMatrix();
+    if(q.pivotZ!==undefined){
+      const options=g.p.slice(0,3).filter(a=>!a.off).map(a=>laneAnchor.set(a.x,24*VIS.scale,a.y/sinP).project(floorCam).x);
+      options.push(laneAnchor.copy(rimC).project(floorCam).x,
+        laneAnchor.set(q.pivotX,24*VIS.scale,q.pivotZ).project(floorCam).x);
+      const widthFit=WgnCameraPose.fitWidth(options);
+      if(widthFit.zoom>1){
+        floorCam.fov=2*Math.atan(Math.tan(s.fov*Math.PI/360)*widthFit.zoom)*180/Math.PI;
+        floorCam.updateProjectionMatrix();
+      }
+      playerAnchor.set(q.pivotX,24*VIS.scale,q.pivotZ).project(floorCam);
+      const desiredY=-.58+s.framing*.0068;
+      floorCam.projectionMatrix.elements[8]+=widthFit.shift;
+      floorCam.projectionMatrix.elements[9]+=playerAnchor.y-desiredY;
+    }else floorCam.projectionMatrix.elements[9]-=s.framing*.0132;
+    floorCam.projectionMatrixInverse.copy(floorCam.projectionMatrix).invert();
   }
-
   floorCam.layers.enable(1);floorCam.layers.enable(2);
   let groundScale=1,playCam=cam;
   function projectGround(x,y){
@@ -86,7 +102,9 @@ function makeGL(){
   }
   function setView(rec){
     const forRec=rec&&CIRCUIT.run&&CIRCUIT.run.active&&CIRCUIT.run.where==='rec';
-    playCam=forRec&&floorRequested?floorCam:cam;
+    const next=forRec&&floorRequested?floorCam:cam;
+    if(next!==playCam&&next===floorCam){pivotZ=undefined;floorCam.position.set(W/2+WgnCameraPose.shoulder,46,512);}
+    playCam=next;
     playCam.updateMatrixWorld(true);
     const lower=forRec&&lowRequested;
     const angle=lower?RV.lowPitch*Math.PI/180:pitch;
@@ -313,7 +331,7 @@ function makeGL(){
       const b=new T.Mesh(new T.CircleGeometry(10.5,18),new T.MeshBasicMaterial({color:RV.shadow,map:contact,transparent:true,opacity:.3,depthWrite:false}));b.rotation.x=-Math.PI/2;b.position.set(x,.2,z);softContact(b,P.root);S.add(b);return P;});
     const ballS=new T.Mesh(new T.IcosahedronGeometry(5.6,1),M(RV.ball,{shininess:12}));S.add(ballS);
     const cam2=new T.PerspectiveCamera(SV.fov,1,1,3000);cam2.position.set(...SV.cam);cam2.lookAt(...SV.look);
-    cam2.layers.set(1);cam2.layers.enable(2);cam2.layers.enable(3);
+    cam2.layers.set(1);cam2.layers.enable(2);cam2.layers.enable(3);cam2.layers.enable(4);
     S.traverse(o=>o.layers.set(3));
     const hv=new T.Vector3(),TAU=Math.PI*2;
     const crouch=(P,c)=>{P.hips.position.y=26-8*c;P.spine.rotation.x=.32*c;P.legs.forEach(L=>{L.hip.rotation.x=-.95*c;L.knee.rotation.x=1.6*c;L.ankle.rotation.x=-.65*c;});};
