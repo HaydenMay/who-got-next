@@ -79,7 +79,9 @@ let circuitSwitchAt=0,circuitUp=null;const circuitSwitched=()=>{circuitSwitchAt=
 if(document.addEventListener){document.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')circuitUp=e.target;},true);
   document.addEventListener('click',e=>{if(Date.now()-circuitSwitchAt>=CFG.ghostClickMs||!circuitUp)return;const a=circuitUp,b=e.target;
     if(a===b||(a.contains&&a.contains(b))||(b&&b.contains&&b.contains(a)))return;e.stopPropagation();e.preventDefault();},true);}
-function showCircuit(view,pick){circuitSwitched();circuitView=view;circuitPick=pick||null;PAUSED=true;cancelInputs();cancelMatchupAuto();matchupScreen.classList.add('hide');menu.classList.add('hide');circuitEl.classList.remove('hide');renderCircuit();circuitEl.scrollTop=0;const heading=circuitBody.querySelector&&circuitBody.querySelector('.circuit-head');if(heading&&heading.focus){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});}}
+function showCircuit(view,pick){circuitSwitched();circuitView=view;circuitPick=pick||null;PAUSED=true;cancelInputs();cancelMatchupAuto();matchupScreen.classList.add('hide');menu.classList.add('hide');circuitEl.classList.remove('hide');renderCircuit();circuitEl.scrollTop=0;const heading=circuitBody.querySelector&&circuitBody.querySelector('.circuit-head');if(heading&&heading.focus){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});}
+  // A synchronous warm-up render can take longer than the ghost-click window. Start the guard again once the new controls exist.
+  circuitSwitched();}
 // The clear screen's progression line: saved, or an honest note that this device could not save it.
 function circuitUnlockNote(){const u=CIRCUIT.run.unlock;return u==='saved'?CT.unlocked:u==='failed'?CT.unlockFailed:'';}
 // The Rec has no separate intro: entering starts (or resumes) the attempt at its board, so the boss stays unrevealed.

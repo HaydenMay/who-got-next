@@ -92,3 +92,12 @@ test('The Park board keeps its fixed order and carries wins across the flyers',(
   assert.equal(G.run("PROGRESS.unlocked('rec')"),true);
   assert.equal(G.run("PROGRESS.unlocked('night')"),false);
 });
+
+test('the ghost-click guard starts after slow screen rendering, not before it',()=>{
+  const G=game();
+  G.run(`let fakeNow=1000;Date.now=()=>fakeNow;
+    const originalRender=renderCircuit;renderCircuit=()=>{originalRender();fakeNow+=CFG.ghostClickMs+100;};
+    showScout('rec');`);
+  assert.equal(G.run('Date.now()-circuitSwitchAt'),0,
+    'a synthetic click must still be guarded when the reveal first becomes visible');
+});
