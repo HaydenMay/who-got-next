@@ -1,25 +1,24 @@
 'use strict';
 const WgnCameraPose=(()=>{
- const shoulder=30;
- const defaults=Object.freeze({tilt:30,height:46,fov:72,follow:true,framing:55});
- // Track a player-space pivot, not a fraction of the distance to midcourt.
- function pose(s,p,nearZ,x,z,dt,lastPivotZ){
+ const defaults=Object.freeze({tilt:-10,height:96,fov:53,follow:true,distance:258});
+ function pose(s,p,points,x,z,dt,aspect=1){
    if(!s.follow||!p)return {x:205,y:s.height,z:512,pitch:s.tilt,yaw:0};
-   const a=1-Math.exp(-9*Math.max(0,dt));
-   const originX=x-shoulder;
-   const pivotX=originX+(p.x-originX)*a,pivotZ=(lastPivotZ??p.z)+(p.z-(lastPivotZ??p.z))*a;
-   const goalZ=Math.max(pivotZ+235,nearZ+100);
-   const cameraZ=Math.max(nearZ+86,z+(goalZ-z)*a);
-   return {x:pivotX+shoulder,y:s.height,z:cameraZ,pitch:s.tilt,yaw:0,pivotX,pivotZ};
+   const group=points.length?points:[p];
+   const xs=group.map(q=>q.x);
+   const left=Math.min(p.x,...xs),right=Math.max(p.x,...xs),middle=(left+right)/2;
+   // A wide formation gives more weight to the passing lanes, without changing FOV.
+   const teamWeight=.22+.52*Math.min(1,(right-left)/280);
+   const goalX=p.x+(middle-p.x)*teamWeight;
+   const a=1-Math.exp(-8*Math.max(0,dt));
+   const cameraX=x+(goalX-x)*a;
+   const horizontal=Math.tan(s.fov*Math.PI/360)*aspect;
+   const required=Math.max(...group.map(q=>q.z+(Math.abs(q.x-cameraX)+17)/(horizontal*.86)));
+   const goalZ=Math.max(p.z+s.distance,required,340);
+   // Keep outward adjustments ahead of clipping; ease closer again as the play develops.
+   const cameraZ=Math.max(required,z+(goalZ-z)*a);
+   const lift=Math.min(40,Math.max(0,cameraZ-530)*.22);
+   return {x:cameraX,y:s.height+lift,z:cameraZ,pitch:s.tilt,yaw:0};
  }
- // Fit both passing options with lens shift first; only widen when the
- // whole span cannot fit. This moves framing without turning the camera.
- function fitWidth(points,margin=.84){
-   const left=Math.min(...points),right=Math.max(...points);
-   const zoom=Math.max(1,(right-left)/(2*margin));
-   const min=right/zoom-margin,max=left/zoom+margin;
-   return {zoom,shift:Math.max(min,Math.min(0,max))};
- }
- return {defaults,pose,fitWidth,shoulder};
+ return {defaults,pose};
 })();
 if(typeof module!=='undefined')module.exports=WgnCameraPose;

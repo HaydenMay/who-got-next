@@ -65,34 +65,18 @@ function makeGL(){
   const floorCam=new T.PerspectiveCamera(68,W/H,3,3000);
   floorCam.position.set(W/2,46,512);
   floorCam.lookAt(W/2,32,145);
-  let pivotZ;const playerAnchor=new T.Vector3(),laneAnchor=new T.Vector3();
   function updateStudio(dt){
     const s=CameraStudio.settings,p=g.p[g.control];
-    const q=WgnCameraPose.pose(s,p?{x:p.x,z:p.y/sinP}:null,
-      Math.max(0,...g.p.filter(a=>!a.off).map(a=>a.y/sinP)),floorCam.position.x,floorCam.position.z,dt,pivotZ);
-    pivotZ=q.pivotZ;
+    const points=g.p.slice(0,3).filter(a=>!a.off).map(a=>({x:a.x,z:a.y/sinP}));
+    points.push({x:rimC.x,z:rimC.z});
+    const q=WgnCameraPose.pose(s,p?{x:p.x,z:p.y/sinP}:null,points,
+      floorCam.position.x,floorCam.position.z,dt,floorCam.aspect);
+    // Standard symmetric perspective. Only the camera transform moves;
+    // FOV changes only when the player deliberately adjusts the Studio lens.
     floorCam.position.set(q.x,q.y,q.z);
-    // Keep the fixed hoop-end heading. Tilt changes perspective; shift the
-    // lens around the tracked player's torso so it doesn't change the pivot.
-    floorCam.rotation.set((q.pitch-2.184666)*Math.PI/180,0,0);
-    floorCam.fov=s.fov;
+    floorCam.rotation.set(q.pitch*Math.PI/180,0,0);
+    if(floorCam.fov!==s.fov){floorCam.fov=s.fov;floorCam.updateProjectionMatrix();}
     floorCam.updateMatrixWorld(true);
-    floorCam.updateProjectionMatrix();
-    if(q.pivotZ!==undefined){
-      const options=g.p.slice(0,3).filter(a=>!a.off).map(a=>laneAnchor.set(a.x,24*VIS.scale,a.y/sinP).project(floorCam).x);
-      options.push(laneAnchor.copy(rimC).project(floorCam).x,
-        laneAnchor.set(q.pivotX,24*VIS.scale,q.pivotZ).project(floorCam).x);
-      const widthFit=WgnCameraPose.fitWidth(options);
-      if(widthFit.zoom>1){
-        floorCam.fov=2*Math.atan(Math.tan(s.fov*Math.PI/360)*widthFit.zoom)*180/Math.PI;
-        floorCam.updateProjectionMatrix();
-      }
-      playerAnchor.set(q.pivotX,24*VIS.scale,q.pivotZ).project(floorCam);
-      const desiredY=-.58+s.framing*.0068;
-      floorCam.projectionMatrix.elements[8]+=widthFit.shift;
-      floorCam.projectionMatrix.elements[9]+=playerAnchor.y-desiredY;
-    }else floorCam.projectionMatrix.elements[9]-=s.framing*.0132;
-    floorCam.projectionMatrixInverse.copy(floorCam.projectionMatrix).invert();
   }
   floorCam.layers.enable(1);floorCam.layers.enable(2);
   let groundScale=1,playCam=cam;
@@ -103,7 +87,7 @@ function makeGL(){
   function setView(rec){
     const forRec=rec&&CIRCUIT.run&&CIRCUIT.run.active&&CIRCUIT.run.where==='rec';
     const next=forRec&&floorRequested?floorCam:cam;
-    if(next!==playCam&&next===floorCam){pivotZ=undefined;floorCam.position.set(W/2+WgnCameraPose.shoulder,46,512);}
+    if(next!==playCam&&next===floorCam)floorCam.position.set(W/2,96,568);
     playCam=next;
     playCam.updateMatrixWorld(true);
     const lower=forRec&&lowRequested;
@@ -360,7 +344,7 @@ function makeGL(){
       if(typeof document==='undefined'||document.visibilityState!=='hidden')draw((performance.now()-t0)/1000);raf=requestAnimationFrame(loop);};
     raf=requestAnimationFrame(loop);return {stop,animated:true};
   }
-  const fit=()=>{const r=canvas.getBoundingClientRect();if(r.width)renderer.setSize(r.width,r.height,false);};fit();new ResizeObserver(fit).observe(st);
+  const fit=()=>{const r=canvas.getBoundingClientRect();if(r.width&&r.height){renderer.setSize(r.width,r.height,false);floorCam.aspect=r.width/r.height;floorCam.updateProjectionMatrix();}};fit();new ResizeObserver(fit).observe(st);
   // test/diagnostic helpers (read-only): project a world point to CSS px inside the court canvas
   const toCss=w3=>{const p=w3.clone().project(playCam),r=canvas.getBoundingClientRect();return [(p.x+1)/2*r.width,(1-p.y)/2*r.height];};
   return {frame,renderer,scene,get cam(){return playCam;},get floorView(){return playCam===floorCam;},projectGround,get groundScale(){return groundScale;},matchupPortraits,scoutPortraits,bossStage,refreshRoster,identity:i=>({...players[i].root.userData.identity}),version:'three r'+T.REVISION,

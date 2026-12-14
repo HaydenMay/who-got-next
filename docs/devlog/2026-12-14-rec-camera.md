@@ -7,3 +7,7 @@ The separate `/camera/` route runs the same build, with an in-memory Rec unlock 
 ## Player-pivot revision
 
 The first preview moved partway toward a player and clamped at the back of the room, so the camera still felt detached. The follow rig now centers on the controlled player in both court axes, keeps the hoop-end heading fixed, and uses a small shoulder offset to reduce rim overlap. The lens shifts and widens when needed to keep passing options visible. The rear entrance panel is a camera cutaway only; the same venue and gameplay geometry remain in use.
+
+## Fixed-lens revision
+
+Phone playtesting caught lean and stretching from the pitched, off-center, widening lens. This pass removes projection shifts and automatic FOV changes. The camera moves sideways, back, and slightly up to frame play through a centered perspective lens; the simulation, player scale and court geometry are unchanged. Camera Studio retains manual tilt, height, lens and following-distance controls.
