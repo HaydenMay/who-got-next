@@ -269,3 +269,108 @@ main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
 #cameraStudio button{flex:1;background:#23374a;min-height:38px;padding:3px 8px;border-radius:6px;color:#fff;border:1px solid #ffffff36;font:inherit}
 #studio-play{background:#efbd75;color:#152535;font-weight:900;border:0;border-radius:8px;padding:11px 15px;min-height:44px;margin-bottom:5px}
 #studio-play[hidden]{display:none}
+
+/* ---- The Rec bulletin board (rec-pick): painted cinderblock wall, warm overhead light, wood-framed cork board, printed flyers. ---- */
+#circuit.circuit-rec{background:
+  radial-gradient(ellipse 90% 42% at 50% -6%,#ffd9a0c4 0%,#ffcf8a3a 46%,#0000 74%),
+  linear-gradient(#0000 0 76%,#2c584899 76% 79.5%,#0000 79.5%),
+  repeating-linear-gradient(0deg,#cfc6b6 0 1.5px,#0000 1.5px 25px),
+  repeating-linear-gradient(90deg,#cfc6b6 0 1.5px,#0000 1.5px 50px),
+  linear-gradient(#ddd4c4,#cbbfa9);color:#2a211c}
+#circuit.circuit-rec::after{content:"";position:fixed;inset:auto 0 0 0;height:15dvh;background:linear-gradient(#24344c,#1b2a40);box-shadow:inset 0 3px 0 #3a5070;z-index:-1}
+.rec-scene{display:grid;gap:clamp(6px,1.4dvh,12px);max-width:460px;margin:0 auto}
+.rec-board-head{text-align:center}
+.rec-title{color:#24201c;font-size:clamp(22px,7vw,30px);letter-spacing:.14em;text-transform:uppercase;text-shadow:0 1px 0 #fff8}
+.rec-rules{margin:2px 0 0;font-size:13px;font-weight:700;color:#4a3f35}
+.rec-board-frame{padding:9px;border-radius:6px;background:linear-gradient(135deg,#9a6a3c,#c18d57 32%,#8a5a30 64%,#b07a47);box-shadow:0 10px 18px #3b261640,inset 0 0 0 1px #5a361b,inset 0 2px 0 #e0b07a88;overflow:hidden}
+.rec-board{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:clamp(8px,2.2vw,14px);padding:clamp(10px,3vw,16px) clamp(8px,2.4vw,14px);border-radius:3px;
+  background:radial-gradient(#0000 0 1px,#0000 1px),repeating-radial-gradient(circle at 30% 40%,#b68a57 0 1px,#c79a64 1px 3px,#bd915b 3px 5px),#c39760;
+  box-shadow:inset 0 0 18px #5a3a1a66;transform-origin:50% 50%;transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+.rec-board.rec-zoom{transform:scale(1.6)}
+.rec-flyer{position:relative;display:grid;align-content:start;gap:3px;min-height:44px;padding:16px 10px 10px;text-align:left;border:0;border-radius:1px;
+  background:var(--paper,#f3ede0);color:var(--ink,#1a1a1a);font:800 11px system-ui,sans-serif;transform:rotate(var(--tilt,0deg));
+  box-shadow:0 1px 0 #0000001a,0 6px 10px #2c1a0c45,inset 0 0 0 1px #0000000d;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.rec-flyer:not(:disabled):active{transform:rotate(var(--tilt,0deg)) scale(.98)}
+.rec-flyer:focus-visible{outline:3px solid #ffe7a8;outline-offset:3px}
+.rec-flyer.rec-flyer-picked{z-index:2;box-shadow:0 14px 22px #2c1a0c66}
+.rec-tape{position:absolute;top:-7px;left:50%;width:44%;height:16px;transform:translateX(-50%) rotate(-3deg);background:#efe6cfcc;box-shadow:0 1px 1px #0002}
+.rec-flyer-art{display:block;width:34px;height:34px;color:var(--accent)}
+.rec-flyer-art svg,.rec-stamp-art svg{display:block;width:100%;height:100%}
+.rec-flyer-name{font-size:clamp(15px,4.6vw,19px);line-height:1;font-weight:950;letter-spacing:-.02em}
+.rec-flyer-hook{font-size:11.5px;font-weight:700;line-height:1.2;opacity:.85}
+.rec-flyer-cta{justify-self:start;margin-top:4px;padding:3px 7px;font-size:10px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;background:var(--ink);color:var(--paper)}
+/* each team prints its own flyer */
+.rec-flyer-slash{background:linear-gradient(172deg,var(--accent) 0 26%,var(--paper) 26%)}
+.rec-flyer-slash .rec-flyer-art{color:var(--paper);margin-top:-6px}
+.rec-flyer-slash .rec-flyer-name{font-style:italic;text-transform:uppercase;margin-top:6px}
+.rec-flyer-arc{justify-items:center;text-align:center;border-top:6px solid var(--accent)}
+.rec-flyer-arc .rec-flyer-art{width:46px;height:34px}
+.rec-flyer-arc .rec-flyer-name{font-weight:800;letter-spacing:.01em;color:var(--accent)}
+.rec-flyer-arc .rec-flyer-cta{justify-self:center;background:var(--accent);color:var(--paper);border-radius:99px}
+.rec-flyer-bricks{border-bottom:8px solid var(--accent)}
+.rec-flyer-bricks .rec-flyer-name{text-transform:uppercase;letter-spacing:.08em;font-size:clamp(16px,5vw,21px)}
+.rec-flyer-bricks .rec-flyer-art{color:var(--accent)}
+/* the mystery boss: a small dark flyer, pinned, with lock art and two progress marks; no name or faces */
+.rec-flyer-mystery{--paper:#27211f;--ink:#f2e2c0;--accent:#e2b351;justify-items:center;align-self:center;text-align:center;margin:6px 10%;padding:14px 8px 10px;transform:rotate(1.4deg);cursor:default}
+.rec-flyer-mystery .rec-flyer-art{width:30px;height:30px}
+.rec-flyer-kicker{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+.rec-pin{position:absolute;top:-6px;left:50%;width:13px;height:13px;margin-left:-6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a7a,#b3261e 60%,#6d140f);box-shadow:0 2px 2px #0006}
+.rec-marks{display:flex;gap:6px;margin-top:3px}
+.rec-mark{width:12px;height:12px;border-radius:50%;border:2px solid var(--accent)}
+.rec-mark.rec-mark-done{background:var(--accent)}
+/* beaten: an ink stamp over the flyer */
+.rec-flyer-beaten{filter:saturate(.55);cursor:default}
+.rec-flyer-beaten .rec-flyer-cta{visibility:hidden}
+.rec-stamp{position:absolute;right:6px;bottom:8px;display:flex;align-items:center;gap:3px;padding:3px 7px 3px 4px;border:3px solid #b3261ed9;border-radius:6px;color:#b3261ed9;
+  font-size:13px;font-weight:950;letter-spacing:.12em;text-transform:uppercase;transform:rotate(-12deg);mix-blend-mode:multiply}
+.rec-stamp-art{display:block;width:20px;height:20px}
+/* after qualification: the boss on the Rec court, and the remaining local as a quiet optional flyer */
+.rec-stage{position:relative;overflow:hidden;border-radius:10px;display:grid;grid-template-rows:auto auto;padding:0 0 10px;background:#2a211c;background:linear-gradient(#3b4048 0 30%,#22344c 30% 46%,#d6b07e 46%);box-shadow:0 12px 22px #2c1a0c55,inset 0 0 0 1px #0004}
+.rec-stage-canvas{display:block;width:100%;aspect-ratio:4/3;grid-row:1;grid-column:1;background:linear-gradient(#3b4048 0 30%,#22344c 30% 46%,#d6b07e 46%)}
+.rec-stage-caption{grid-row:1;grid-column:1;align-self:start;padding:10px 12px 26px;background:linear-gradient(#141a22d9,#141a2200);color:#fff3da;text-align:left}
+.rec-stage-kicker{font-size:10px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:#ffd382}
+.rec-stage-title{margin:1px 0 0;font-size:clamp(24px,7.6vw,34px);font-weight:950;line-height:1;text-transform:uppercase;letter-spacing:-.01em;text-shadow:0 2px 0 #0007}
+.rec-stage-names{margin:3px 0 0;font-size:12px;font-weight:800;color:#f1dfc0}
+.rec-stage .rec-boss-play{margin:10px 10px 0;width:auto}
+.rec-stage-static .rec-stage-names{font-size:14px}
+button.rec-boss-play{min-height:46px;border:1px solid #ffe4aa;border-radius:7px;color:#1a1420;background:linear-gradient(120deg,#e6aa55,#ffe1a0 58%,#ffc467);
+  font-weight:900;text-transform:uppercase;letter-spacing:.065em;box-shadow:0 4px 10px #0006}
+button.rec-boss-play:focus-visible{outline:3px solid #fff4d0;outline-offset:2px}
+.rec-optional{margin:0;color:#4a3f35;text-align:left;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+.rec-board-strip{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));padding:12px 10px 10px}
+.rec-flyer-quiet{opacity:.94;padding-top:12px}
+.rec-flyer-quiet .rec-flyer-art{width:26px;height:26px}
+.rec-flyer-quiet .rec-flyer-name{font-size:15px}
+.circuit-rec .circuit-actions button.secondary{background:#3a332e;color:#fff1da;border-color:#0000}
+@media (prefers-reduced-motion:no-preference){
+  .rec-stage-enter{animation:rec-stage-in .5s cubic-bezier(.17,.8,.24,1) both}
+}
+@keyframes rec-stage-in{from{opacity:0;transform:translateY(14px) scale(.94)}}
+@media (prefers-reduced-motion:reduce){.rec-board{transition:none}.rec-flyer{transition:none}}
+@media (max-height:600px){.rec-flyer-hook{display:none}.rec-stage-canvas{aspect-ratio:16/9}.rec-board-strip{padding:9px 8px 7px}.rec-flyer-quiet{padding:10px 8px 7px}.rec-stage .rec-boss-play{margin-top:8px}.rec-flyer{padding-top:13px}}
+@media(max-height:430px) and (min-width:500px){.rec-board{grid-template-columns:repeat(4,minmax(0,1fr))}.rec-stage-canvas{aspect-ratio:21/9}}
+/* Rec pregame: one scouting line and a warm wall accent, scoped to The Rec. */
+.matchup-header p.matchup-scout{margin:3px 0 0;font-size:13px;font-weight:800;letter-spacing:.02em;text-transform:none;color:#ffd99a}
+#matchup.rec-pregame{background:radial-gradient(ellipse 90% 30% at 50% 0%,#5a4632 0%,#0000 70%),linear-gradient(#232a36,#101d35 45%)}
+
+
+/* The Park board lives on the blacktop fence, not the Rec's indoor cork. */
+#circuit.circuit-park{color:#fff0d2;background:radial-gradient(ellipse 105% 44% at 50% 0%,#79566c 0%,#342e45 62%,#0000 85%),linear-gradient(#211e31 0 67%,#303038 67% 100%)}
+#circuit.circuit-park::before{content:"";position:fixed;inset:0 0 28%;pointer-events:none;opacity:.45;z-index:-1;
+  background:repeating-linear-gradient(45deg,#b8a19b75 0 1.5px,transparent 1.5px 24px),repeating-linear-gradient(-45deg,#b8a19b75 0 1.5px,transparent 1.5px 24px);mask-image:linear-gradient(#0000,#000 18%,#000 83%,#0000)}
+.park-scene .rec-title{color:#fff2d6;text-shadow:0 2px 0 #211626}
+.park-scene .rec-rules{color:#f2ddc6;text-shadow:0 1px 2px #17121c}
+.park-scene .rec-board-frame{background:linear-gradient(120deg,#a66e54,#4f4549 36%,#776164);box-shadow:0 14px 24px #17121ccc,inset 0 0 0 1px #bd8d73}
+.park-scene .rec-board{background:#2c2937;box-shadow:inset 0 0 24px #080810}
+.park-flyer-next{grid-column:1/-1;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;padding-top:13px}
+.park-flyer-next .rec-flyer-art{grid-row:1/4;width:56px;height:56px;margin:0 2px}
+.park-flyer-next .rec-flyer-name{font-size:clamp(19px,5.5vw,30px)}
+.park-flyer .rec-flyer-name{text-transform:uppercase}
+.park-flyer-locked{filter:saturate(.45);cursor:default}
+.park-flyer-lock{position:absolute;right:10px;top:15px;width:18px;height:18px}
+.park-flyer-lock svg{width:100%;height:100%}
+.circuit-park .circuit-actions button{background:#332d39;color:#fff0d2;border-color:#a78c7e}
+.park-pregame .matchup-header{border-bottom-color:#a98267}
+.park-pregame #matchupScout{color:#f0cba6}
+.map-venue-lock{display:block;width:18px;height:18px;margin:3px auto 0;background:#d1c6de;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.2' d='M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3'/%3E%3C/svg%3E") center/contain no-repeat}

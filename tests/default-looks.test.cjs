@@ -43,7 +43,7 @@ test('stable across reloads, resets and a Circuit visit; non-appearance data and
     {name:'Red 2 · Stretch big',jersey:8,ratings:{three:65,defense:55,rebounding:80},role:'stretch'},
     {name:'Red 3 · Stopper',jersey:24,ratings:{three:35,defense:90,rebounding:55},role:'stopper'}]);
   g.run("reset('game')");assert.deepEqual(read(g,'ROSTER'),before,'survives a game reset');
-  g.run("CIRCUIT.start('rec')");
+  g.run("CIRCUIT.start('rec');CIRCUIT.choose(0)");
   assert.deepEqual(read(g,'ROSTER.slice(3)'),read(g,"WGN.circuit.rec.opponents[0].players"),'Circuit opponents keep their own identities');
   g.run('CIRCUIT.quit()');assert.deepEqual(read(g,'ROSTER'),before,'Quick Game mix restored after Circuit');
 });

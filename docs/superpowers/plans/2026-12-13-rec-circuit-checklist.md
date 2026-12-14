@@ -25,3 +25,6 @@ Base: origin/main `003c308`. Branch: `review/rec-circuit`. Scope: one new Circui
 7. **Tests first** (`tests/rec-circuit.test.cjs`): progression, reload and failure; Park loss and abandon never unlocking; Night Court; the Rec run, rules and recruit; invariants and duplicates; tendencies bounded and data within the band.
 8. **Evidence.** Matched seeded Red possessions in the game loop, per Rec team. A phone-size screenshot of the map and Rec pregame, or replay steps.
 9. **Handoff** for Codex's local navigation/postgame candidate: the API and DOM ids touched, with no UI replaced.
+
+
+> 2026-12-14: The Rec's in-order three-game flow is superseded by the campaign experiment (local picker + single-game boss); see `docs/superpowers/specs/2026-12-14-rec-campaign-design.md`.

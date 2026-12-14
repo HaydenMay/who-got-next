@@ -19,7 +19,7 @@ const CameraStudio=(()=>{
   document.getElementById('studio-play').onclick=()=>{
    if(!window.WGNEarlyHome?.ready)return;
    if(CIRCUIT.run.active)CIRCUIT.quit();
-   if(CIRCUIT.start('rec')){
+   if(CIRCUIT.start('rec')&&CIRCUIT.choose(0)){
     homeScreen.classList.add('hide');mapScreen.classList.add('hide');previewOrigin='home';circuitPregame();
    }
   };

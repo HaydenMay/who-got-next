@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'src/render/camera-pose.js'
+      - 'src/ui/circuit.js'
   workflow_dispatch:
     inputs:
       crew_cut:

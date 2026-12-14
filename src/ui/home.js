@@ -14,7 +14,7 @@ if(homeScreen&&mapScreen){
   bindTap(document.getElementById('homeQuick'),()=>{if(homeReady())openQuick();});
   if(typeof window!=='undefined'&&window.WGNEarlyHome)window.WGNEarlyHome.finish=()=>{const state=window.WGNEarlyHome,action=state.pending;state.pending=null;state.ready=true;const status=homeScreen.querySelector('.home-load-status');if(status)status.remove();for(const id of ['homeCircuit','homeQuick']){const b=document.getElementById(id);b.removeAttribute('aria-busy');b.classList.remove('home-pending');}if(action==='circuit')openCircuit();else if(action==='quick')openQuick();};
   bindTap(document.getElementById('mapBack'),()=>showHomeMap('home'));
-  bindTap(document.getElementById('enterPark'),()=>{if(CIRCUIT.run.active&&CIRCUIT.run.where!=='park')return;mapScreen.classList.add('hide');previewOrigin='map';if(CIRCUIT.run.active)circuitPregame();else showScout('park');});
-  bindTap(document.getElementById('enterRec'),()=>{if(!PROGRESS.unlocked('rec')||(CIRCUIT.run.active&&CIRCUIT.run.where!=='rec'))return;mapScreen.classList.add('hide');previewOrigin='map';if(CIRCUIT.run.active)circuitPregame();else showScout('rec');});
-  bindTap(document.getElementById('matchupBack'),()=>showHomeMap(CIRCUIT.run.active?'map':previewOrigin));
+  bindTap(document.getElementById('enterPark'),()=>{if(CIRCUIT.run.active&&CIRCUIT.run.where!=='park')return;mapScreen.classList.add('hide');previewOrigin='map';parkNext();});
+  bindTap(document.getElementById('enterRec'),()=>{if(!PROGRESS.unlocked('rec')||(CIRCUIT.run.active&&CIRCUIT.run.where!=='rec'))return;mapScreen.classList.add('hide');previewOrigin='map';if(CIRCUIT.run.active)recNext();else showScout('rec');});   // an active Rec attempt resumes at its chooser / offer / result
+  bindTap(document.getElementById('matchupBack'),()=>{const r=CIRCUIT.run;if(r.active&&!r.over&&!r.inGame){if(r.where==='rec')recNext();else parkNext();return;}showHomeMap(r.active?'map':previewOrigin);});   // The Rec: Back returns to its board
 }
