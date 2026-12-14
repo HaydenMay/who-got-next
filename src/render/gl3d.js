@@ -106,7 +106,7 @@ function makeGL(){
     const blob=new T.Mesh(new T.CircleGeometry(10.5,18),new T.MeshBasicMaterial({color:C.shadow,transparent:true,opacity:.3,depthWrite:false}));blob.rotation.x=-Math.PI/2;blob.position.y=.15;scene.add(blob);
     root.scale.setScalar(VIS.scale);root.userData.identity={jersey:ro.jersey,skin:ro.skin,look:hairOption,team};scene.add(root);
     const P={i,root,hips,spine,head,hairSocket,legs,arms,blob,yaw:team?0:Math.PI,ph:0,dp:i*.7,prev:null,sp:0,vx:0,vy:0,tw:0,hw:0,pose:{c:0,sw:0,out:0,up:0,fwd:0,bend:0,lean:0,hop:0,gat:0,fin:0}};
-    if(BODY_V2)dressBodyV2(T,P,{M,team,skin,ro,look:hairOption});   // opt-in review body on the same rig (default: off)
+    if(BODY_V2)dressBodyV2(T,P,{M,team,skin,ro,look:hairOption});   // default body on the same rig (?body=legacy: off)
     return P;};
   const players=[0,1,2,3,4,5].map(buildPlayer);
   // Rebuild players after ROSTER identity changes (circuit opponents / recruits). Team colors follow the slot (0-2 Blue, 3-5 Red).

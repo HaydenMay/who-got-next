@@ -18,9 +18,9 @@ test('two data-driven palettes, one per team, visibly different',()=>{
   for(const p of [a,b]){assert.match(p.primary,hex);assert.match(p.secondary,hex);assert.notEqual(p.primary,p.secondary);}
   assert.notEqual(a.primary,b.primary);assert.notEqual(a.secondary,b.secondary);
   const s=read('src/render/body-v2.js');assert.ok(!/#[0-9a-f]{6}/i.test(s),'no hard-coded colors in the runtime');});
-test('default off: only ?body=v2 dresses the existing rig; sim/input never read it',()=>{
+test('default on: v2 dresses the existing rig unless ?body=legacy; sim/input never read it',()=>{
   const r=read('src/render/body-v2.js'),gl=read('src/render/gl3d.js');
-  assert.match(r,/get\('body'\)==='v2'/);assert.match(gl,/if\(BODY_V2\)dressBodyV2\(T,P,\{M,team,skin,ro,look:hairOption\}\);/);
+  assert.match(r,/get\('body'\)!=='legacy'/);assert.match(gl,/if\(BODY_V2\)dressBodyV2\(T,P,\{M,team,skin,ro,look:hairOption\}\);/);
   assert.equal((gl.match(/dressBodyV2/g)||[]).length,1);
   for(const d of ['src/game','src/input','src/core'])for(const f of fs.readdirSync(path.join(ROOT,d)).filter(f=>f.endsWith('.js')))assert.ok(!/bodyV2|BODY_V2/.test(read(path.join(d,f))),f);
   assert.match(r,/x\.isMesh\)x\.visible=false/,'legacy meshes are hidden, groups and anchors kept');});

@@ -1,10 +1,10 @@
 'use strict';
-// ===== Shared player body v2 (render-only, opt-in ?body=v2). =====
+// ===== Shared player body v2 (render-only). Default body; ?body=legacy keeps the old box body. =====
 // Dresses the EXISTING rig built by gl3d.js buildPlayer: the same hips/spine/head/hairSocket, hip/knee/ankle and
 // shoulder/elbow groups, so every current animation drives it unchanged. The legacy box meshes are only hidden: every
 // group and the hand anchors stay, so ball contact, markers and diagnostics read the same transforms. Geometry is
 // decoded once and shared by all six players; each instance only picks materials for its palette, skin and hair.
-const BODY_V2=(()=>{try{return new URLSearchParams(location.search).get('body')==='v2';}catch(_){return false;}})();
+const BODY_V2=(()=>{try{return new URLSearchParams(location.search).get('body')!=='legacy';}catch(_){return true;}})();
 let bodyV2Geo=null;
 function bodyV2Geometry(T){
   if(bodyV2Geo)return bodyV2Geo;

@@ -7,10 +7,10 @@ const game=(search,overrides,storage)=>load(file,{preset:'player-roles',search,o
 const read=(g,expr)=>JSON.parse(g.run('JSON.stringify('+expr+')'));
 const styles=['crop','curls','cornrows','flatTop','locs','fauxHawk','sideSweep','bun'];
 
-test('hair IDs append to crop and curls. Old defaults, recruits and progression are stable',()=>{
+test('hair IDs append to crop and curls. Defaults, recruits and progression are stable',()=>{
   const g=game('?body=v2');
   const fields='ROSTER.map(p=>[p.skin,p.hair,p.look])';
-  const original=[[0,1,null],[1,0,null],[0,0,null],[1,0,null],[0,1,null],[1,0,null]];
+  const original=[[1,6,'brown'],[0,2,'brown'],[1,7,'blond'],[0,4,'brown'],[1,3,'brown'],[0,5,'blond']];   // the Quick Game mix
   assert.deepEqual(read(g,fields),original);
   assert.deepEqual(read(g,'WGN.hairStyles'),styles);
   assert.equal(g.run("WGN.hairStyle(undefined,'brown')"),'crop');
@@ -53,7 +53,7 @@ test('the built game generates each appearance on both teams with no duplicate b
 test('validated roster overrides select hair independently, including previously bald slots',()=>{
   const g=game('?body=v2',{roster:{0:{hair:3,look:'blond',skin:1},2:{hair:6},5:{hair:2,look:'bald'}}});
   assert.deepEqual(read(g,'[0,2,5].map(i=>[ROSTER[i].hair,ROSTER[i].look,ROSTER[i].skin])'),
-    [[3,'blond',1],[6,'brown',0],[2,'bald',1]]);
+    [[3,'blond',1],[6,'blond',1],[2,'bald',0]]);   // unset fields keep the slot's default
   for(const hair of [-1,.5,8,'cornrows'])assert.throws(()=>game('?body=v2',{roster:{1:{hair}}}),/roster.1.hair/);
   assert.throws(()=>game('?body=v2',{roster:{1:{look:'invalid'}}}),/roster.1.look/);
 });

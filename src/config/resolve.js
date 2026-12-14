@@ -28,12 +28,15 @@ WGN.resolveConfig=function(name,extra,appearanceStart){
       if(sec in groups){if(!isObj(o)){errs.push(sec+': must be an object');continue;}
         for(const k in o){if(!(k in groups[sec])){errs.push(sec+'.'+k+': unknown tuning name'+(k in owner?' (it lives in '+owner[k]+')':''));continue;}flat[k]=clone(o[k]);}}
       else if(sec==='roster'){if(!isObj(o)){errs.push('roster: override as {index: {...}}, e.g. {3:{jersey:9}}');continue;}
+        // A ?body=v2&looks=N demo roster keeps its generated appearance over the preset's looks (explicit overrides still win).
+        const demo=appearanceStart!=null&&layer===WGN.presets[name];
         for(const i in o){
           const player=data.roster[i];
           if(!player){errs.push('roster.'+i+': no such player (0-5)');continue;}
           if(!isObj(o[i])){errs.push('roster.'+i+': must be an object');continue;}
-          if('look' in o[i]&&!('look' in player))player.look=null;
-          merge(player,o[i],'roster.'+i);}}
+          const oi=demo?Object.fromEntries(Object.entries(o[i]).filter(([k])=>!['hair','skin','look'].includes(k))):o[i];
+          if('look' in oi&&!('look' in player))player.look=null;
+          merge(player,oi,'roster.'+i);}}
       else if(sec in data){if(!isObj(o)){errs.push(sec+': must be an object');continue;}merge(data[sec],o,sec);}
       else errs.push(label+': unknown section "'+sec+'" (use '+Object.keys(groups).concat(Object.keys(data)).join(', ')+')');}}
   // per-value checks
