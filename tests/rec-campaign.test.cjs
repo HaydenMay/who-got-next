@@ -1,6 +1,6 @@
 // The Rec campaign experiment: a local matchup picker. Beat any TWO distinct locals in one attempt to unlock a single-game boss;
 // the third local stays optional; one first-win recruit offer per local; any loss ends the attempt and clears its state; a boss
-// win clears The Rec (no boss recruit, no Night Court). The Park, Quick Game and Night Court are unchanged.
+// win opens The Underpass without a boss recruit. The Park and Quick Game are unchanged.
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load}=require('./harness.cjs');
 const DIST=path.join(__dirname,'../dist/who-got-next.html');
 const J=(G,js)=>JSON.parse(G.run(`JSON.stringify(${js})`));
@@ -67,10 +67,10 @@ test('restart is a new Rec attempt from the entry trio: not a boss replay, Rec s
   const s=state(G);assert.deepEqual(s.cleared,[]);assert.equal(s.qualified,false);assert.equal(G.run("CIRCUIT.choose('boss')"),false,'boss locked again');
   assert.equal(G.run("PROGRESS.unlocked('rec')"),true);assert.equal(store['wgn-progress'],UNLOCKED);});
 
-test('a boss win clears The Rec: no recruit, no new unlock, Night Court stays inert; Quick Game restored on leaving',()=>{
+test('a boss win opens The Underpass without a recruit; Quick Game restored on leaving',()=>{
   const store={'wgn-progress':UNLOCKED},G=game(store),quick=J(G,'{r:ROSTER,t:matchupData.teams}');G.run("CIRCUIT.start('rec')");winLocal(G,0);winLocal(G,1);
   G.run("CIRCUIT.choose('boss')");finish(G,true);assert.equal(G.run('CIRCUIT.run.over'),'cleared');assert.equal(G.run('circuitView'),'cleared');
-  assert.equal(G.run('CIRCUIT.run.offer'),null);assert.equal(store['wgn-progress'],UNLOCKED);assert.equal(G.run("PROGRESS.unlocked('night')"),false);
+  assert.equal(G.run('CIRCUIT.run.offer'),null);assert.equal(store['wgn-progress'],UNLOCKED);assert.equal(G.run("PROGRESS.unlocked('underpass')"),true);
   G.run('CIRCUIT.quit()');assert.deepEqual(J(G,'{r:ROSTER,t:matchupData.teams}'),quick);});
 
 test('boss: authored Rec identity (size, screens, boards) from ratings and plan weights, inside The Park rating band',()=>{
@@ -82,7 +82,7 @@ test('boss: authored Rec identity (size, screens, boards) from ratings and plan 
   for(const k of ['offense','defense','pool'])for(const v of Object.values(B.tendency[k]))assert.ok(v>=G.run('CFG.recLeanMin')&&v<=G.run('CFG.recLeanMax'));
   G.run("CIRCUIT.start('rec')");winLocal(G,0);winLocal(G,1);G.run("CIRCUIT.choose('boss')");assert.deepEqual(J(G,'circuitTendency()'),B.tendency,'boss plays through its hidden plan weights');});
 
-test('The Park keeps its three-game flow and unlock; Quick Game has no tendency; Night Court is not a place',()=>{
+test('The Park keeps its three-game flow and unlock; Quick Game has no tendency; the former placeholder ID is invalid',()=>{
   const store={},G=game(store);G.run("CIRCUIT.start('park')");
   for(let k=0;k<3;k++){finish(G,true);if(k<2)assert.equal(G.run('CIRCUIT.keep()'),true);}
   assert.equal(G.run('CIRCUIT.run.over'),'cleared');assert.equal(G.run('CIRCUIT.run.unlock'),'saved');assert.equal(G.run("CIRCUIT.choose(0)"),false,'no picker in The Park');

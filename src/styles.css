@@ -391,3 +391,19 @@ button.rec-boss-play:focus-visible{outline:3px solid #fff4d0;outline-offset:2px}
 .park-pregame #matchupScout{color:#f0cba6}
 .map-venue-lock{display:block;width:18px;height:18px;margin:3px auto 0;background:#d1c6de;
  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.2' d='M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3'/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* Third venue on the existing map and flyer board. */
+#enterUnderpass,#mapScreen:has(#enterUnderpass:not(.hide)) #enterRec{position:absolute;bottom:60px;width:44%;padding:4px;min-height:46px;font-size:clamp(13px,3.8vw,18px);font-weight:900}
+#enterUnderpass{right:0;width:54%;background:#99f1da;color:#161328}
+#enterUnderpass:disabled{opacity:.5}
+@media(max-height:580px){#enterUnderpass,#mapScreen:has(#enterUnderpass:not(.hide)) #enterRec{bottom:48px;min-height:40px}}
+#circuit.circuit-underpass{background:linear-gradient(115deg,#193d47,#242433 46%,#452d4c)}
+.circuit-underpass .rec-title{color:#baffea;text-shadow:0 2px #171526;letter-spacing:.075em}
+.circuit-underpass .rec-rules,.circuit-underpass .rec-optional{color:#f2e9ff}
+.circuit-underpass .rec-board-frame{background:linear-gradient(115deg,#6fdacb,#344555 32%,#443651 66%,#ac82dc);box-shadow:0 8px 16px #0d092959}
+.circuit-underpass .rec-board{background:repeating-linear-gradient(90deg,#0001 0 1px,transparent 1px 5px),#555367;box-shadow:inset 0 0 18px #110c25aa}
+#circuit.circuit-underpass::after{display:none}
+.circuit-underpass .rec-flyer-mystery{opacity:1;--paper:#272239;--accent:#aceddc;--ink:#eee6fd}
+.circuit-underpass .rec-stage{background:#211d31}
+.circuit-underpass .rec-boss-play{background:#9ef3da;color:#1d1b30}
+.circuit-underpass .circuit-actions .secondary{background:#38364c;color:#fff}

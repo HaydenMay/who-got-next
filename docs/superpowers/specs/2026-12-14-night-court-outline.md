@@ -1,14 +1,16 @@
-# Night Court and Circuit saves
+# The Underpass and Circuit saves
 
-## Next campaign milestone: Night Court
+## Third Circuit venue
 
-- Finish the first campaign, not the whole game. Park's third win opens The Rec. Winning The Rec's boss game is the future gate to Night Court, not the second local win.
-- Night Court is a distinct defense-first zone with named, hand-authored local crews and a unique boss trio. Reuse the shared flyer flow and follow camera. Start with The Rec's two-local-wins qualification and a single boss match. A loss ends the zone attempt without relocking the zone.
-- Direction: practical lighting on dark asphalt, with neon and graffiti framing the court, not replacing the court markings. Choose between Underpass and Rooftop references before venue production. Use one authored venue for gameplay and the boss reveal. The ball, rim and outlets must stay legible at phone size.
-- Keep the current camera, game rules and shared rig. Do not expose an empty or placeholder Night Court in the live build.
-- Keep the current per-zone starter-roster rule unless a separate carry-over design is agreed; decide this before implementing resume so the save format reflects the intended roster flow.
+The Underpass is the approved public name. Keep this document at its original path for existing links.
 
-## Follow-up milestone: Save and resume
+- Three straight Park wins open The Rec. Only a victory over The Board Room opens The Underpass. Two Rec local wins qualify for The Board Room.
+- Enter from the existing Circuit map. Use the same flyer tear, tape and scrap. Beat two different local trios in the same attempt. Each first local victory gives one optional recruit. The remaining local is optional. A win over Deadbolt clears the zone with no boss recruitment. A defeat discards that attempt's wins, picks and recruits. All unlocked venues stay open.
+- Closeouts defend the arc, Box Out defend the paint and rebound, and Cross Traffic cover the wings and cut. Deadbolt combines perimeter defense, screening and a shooter. The four trios use the same rules and plan weights as other teams. Each zone starts with the original three players.
+- One road deck, continuous concrete back wall, mint and plum spray paint, cyan and violet edge lights and neutral overhead fixtures frame a dusty plum key and matte ivory lines. Gameplay and the boss warm-up share the same exported arena, player rig and existing views.
+- Keep the strict v1 `wgn-progress` list limited to `rec`. Older builds reject any unknown ID. Store the additional gate in `wgn-underpass-v1`. Accept only `1` in combination with a valid Rec unlock. A failed write must leave the current session playable and show the player that the new unlock could not be saved.
+
+## Save and resume follow-up
 
 - The current device-local store remembers unlocked venues, not a live Circuit attempt.
 - Start with one local autosave at stable between-game checkpoints: selected zone, the roster, completed opponents and any pending recruit offer. On Home, offer Continue or an explicit new run. Never rewind a recorded loss by refreshing. No mid-possession save or account sync in the first version.

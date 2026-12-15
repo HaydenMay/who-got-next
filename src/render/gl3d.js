@@ -115,10 +115,17 @@ function makeGL(){
     b.position.x+=lift*.19;b.position.z-=lift*.15;
     b.material.opacity=.76/(1+lift*.046);
   }
-  // The venue is derived from the run every frame (never stored, never read by the sim): a Rec run shows the gym, everything else The Park.
+  // Circuit art follows the active run. The default outdoor set remains available for Quick Game.
   // ?venue=rec|park forces one look for review screenshots only.
   const venueParam=(()=>{try{const v=new URLSearchParams(location.search).get('venue');return v==='rec'||v==='park'?v:null;}catch(_){return null;}})();
-  const venueFor=()=>venueParam||(typeof CIRCUIT!=='undefined'&&CIRCUIT.run&&CIRCUIT.run.active&&CIRCUIT.run.where==='rec'?'rec':'park');
+  const venueFor=()=>{
+    if(venueParam)return venueParam;
+    const where=typeof CIRCUIT!=='undefined'&&CIRCUIT.run?.active&&CIRCUIT.run.where;
+    return where==='rec'||where==='underpass'?where:'park';
+  };
+  const underLook={ball:'#ff782c',bg:'#101320',sky:'#fff7f1',ground:'#ae94b4',hemi:.84,
+    sun:'#fff7ed',sunI:.61,sunPos:[-30,185,45],shadow:'#100e1d'};
+  let underpass=null;
   const parkLook={ball:C.ball,bg:C.asphalt,sky:C.sky,ground:C.ground,hemi:.62,sun:C.light,sunI:.95,sunPos:[-520,300,140],shadow:C.shadow};
   const RV=WGN.venues.rec,recLook={ball:RV.ball,bg:RV.bg,sky:RV.light.sky,ground:RV.light.ground,hemi:RV.light.hemi,sun:RV.light.sun,sunI:RV.light.sunI,sunPos:RV.light.sunPos,shadow:RV.shadow};
   // The Circuit flag selects art only. Neither the venue API nor the view
@@ -133,12 +140,17 @@ function makeGL(){
       latePark=buildLatePark(T,W,H,sinP,tex.anisotropy);scene.add(latePark.set);
     }
     if(latePark)latePark.set.visible=outdoors;
-    const k=v==='rec'?recLook:outdoors?lateLook:parkLook;
-    venue=v;parkSet.visible=v!=='rec'&&!outdoors;setView(v==='rec');
+    const under=v==='underpass';
+    if(under&&!underpass){underpass=buildUnderpass(T,tex.anisotropy);scene.add(underpass);}
+    if(underpass)underpass.visible=under;
+    gym.set.visible=!under;
+    const k=under?underLook:v==='rec'?recLook:outdoors?lateLook:parkLook;
+    venue=v;parkSet.visible=v==='park'&&!outdoors;setView(v==='rec');
+    if(under){floorCam.layers.enable(1);floorCam.layers.enable(2);cam.layers.enable(2);}
     scene.background.set(k.bg);hemi.color.set(k.sky);hemi.groundColor.set(k.ground);hemi.intensity=k.hemi;sun.color.set(k.sun);sun.intensity=k.sunI;sun.position.set(...k.sunPos);
     players.forEach(P=>{
       const m=P.blob.material;m.color.set(k.shadow);m.opacity=.3;
-      const map=v==='rec'?contact:outdoors?latePark.shadow:null;
+      const map=under||v==='rec'?contact:outdoors?latePark.shadow:null;
       if(m.map!==map){m.map=map;m.needsUpdate=true;}
     });bm.material.color.set(k.ball);}
   // --- one shared modular low-poly body
@@ -235,7 +247,7 @@ function makeGL(){
     P.ph+=P.sp*dt*VIS.strideRad;P.dp+=dt*2*Math.PI*VIS.dribbleHz*(live?1:0);
     const drift=carrier&&g.shot&&(g.shot.cls==='pull'||g.shot.cls==='fade'),stepping=Math.min(1,P.sp/50),s=Math.sin(P.ph),sw=q.sw*(.9-.3*q.c)*(drift?.65:1),wl=Math.max(q.gat,q.fin),wlL=q.gat>q.fin?wl*(1-.75*stepping):wl;
     P.root.position.set(p.x,q.hop*7+q.fin*13,pz);P.root.rotation.y=P.yaw;P.blob.position.set(p.x,.15,pz);P.blob.scale.setScalar(VIS.scale);
-    if(venue==='rec')softContact(P.blob,P.root);
+    if(venue==='rec'||venue==='underpass')softContact(P.blob,P.root);
     if(outdoors){
       const lift=P.root.position.y;
       P.blob.position.x+=lift*1.4;P.blob.position.z+=lift*.54;
@@ -325,13 +337,15 @@ function makeGL(){
   // temporary actors and their lights live on layer 3. No second gym.
   function bossStage(target,roster,opt={}){
     if(!target||!target.getContext||!roster||roster.length!==3)return null;
-    const RV=WGN.venues.rec,SV=RV.bossStage;let r2=null;
+    // A reduced-motion reveal can arrive before the next game frame.
+    const v=venueFor();if(v!==venue)applyVenue(v);
+    const k=v==='underpass'?underLook:recLook,SV=WGN.venues.rec.bossStage;let r2=null;
     try{r2=new T.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});}catch(_){return null;}
     const S=new T.Group();
-    S.add(new T.HemisphereLight(RV.light.sky,RV.light.ground,RV.light.hemi));const key=new T.DirectionalLight(RV.light.sun,RV.light.sunI);key.position.set(...RV.light.sunPos);S.add(key);
+    S.add(new T.HemisphereLight(k.sky,k.ground,k.hemi));const key=new T.DirectionalLight(k.sun,k.sunI);key.position.set(...k.sunPos);S.add(key);
     const actors=roster.map((ro,n)=>{const P=buildPlayer(n+3,ro,true),[x,z,yaw]=SV.spots[n];P.root.position.set(x,0,z);P.root.rotation.y=yaw;S.add(P.root);
-      const b=new T.Mesh(new T.CircleGeometry(10.5,18),new T.MeshBasicMaterial({color:RV.shadow,map:contact,transparent:true,opacity:.3,depthWrite:false}));b.rotation.x=-Math.PI/2;b.position.set(x,.2,z);softContact(b,P.root);S.add(b);return P;});
-    const ballS=new T.Mesh(new T.IcosahedronGeometry(5.6,1),M(RV.ball,{shininess:12}));S.add(ballS);
+      const b=new T.Mesh(new T.CircleGeometry(10.5,18),new T.MeshBasicMaterial({color:k.shadow,map:contact,transparent:true,opacity:.3,depthWrite:false}));b.rotation.x=-Math.PI/2;b.position.set(x,.2,z);softContact(b,P.root);S.add(b);return P;});
+    const ballS=new T.Mesh(new T.IcosahedronGeometry(5.6,1),M(k.ball,{shininess:12}));S.add(ballS);
     const cam2=new T.PerspectiveCamera(SV.fov,1,1,3000);cam2.position.set(...SV.cam);cam2.lookAt(...SV.look);
     cam2.layers.set(1);cam2.layers.enable(2);cam2.layers.enable(3);cam2.layers.enable(4);
     S.traverse(o=>o.layers.set(3));

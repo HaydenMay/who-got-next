@@ -24,7 +24,7 @@ WGN.circuit={
     lost:(s0,s1,opp,game)=>'Run over · lost '+s0+'–'+s1+' to '+opp+' in game '+game,
     cleared:n=>'Circuit cleared · '+n+' straight wins',
     again:'New Run', quick:'Quick Play',
-    place:{park:'The Park',rec:'The Rec'}, enterRec:'Enter The Rec', recStage:'THE REC',
+    place:{park:'The Park',rec:'The Rec',underpass:'The Underpass'}, enterRec:'Enter The Rec', recStage:'THE REC',
     unlocked:'The Rec is unlocked on this device.',
     unlockFailed:"The Rec is unlocked for now, but this device couldn't save it: it will be locked again after you close or reload the page.",
     stat:{three:'Shooting',defense:'Defense',rebounding:'Rebounding'},
@@ -49,7 +49,7 @@ WGN.circuit={
   },
   colors:{better:'#7bd88f',worse:'#ff8a7a',same:'#d6e0f0'},
   // Device-local progression (no accounts, no currency, no run save): which places are unlocked. Unknown/other versions read as locked.
-  progress:{key:'wgn-progress',version:1,places:['rec']},
+  progress:{key:'wgn-progress',version:1,places:['rec'],underpassKey:'wgn-underpass-v1'},
   opponents:[
     {name:'Rec Center Regulars',scout:'One shooter and a big who can space or rebound',flyer:{mark:'park-hoop',paper:'#f0d7a2',ink:'#33221d',accent:'#8a3a25',tilt:-1.65},players:[
       {displayName:'#22 Pop',name:'Pop',jersey:22,skin:1,look:'bald',role:'stretch',ratings:{three:70,defense:50,rebounding:84}},
@@ -95,5 +95,35 @@ WGN.circuit={
       {displayName:'#34 Mason',name:'Mason',jersey:34,skin:1,look:'brown',hair:4,role:'stretch',ratings:{three:58,defense:66,rebounding:90}},
       {displayName:'#15 Pike',name:'Pike',jersey:15,skin:0,look:'bald',role:'stopper',ratings:{three:38,defense:84,rebounding:78}},
       {displayName:'#6 Hinge',name:'Hinge',jersey:6,skin:1,look:'blond',hair:3,role:null,ratings:{three:66,defense:56,rebounding:74}}]},
+  },
+  underpass:{name:'The Underpass',qualify:2,opponents:[
+    {name:'Closeouts',blurb:'No open looks.',scout:'Chases shooters off the arc',
+      flyer:{mark:'arc',paper:'#caffed',ink:'#112738',accent:'#008978',tilt:-2},
+      tendency:{offense:{space:3,cut:.5},defense:{balanced:.3,'no-threes':4},pool:{screen:.5,none:2}},players:[
+      {displayName:'#13 Jet',name:'Jet',jersey:13,skin:0,look:'brown',hair:6,role:'stopper',ratings:{three:53,defense:86,rebounding:49}},
+      {displayName:'#28 Clasp',name:'Clasp',jersey:28,skin:1,look:'brown',hair:3,role:'stopper',ratings:{three:46,defense:91,rebounding:64}},
+      {displayName:'#2 Skip',name:'Skip',jersey:2,skin:1,look:'blond',hair:5,role:'shooter',ratings:{three:82,defense:68,rebounding:43}}]},
+    {name:'Box Out',blurb:'One shot per trip.',scout:'Seals the lane and clears the glass',
+      flyer:{mark:'bricks',paper:'#ebdcfa',ink:'#301835',accent:'#9144b6',tilt:1.8},
+      tendency:{offense:{cut:2,space:.75},defense:{balanced:4,'no-threes':.25},pool:{screen:3,none:.5}},players:[
+      {displayName:'#55 Knox',name:'Knox',jersey:55,skin:1,look:'bald',role:'stopper',ratings:{three:32,defense:87,rebounding:89}},
+      {displayName:'#14 Duff',name:'Duff',jersey:14,skin:0,look:'brown',hair:7,role:'stretch',ratings:{three:61,defense:73,rebounding:88}},
+      {displayName:'#9 Ro',name:'Ro',jersey:9,skin:1,look:'brown',hair:4,role:null,ratings:{three:58,defense:75,rebounding:58}}]},
+    {name:'Cross Traffic',blurb:'Tight coverage. Quick cuts.',scout:'Guards the wings and cuts hard',
+      flyer:{mark:'slash',paper:'#f5ece0',ink:'#20233d',accent:'#c34978',tilt:-1.4},
+      tendency:{offense:{cut:4,space:.25},defense:{balanced:1,'no-threes':2},pool:{screen:1,none:2}},players:[
+      {displayName:'#16 Vale',name:'Vale',jersey:16,skin:1,look:'brown',hair:5,role:'stopper',ratings:{three:47,defense:89,rebounding:64}},
+      {displayName:'#12 Dash',name:'Dash',jersey:12,skin:0,look:'blond',hair:6,role:null,ratings:{three:66,defense:79,rebounding:53}},
+      {displayName:'#33 Moss',name:'Moss',jersey:33,skin:0,look:'brown',hair:8,role:'stretch',ratings:{three:64,defense:76,rebounding:77}}]}
+  ],
+  boss:{name:'Deadbolt',blurb:'Lock the wings. Own the boards.',scout:'Denies threes and screens for Flint',
+    tendency:{offense:{space:2,cut:1},defense:{balanced:.75,'no-threes':3},pool:{screen:4,none:.25}},players:[
+      {displayName:'#4 Flint',name:'Flint',jersey:4,skin:1,look:'brown',hair:3,role:'shooter',ratings:{three:81,defense:76,rebounding:47}},
+      {displayName:'#41 Bolt',name:'Bolt',jersey:41,skin:0,look:'brown',hair:8,role:'stopper',ratings:{three:39,defense:93,rebounding:84}},
+      {displayName:'#23 Vice',name:'Vice',jersey:23,skin:1,look:'blond',hair:4,role:'stopper',ratings:{three:50,defense:90,rebounding:72}}]}
   }
 };
+WGN.circuit.text.underpass={...WGN.circuit.text.rec,title:'The Underpass',leave:'Leave The Underpass',
+  stageLocal:'THE UNDERPASS · LOCAL GAME',stageBoss:'THE UNDERPASS · BOSS GAME',again:'Restart The Underpass',
+  lost:(a,b,opp)=>'Underpass attempt over · lost '+a+'–'+b+' to '+opp,cleared:boss=>'The Underpass cleared · you beat '+boss,
+  unlocked:'The Underpass unlocked!',unlockFailed:'The Underpass is open for this session. Progress could not be saved on this device.'};

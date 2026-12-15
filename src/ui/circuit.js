@@ -8,20 +8,33 @@
 // unknown place = locked). unlock() writes and reads back: 'saved', or 'failed' (still unlocked in memory for this page only).
 const PROGRESS=(()=>{const P=WGN.circuit.progress,known=new Set(P.places);let open=new Set();
   try{const raw=localStorage.getItem(P.key),o=raw?JSON.parse(raw):null;if(o&&o.v===P.version&&Array.isArray(o.unlocked)&&o.unlocked.every(x=>known.has(x)))open=new Set(o.unlocked);}catch(_){}
+  // Older releases reject the entire v1 list on an unknown ID. Never extend or rewrite it for this gate.
+  let under=false;
+  try{under=open.has('rec')&&localStorage.getItem(P.underpassKey)==='1';}catch(_){}
   if(typeof location!=='undefined'&&(/\/camera(?:\/index\.html)?\/?$/.test(location.pathname)||new URLSearchParams(location.search).get('studio')==='1'))open.add('rec');
-  function unlock(id){if(!known.has(id))return 'invalid';if(open.has(id))return 'already';open.add(id);const val=JSON.stringify({v:P.version,unlocked:[...open]});
+  function unlock(id){
+    if(id==='underpass'){
+      if(!open.has('rec'))return 'invalid';
+      if(under)return 'already';
+      under=true;
+      try{localStorage.setItem(P.underpassKey,'1');return localStorage.getItem(P.underpassKey)==='1'?'saved':'failed';}
+      catch(_){return 'failed';}
+    }
+    if(!known.has(id))return 'invalid';if(open.has(id))return 'already';open.add(id);const val=JSON.stringify({v:P.version,unlocked:[...open]});
     try{localStorage.setItem(P.key,val);return localStorage.getItem(P.key)===val?'saved':'failed';}catch(_){return 'failed';}}
-  return {unlocked:id=>open.has(id),unlock};})();
+  return {unlocked:id=>id==='underpass'?under:open.has(id),unlock};})();
+const challengeZone=w=>w==='rec'||w==='underpass';
 const CIRCUIT=(()=>{
   const D=WGN.circuit,N=D.opponents.length,clone=p=>({...p,ratings:p.ratings?{...p.ratings}:null});
   // Places share the flow and rules; each has N trios. 'park' is always open; others need PROGRESS.
-  const places={park:{name:D.text.place.park,opponents:D.opponents},rec:{name:D.text.place.rec,opponents:D.rec.opponents}};
+  const places={park:{name:D.text.place.park,opponents:D.opponents},rec:D.rec,underpass:D.underpass};
   const run={active:false,where:'park',game:0,wins:0,over:null,team:[],offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null};
-  // The Rec campaign: run.pick = the chosen local (0-2) or 'boss'; run.cleared = locals beaten in this attempt (distinct, in order).
-  const REC=D.rec,isRec=()=>run.active&&run.where==='rec';
+  // Challenge boards: run.pick = the chosen local (0-2) or 'boss'; run.cleared = locals beaten in this attempt (distinct, in order).
+  const campaign=()=>challengeZone(run.where)?places[run.where]:D.rec;
+  const isCampaign=()=>run.active&&challengeZone(run.where);
   const list=w=>places[w||run.where].opponents;
   let base=null,baseName=null;   // quick-play snapshot, restored by quit()
-  const opp=()=>isRec()?(run.pick==='boss'?REC.boss:run.pick===null?null:list()[run.pick]):list()[Math.min(run.game,N-1)];
+  const opp=()=>isCampaign()?(run.pick==='boss'?campaign().boss:run.pick===null?null:list()[run.pick]):list()[Math.min(run.game,N-1)];
   const refresh=()=>{if(GL&&GL.refreshRoster)GL.refreshRoster();};
   function apply(){run.team.forEach((p,k)=>ROSTER[k]=clone(p));const o=opp();
     // A Rec attempt between games has no opponent yet: Red keeps the last trio until the next pick.
@@ -34,28 +47,29 @@ const CIRCUIT=(()=>{
   // A finished game. Only counts once, and only for a game that was actually started from the circuit pregame.
   function gameOver(score){if(!run.active||!run.inGame)return false;run.inGame=false;const won=score[0]>score[1];
     run.last={s0:score[0],s1:score[1],opp:opp().name,game:run.game+1,won};
-    if(isRec())return recGameOver(won);
+    if(isCampaign())return campaignGameOver(won);
   // a verified Park clear opens The Rec
     if(!won){run.over='lost';run.offer=null;}else{run.wins++;if(run.wins>=N){run.over='cleared';run.offer=null;if(run.where==='park')run.unlock=PROGRESS.unlock('rec');}else run.offer={after:run.wins,used:false,from:run.game};}
     return true;}
-  // The Rec: a loss ends the attempt and clears its qualification, cleared locals and recruits; a boss win clears The Rec (no recruit,
-  // no unlock); a first win over a local offers one recruit from that trio. Restart = start('rec') from the entry trio.
-  function recGameOver(won){const picked=run.pick;run.game++;
+  // Defeat discards recruits and qualification only. A boss win never offers a recruit.
+  function campaignGameOver(won){const picked=run.pick;run.game++;
     if(!won){Object.assign(run,{over:'lost',offer:null,cleared:[],pick:null,team:base.slice(0,3).map(clone)});return true;}
-    run.wins++;if(picked==='boss'){Object.assign(run,{over:'cleared',offer:null});return true;}
+    run.wins++;if(picked==='boss'){
+      if(run.where==='rec')run.unlock=PROGRESS.unlock('underpass');
+      Object.assign(run,{over:'cleared',offer:null});return true;}
     if(!run.cleared.includes(picked)){run.cleared.push(picked);run.offer={after:run.wins,used:false,from:picked};}
     return true;}
-  const recQualified=()=>run.cleared.length>=REC.qualify;
+  const recQualified=()=>run.cleared.length>=campaign().qualify;
   // Pick the next Rec game: a local not yet beaten in this attempt, or the boss once qualified. Any recruit offer is resolved first.
-  function choose(id){if(!isRec()||run.over||run.inGame||(run.offer&&!run.offer.used))return false;
+  function choose(id){if(!isCampaign()||run.over||run.inGame||(run.offer&&!run.offer.used))return false;
     if(id==='boss'){if(!recQualified())return false;}
     else if(!(Number.isInteger(id)&&id>=0&&id<list().length)||run.cleared.includes(id))return false;
     run.pick=id;run.offer=null;apply();return true;}
-  function recState(){const L=list('rec');return {cleared:[...run.cleared],qualify:REC.qualify,qualified:recQualified(),pick:run.pick,
-    choices:L.map((o,i)=>({id:i,name:o.name,cleared:run.cleared.includes(i),available:isRec()&&!run.over&&!run.cleared.includes(i)})),
-    boss:{name:REC.boss.name,available:isRec()&&!run.over&&recQualified()}};}
-  const canSwap=()=>!!(run.active&&!run.over&&run.offer&&!run.offer.used&&(isRec()||run.wins<N));
-  const advance=()=>{run.offer.used=true;if(isRec()){run.pick=null;apply();return;}run.game++;apply();};
+  function recState(){const L=campaign().opponents;return {cleared:[...run.cleared],qualify:campaign().qualify,qualified:recQualified(),pick:run.pick,
+    choices:L.map((o,i)=>({id:i,name:o.name,cleared:run.cleared.includes(i),available:isCampaign()&&!run.over&&!run.cleared.includes(i)})),
+    boss:{name:campaign().boss.name,available:isCampaign()&&!run.over&&recQualified()}};}
+  const canSwap=()=>!!(run.active&&!run.over&&run.offer&&!run.offer.used&&(isCampaign()||run.wins<N));
+  const advance=()=>{run.offer.used=true;if(isCampaign()){run.pick=null;apply();return;}run.game++;apply();};
   function keep(){if(!canSwap())return false;advance();return true;}
   // The only mutation of your team. recruit: 0-2 in the beaten team; slot: any of your 0-2.
   function swap(recruit,slot){if(!canSwap())return false;const from=list()[run.offer.from].players[recruit];
@@ -83,13 +97,13 @@ function showCircuit(view,pick){circuitSwitched();circuitView=view;circuitPick=p
   // A synchronous warm-up render can take longer than the ghost-click window. Start the guard again once the new controls exist.
   circuitSwitched();}
 // The clear screen's progression line: saved, or an honest note that this device could not save it.
-function circuitUnlockNote(){const u=CIRCUIT.run.unlock;return u==='saved'?CT.unlocked:u==='failed'?CT.unlockFailed:'';}
+function circuitUnlockNote(){const {unlock:u,where}=CIRCUIT.run,T=where==='rec'?CT.underpass:CT;return u==='saved'?T.unlocked:u==='failed'?T.unlockFailed:'';}
 // The Rec has no separate intro: entering starts (or resumes) the attempt at its board, so the boss stays unrevealed.
-function showScout(place){circuitPlace=place||'park';if(circuitPlace==='rec'){if(!CIRCUIT.run.active&&!CIRCUIT.start('rec'))return;recNext();return;}parkNext();}
+function showScout(place){circuitPlace=place||'park';if(challengeZone(circuitPlace)){if(!CIRCUIT.run.active&&!CIRCUIT.start(circuitPlace))return;recNext();return;}parkNext();}
 function hideCircuit(){clearFlyerLift();circuitSwitched();circuitView=null;circuitPick=null;circuitEl.classList.add('hide');}
 // Show the current matchup through the existing pregame (with its own auto sequence, reduced motion respected).
 function circuitPregame(){hideCircuit();circuitSwitched();menu.classList.add('hide');PAUSED=true;cancelMatchupAuto();
-  const rr=CIRCUIT.run,recSub=rr.active&&rr.where==='rec'?(rr.pick==='boss'?CT.rec.stageBoss:CT.rec.stageLocal):null;
+  const rr=CIRCUIT.run,recSub=rr.active&&challengeZone(rr.where)?(rr.pick==='boss'?CT[rr.where].stageBoss:CT[rr.where].stageLocal):null;
   const parkSub=rr.active&&rr.where==='park'?CT.park.stage(rr.game+1,CIRCUIT.games):null;
   if(matchupSub)matchupSub.textContent=recSub||parkSub||matchupSubText;
   // The Rec: one scouting line for the chosen team, and a Rec-scoped pregame accent (The Park and Quick Game unchanged).
@@ -110,7 +124,7 @@ function leaveCircuit(){CIRCUIT.quit();hideCircuit();circuitPregame();}
 function parkNext(){const r=CIRCUIT.run;showCircuit(r.where==='park'&&r.over?r.over:CIRCUIT.canSwap()?'offer':'park-board');}
 function recNext(){const r=CIRCUIT.run;showCircuit(r.over?r.over:CIRCUIT.canSwap()?'offer':'rec-pick');}
 let revealRecBoss=false;
-const afterOffer=()=>{const r=CIRCUIT.run;if(r.where==='rec'){revealRecBoss=r.cleared.length===WGN.circuit.rec.qualify;recNext();}else parkNext();};
+const afterOffer=()=>{const r=CIRCUIT.run;if(challengeZone(r.where)){revealRecBoss=r.cleared.length===WGN.circuit[r.where].qualify;recNext();}else parkNext();};
 const cEl=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
 const cBtn=(text,fn,cls)=>{const b=cEl('button',cls,text);b.type='button';bindTap(b,fn);return b;};
 function playerCard(p){const card=cEl('div','circuit-card');card.appendChild(cEl('div','circuit-name',rosterLabel(p)));
@@ -240,10 +254,11 @@ function renderCircuit(){
   const last=r.last;
   circuitEl.classList.toggle('circuit-offer-view',circuitView==='offer'||circuitView==='confirm-keep');
   circuitEl.classList.toggle('circuit-rec',circuitView==='rec-pick');   // Rec board: the gym-wall scene styling, scoped to this view
+  circuitEl.classList.toggle('circuit-underpass',circuitView==='rec-pick'&&r.where==='underpass');
   circuitEl.classList.toggle('circuit-park',circuitView==='park-board');
   if(circuitView==='park-board'){recLaunch=0;add(parkFlyerBoard());
     row(cBtn(CT.park.leave,()=>{CIRCUIT.quit();hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();},'secondary'));}
-  else if(circuitView==='rec-pick'&&r.active&&r.where==='rec'&&!r.over){const S=CIRCUIT.recState(),T=CT.rec,B=WGN.circuit.rec.boss,L=WGN.circuit.rec.opponents;
+  else if(circuitView==='rec-pick'&&r.active&&challengeZone(r.where)&&!r.over){const S=CIRCUIT.recState(),T=CT[r.where],{boss:B,opponents:L}=WGN.circuit[r.where];
     const enter=revealRecBoss&&!recReduced();revealRecBoss=false;recLaunch=0;
     const scene=cEl('div','rec-scene'+(S.boss.available?' rec-scene-boss':''));const head=cEl('div','rec-board-head');
     head.appendChild(cEl('h2','circuit-head rec-title',T.title));head.appendChild(cEl('p','rec-rules',T.rules(S.qualify)));scene.appendChild(head);
@@ -263,7 +278,7 @@ function renderCircuit(){
     row(cBtn(CT.start,()=>{if(CIRCUIT.start(circuitPlace))circuitPregame();}),cBtn(CT.back,()=>{hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();},'secondary'));}
   else if(circuitView==='offer'&&CIRCUIT.canSwap()){
     const beaten=CIRCUIT.beaten(),offer=r.offer,pick=circuitPick||{recruit:null,slot:null};
-    h(CT.compareTitle);p(r.where==='rec'?CT.rec.won(last.s0,last.s1,last.opp,r.cleared.length,WGN.circuit.rec.qualify):CT.won(last.s0,last.s1,last.opp,r.wins,CIRCUIT.games));
+    h(CT.compareTitle);p(challengeZone(r.where)?CT[r.where].won(last.s0,last.s1,last.opp,r.cleared.length,WGN.circuit[r.where].qualify):CT.won(last.s0,last.s1,last.opp,r.wins,CIRCUIT.games));
     add(cEl('h3','recruit-heading',CT.recruits));add(recruitGrid(beaten.players,'recruit',pick,offer));
     add(cEl('h3','recruit-heading',validRecruitIndex(pick.recruit)?CT.teamCompare:CT.team));add(recruitGrid(r.team,'slot',pick,offer));
     const ready=validRecruitIndex(pick.recruit)&&validRecruitIndex(pick.slot);
@@ -290,9 +305,11 @@ function renderCircuit(){
       }
     });
   }
-  else if((circuitView==='lost'||circuitView==='cleared')&&r.where==='rec'){
-    h(circuitView==='lost'?CT.rec.lost(last.s0,last.s1,last.opp):CT.rec.cleared(last.opp));p(CIRCUIT.place().name);
-    row(cBtn(CT.rec.again,()=>{if(CIRCUIT.start('rec'))showCircuit('rec-pick');}),cBtn(CT.quick,leaveCircuit,'secondary'));}
+  else if((circuitView==='lost'||circuitView==='cleared')&&challengeZone(r.where)){
+    const T=CT[r.where];h(circuitView==='lost'?T.lost(last.s0,last.s1,last.opp):T.cleared(last.opp));
+    p(circuitUnlockNote()||CIRCUIT.place().name);
+    if(typeof showHomeMap==='function')row(cBtn('Circuit map',()=>{CIRCUIT.quit();hideCircuit();showHomeMap('map');}));
+    row(cBtn(T.again,()=>{if(CIRCUIT.start(r.where))showCircuit('rec-pick');}),cBtn(CT.quick,leaveCircuit,'secondary'));}
   else if(circuitView==='lost'||circuitView==='cleared'){h(circuitView==='lost'?CT.lost(last.s0,last.s1,last.opp,last.game):CT.cleared(CIRCUIT.games));
     if(r.where!=='park')p(CIRCUIT.place().name);const note=circuitUnlockNote();if(note)p(note);
     row(cBtn(CT.again,()=>{if(CIRCUIT.start(r.where))parkNext();}),cBtn(CT.quick,leaveCircuit,'secondary'));}

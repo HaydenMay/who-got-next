@@ -13,16 +13,16 @@ test('locked by default; a verified Park clear unlocks The Rec on this device (v
   clearPark(G);assert.equal(G.run("PROGRESS.unlocked('rec')"),true);assert.deepEqual(JSON.parse(store['wgn-progress']),{v:1,unlocked:['rec']});
   assert.equal(G.run('CIRCUIT.run.unlock'),'saved');
   const R=game(store);assert.equal(R.run("PROGRESS.unlocked('rec')"),true,'after reload');assert.equal(R.run('CIRCUIT.run.active'),false,'no active-run save');
-  assert.equal(R.run("PROGRESS.unlocked('night')"),false,'Night Court stays locked');});
+  assert.equal(R.run("PROGRESS.unlocked('underpass')"),false,'The Underpass still requires a Rec boss win');});
 
-test('a Park loss, an abandon, Quick Game or a Rec clear never unlock anything; bad or foreign saves read as locked',()=>{
+test('only a Park clear changes the legacy record; bad or foreign saves read as locked',()=>{
   const s1={},A=game(s1);A.run("CIRCUIT.start('park')");finish(A,true);A.run('CIRCUIT.keep()');finish(A,true);A.run('CIRCUIT.keep()');finish(A,false);
   assert.equal(A.run('CIRCUIT.run.over'),'lost');assert.equal(A.run("PROGRESS.unlocked('rec')"),false);assert.equal(s1['wgn-progress'],undefined);
   const s2={},B=game(s2);B.run("CIRCUIT.start('park')");finish(B,true);B.run('CIRCUIT.keep()');finish(B,true);B.run('CIRCUIT.quit()');assert.equal(B.run("PROGRESS.unlocked('rec')"),false);
   B.run("g.possession=0;g.score=[6,0];next('x',1)");assert.equal(B.run("PROGRESS.unlocked('rec')"),false,'quick play win');
   for(const bad of ['nope','{"v":2,"unlocked":["rec"]}','{"v":1,"unlocked":"rec"}','{"v":1,"unlocked":["night"]}'])assert.equal(game({'wgn-progress':bad}).run("PROGRESS.unlocked('rec')"),false,bad);
   const s3={'wgn-progress':'{"v":1,"unlocked":["rec"]}'},C=game(s3);C.run("CIRCUIT.start('rec');CIRCUIT.choose(0)");finish(C,true);C.run('CIRCUIT.keep();CIRCUIT.choose(1)');finish(C,true);C.run("CIRCUIT.keep();CIRCUIT.choose('boss')");finish(C,true);
-  assert.equal(C.run('CIRCUIT.run.over'),'cleared');assert.deepEqual(JSON.parse(s3['wgn-progress']),{v:1,unlocked:['rec']},'a Rec clear unlocks nothing new');assert.equal(C.run("PROGRESS.unlocked('night')"),false);});
+  assert.equal(C.run('CIRCUIT.run.over'),'cleared');assert.deepEqual(JSON.parse(s3['wgn-progress']),{v:1,unlocked:['rec']},'a Rec clear preserves v1');assert.equal(C.run("PROGRESS.unlocked('underpass')"),true);});
 
 test('a failed write is reported honestly; the unlock holds for this page only',()=>{
   const store={__failWrites:true},G=game(store);clearPark(G);assert.equal(G.run('CIRCUIT.run.unlock'),'failed');assert.equal(G.run("PROGRESS.unlocked('rec')"),true,'this page');

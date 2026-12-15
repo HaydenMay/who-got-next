@@ -4,7 +4,7 @@
 
 ## Shipped in this slice
 
-- **Scope:** The Rec only. The Park keeps its three-game flow and unlock, Quick Game is unchanged, and Night Court stays inert.
+- **Scope:** The Rec only. The Park keeps its three-game flow and unlock, Quick Game is unchanged.
 
 **Matchup picker**
 - Three local trios: Downtown Cutters (cuts and screens), Arc Spacers (spacing and shooting), The Wall (paint defense).
@@ -29,12 +29,12 @@
 - The Rec stays unlocked, and the player is not sent back to The Park.
 - **Entry trio:** the quick-play trio. The baseline has no Park-to-Rec trio handoff, so none is added.
 
-**Boss win:** clears The Rec. No new unlock (Night Court stays inert).
+**Boss win:** clears The Rec. Opens The Underpass under the [third venue decision](2026-12-14-night-court-outline.md).
 
 ## Deferred (not in this slice)
 
 - Best-of-three boss or a boss series.
-- A boss recruit; a Night Court unlock or Night Court content.
+- Boss recruitment and the third venue's content.
 - Any Park-to-Rec trio handoff or persistence of attempt progress across reloads.
 - Currency, XP or stat growth, procedural opponents, or new modes.
 

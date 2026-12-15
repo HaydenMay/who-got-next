@@ -90,7 +90,7 @@ test('The Park board keeps its fixed order and carries wins across the flyers',(
   assert.equal(G.run('parkPick(2)'),true);assert.equal(team(),'The Kings');
   finish(G,true);
   assert.equal(G.run("PROGRESS.unlocked('rec')"),true);
-  assert.equal(G.run("PROGRESS.unlocked('night')"),false);
+  assert.equal(G.run("PROGRESS.unlocked('underpass')"),false);
 });
 
 test('the ghost-click guard starts after slow screen rendering, not before it',()=>{
