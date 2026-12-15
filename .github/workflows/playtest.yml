@@ -6,6 +6,8 @@ on:
     paths:
       - 'src/render/camera-pose.js'
       - 'src/ui/circuit.js'
+      - 'src/ui/hud.js'
+      - 'src/render/draw2d.js'
   workflow_dispatch:
     inputs:
       crew_cut:

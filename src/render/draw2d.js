@@ -5,6 +5,12 @@ const circle=(x,y,r)=>{c.beginPath();c.arc(x,y,r,0,2*Math.PI);};
 function checkBall2D(ck){const A=g.p[ck.checker],B=g.p[ck.handler],K=LAYOUT.check,d=Math.hypot(B.x-A.x,B.y-A.y)||1,ax=A.x+(B.x-A.x)/d*K.lead,ay=A.y+(B.y-A.y)/d*K.lead;if(!ck.toss)return {x:ax,y:ay};
   return {x:ax+(B.x+CFG.handOffset.x-ax)*ck.k,y:ay+(B.y+CFG.handOffset.y-ay)*ck.k-K.arc*Math.sin(Math.PI*ck.k)};}
 function label(text,x,y,font,fill,stroke,strokeW){c.font=font;c.textAlign='center';if(stroke){c.lineWidth=strokeW;c.strokeStyle=stroke;c.strokeText(text,x,y);}c.fillStyle=fill;c.fillText(text,x,y);c.textAlign='left';}
+// The timing track and DOM carrier badge use the same screen-space meter anchor.
+function shotMeterPosition(p){
+  const M=LAYOUT.meter,k=GL?.groundScale||1,floorView=GL?.floorView;
+  const [ax,ay]=floorView?GL.projectGround(p.x,p.y):[p.x,k===1?p.y:H/2+(p.y-H/2)*k];
+  return [clamp(ax+M.dx,M.minX,W-M.rightPad),clamp(ay+(floorView?18:M.dy),M.minY,H-M.bottomPad)];
+}
 function draw(){
 const K2=COLORS.court2d,CU=COLORS.cues,Lc=LAYOUT.court,F=LAYOUT.fonts,LN=COURT.lines;
 if(GL)c.clearRect(0,0,W,H);else{c.fillStyle=K2.floor;c.fillRect(0,0,W,H);c.strokeStyle=K2.grain;c.lineWidth=1;for(let i=0;i<W;i+=Lc.grainStep){c.beginPath();c.moveTo(i,0);c.lineTo(i,H);c.stroke();}}
@@ -42,7 +48,7 @@ else if(!GL&&!g.wait&&!g.win){const a=g.flight||g.p[g.carry],up=!g.flight&&g.pic
 if(kGround!==1)c.restore();
 c.fillStyle=GL&&(GL.parkCircuit||GL.venue?.()==='underpass')?'#fff3dd':GL&&GL.venue&&GL.venue()==='rec'?WGN.venues.rec.hudInk:K2.hudText;c.font=F.hud;c.fillText(TEXT.hud.ballClock(g.possession,Math.ceil(Math.max(0,g.clock))),LAYOUT.hudText.x,LAYOUT.hudText.y);
 // shot meter: dark track, ONLY the exact hittable interval green (true width), ticks outside tiny windows
-if(g.shot){const M=LAYOUT.meter,MC=COLORS.meter,a=g.p[g.carry],s=windowFor(a,g.shot.cls),[ax,ay]=anchor(a.x,a.y),x=clamp(ax+M.dx,M.minX,W-M.rightPad),y=clamp(ay+(courtside?18:M.dy),M.minY,H-M.bottomPad);c.fillStyle=MC.frame;c.fillRect(x-M.frame,y-M.frame,M.w+2*M.frame,M.h+2*M.frame);
+if(g.shot){const M=LAYOUT.meter,MC=COLORS.meter,a=g.p[g.carry],s=windowFor(a,g.shot.cls),[x,y]=shotMeterPosition(a);c.fillStyle=MC.frame;c.fillRect(x-M.frame,y-M.frame,M.w+2*M.frame,M.h+2*M.frame);
   {const gx=x+M.w*(s.center-s.width),gw=2*M.w*s.width,hard=s.far||s.cutoff||gw<M.hardMinPx;c.fillStyle=hard?MC.trackHard:MC.track;c.fillRect(x,y,M.w,M.h);
    c.fillStyle=MC.green;c.fillRect(gx,y,gw,M.h);
    if(hard){const tl=gx-M.tickGap-M.tickW,tr=gx+gw+M.tickGap;c.fillStyle=MC.tick;c.fillRect(tl,y-M.tickH,M.tickW,M.tickH);c.fillRect(tr,y-M.tickH,M.tickW,M.tickH);c.fillRect(tl,y+M.h,M.tickW,M.tickH);c.fillRect(tr,y+M.h,M.tickW,M.tickH);}}
