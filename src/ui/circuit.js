@@ -86,7 +86,7 @@ function showCircuit(view,pick){circuitSwitched();circuitView=view;circuitPick=p
 function circuitUnlockNote(){const u=CIRCUIT.run.unlock;return u==='saved'?CT.unlocked:u==='failed'?CT.unlockFailed:'';}
 // The Rec has no separate intro: entering starts (or resumes) the attempt at its board, so the boss stays unrevealed.
 function showScout(place){circuitPlace=place||'park';if(circuitPlace==='rec'){if(!CIRCUIT.run.active&&!CIRCUIT.start('rec'))return;recNext();return;}parkNext();}
-function hideCircuit(){circuitSwitched();circuitView=null;circuitPick=null;circuitEl.classList.add('hide');}
+function hideCircuit(){clearFlyerLift();circuitSwitched();circuitView=null;circuitPick=null;circuitEl.classList.add('hide');}
 // Show the current matchup through the existing pregame (with its own auto sequence, reduced motion respected).
 function circuitPregame(){hideCircuit();circuitSwitched();menu.classList.add('hide');PAUSED=true;cancelMatchupAuto();
   const rr=CIRCUIT.run,recSub=rr.active&&rr.where==='rec'?(rr.pick==='boss'?CT.rec.stageBoss:CT.rec.stageLocal):null;
@@ -179,14 +179,43 @@ function recBossStage(B,enter){const T=CT.rec,st=cEl('section','rec-stage'+(ente
 function recStartStage(B,stage){if(recStageRun){recStageRun.stop();recStageRun=null;}
   const run=GL&&GL.bossStage?GL.bossStage(stage.cv,B.players,{animate:!recReduced(),visible:()=>circuitView==='rec-pick'&&!circuitEl.classList.contains('hide')}):null;
   if(run)recStageRun=run;else stage.st.className+=' rec-stage-static';}
-// Both boards focus the selected flyer; contest order and run start still belong to the venue.
+// A presentation-only copy lifts above the board's clipping frame. The source
+// keeps its place, so neighboring flyers never move or scale.
+let flyerLift=null;
+function clearFlyerLift(){
+  if(!flyerLift)return;
+  flyerLift.source.classList.remove('flyer-lift-source');
+  flyerLift.layer.remove();flyerLift=null;
+}
+function liftFlyer(source){
+  if(!source?.getBoundingClientRect||!source.cloneNode||!circuitEl.appendChild)return;
+  const r=source.getBoundingClientRect(),w=window.innerWidth,h=window.innerHeight;
+  if(!r.width||!r.height||!w||!h)return;
+  clearFlyerLift();
+  const layer=cEl('div','flyer-lift-layer');
+  layer.setAttribute('aria-hidden','true');
+  layer.style.setProperty('--lift-ms',WGN.circuit.rec.zoomMs+'ms');
+  const card=source.cloneNode(true);
+  card.removeAttribute('data-challenge');card.removeAttribute('aria-label');
+  card.tabIndex=-1;card.disabled=true;card.classList.add('flyer-lift-copy');
+  const scale=Math.min(1.08,(w-36)/r.width,(h-36)/r.height);
+  Object.assign(card.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',minHeight:r.height+'px'});
+  card.style.setProperty('--lift-x',((w-r.width)/2-r.left)+'px');
+  card.style.setProperty('--lift-y',((h-r.height)/2-r.top-8)+'px');
+  card.style.setProperty('--lift-scale',Math.max(.6,scale));
+  layer.appendChild(card);circuitEl.appendChild(layer);
+  source.classList.add('flyer-lift-source');flyerLift={layer,source};
+}
+// Both boards transition to the existing matchup. Contest order stays venue-specific.
 function launchFlyer(key,view,start){
   if(circuitView!==view||recLaunch)return false;
-  const token=recLaunch=++recSeq,go=()=>{if(recLaunch!==token||circuitView!==view)return;recLaunch=-1;if(start())circuitPregame();else recLaunch=0;};
+  const token=recLaunch=++recSeq,go=()=>{
+    if(recLaunch!==token||circuitView!==view)return;
+    clearFlyerLift();recLaunch=-1;if(start())circuitPregame();else recLaunch=0;
+  };
   if(recReduced()||typeof setTimeout!=='function'){go();return true;}
-  const board=circuitBody.querySelector&&circuitBody.querySelector('.rec-board'),flyer=circuitBody.querySelector&&circuitBody.querySelector('[data-challenge="'+key+'"]');
-  if(board&&flyer&&board.getBoundingClientRect){const b=board.getBoundingClientRect(),f=flyer.getBoundingClientRect();
-    board.style.transformOrigin=(f.left-b.left+f.width/2)+'px '+(f.top-b.top+f.height/2)+'px';board.classList.add('rec-zoom');flyer.classList.add('rec-flyer-picked');}
+  const flyer=circuitBody.querySelector&&circuitBody.querySelector('[data-challenge="'+key+'"]');
+  liftFlyer(flyer);
   setTimeout(go,WGN.circuit.rec.zoomMs);return true;
 }
 function recPick(id){const S=CIRCUIT.recState();if(!S.choices[id]?.available)return false;return launchFlyer(id,'rec-pick',()=>CIRCUIT.choose(id));}
@@ -205,7 +234,7 @@ function parkFlyerBoard(){
 function recBossPlay(){if(circuitView!=='rec-pick'||recLaunch)return false;recLaunch=-1;if(!CIRCUIT.choose('boss')){recLaunch=0;return false;}
   if(recStageRun){recStageRun.stop();recStageRun=null;}circuitPregame();if(matchupPlay)matchupPlay.onclick();return true;}
 function renderCircuit(){
-  if(!circuitBody||!circuitBody.appendChild)return;circuitBody.textContent='';
+  if(!circuitBody||!circuitBody.appendChild)return;clearFlyerLift();circuitBody.textContent='';
   const r=CIRCUIT.run,add=x=>circuitBody.appendChild(x),h=t=>add(cEl('h2','circuit-head',t)),p=t=>add(cEl('p','circuit-text',t)),row=(...b)=>{const d=cEl('div','circuit-actions');b.forEach(x=>d.appendChild(x));add(d);};
   const last=r.last;
   circuitEl.classList.toggle('circuit-offer-view',circuitView==='offer'||circuitView==='confirm-keep');

@@ -101,3 +101,14 @@ test('the ghost-click guard starts after slow screen rendering, not before it',(
   assert.equal(G.run('Date.now()-circuitSwitchAt'),0,
     'a synthetic click must still be guarded when the reveal first becomes visible');
 });
+
+test('motion lifts only the selected flyer; the board never gets zoomed',()=>{
+  const G=game();motion(G,false);G.run("showScout('park')");
+  G.run(`let lifts=0;liftFlyer=flyer=>{if(flyer===recBy('park-0'))lifts++;};
+    circuitBody.querySelector=s=>s.includes('park-0')?recBy('park-0'):null;
+    parkPick(0);parkPick(0);`);
+  assert.equal(G.run('lifts'),1);
+  assert.doesNotMatch(require('node:fs').readFileSync(path.join(__dirname,'../src/styles.css'),'utf8'),/\\.rec-zoom/);
+  G.run('__timers[0][0]()');
+  assert.equal(G.run('CIRCUIT.opp().name'),'Rec Center Regulars');
+});
