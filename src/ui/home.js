@@ -10,18 +10,19 @@ function syncHome(){
   const label=byId('homeContinueLabel'),detail=byId('homeContinueDetail');
   if(label)label.textContent=saved.available?CT.continueRun(saved.place):'Continue Circuit';
   if(detail)detail.textContent=saved.available?(saved.offer?'Recruit offer waiting':saved.selected?'Resume the selected matchup':'Game '+(saved.game+1)+' · '+saved.wins+' wins'):'';
-  const circuitDetail=byId('homeCircuitDetail');if(circuitDetail)circuitDetail.textContent=saved.available?'Start a new run · saved run stays available until confirmed':'Win games. Recruit players.';
+  const circuitDetail=byId('homeCircuitDetail');if(circuitDetail)circuitDetail.textContent=saved.available?'Open the map · Continue resumes this run':'Win games. Recruit players.';
   const status=byId('homeSaveStatus');if(status)status.textContent=CIRCUIT.saveMessage();
   const q=byId('homeQuick');if(q)q.disabled=!!CIRCUIT.run.active&&!CIRCUIT.run.over;
 }
 function syncMap(){
-  const r=CIRCUIT.run,park=byId('enterPark'),parkState=byId('mapParkState');
+  const r=CIRCUIT.run,saved=CIRCUIT.savedRun(),park=byId('enterPark'),parkState=byId('mapParkState');
+  const entryLabel=zone=>saved.available&&saved.where===zone?WGN.circuit.text.continueRun(saved.place):'Enter '+WGN.circuit.text.place[zone];
   if(parkState)parkState.textContent=PROGRESS.cleared('park')?'Cleared':'Available';
-  if(park)park.disabled=r.active&&r.where!=='park';
+  if(park){park.disabled=r.active&&r.where!=='park';park.textContent=entryLabel('park');}
   for(const [id,suffix] of gates){
     const open=PROGRESS.unlocked(id),done=PROGRESS.cleared(id),st=byId('map'+suffix+'State'),b=byId('enter'+suffix);
     if(st)st.textContent=done?'Cleared':open?'Available':'Locked';
-    if(b){b.classList.toggle('hide',!open);b.disabled=!open||(r.active&&r.where!==id);}
+    if(b){b.classList.toggle('hide',!open);b.disabled=!open||(r.active&&r.where!==id);b.textContent=entryLabel(id);}
   }
 }
 function showHomeMap(which){
@@ -47,6 +48,7 @@ function beginZone(zone,trigger){
   const r=CIRCUIT.run;
   if(r.active&&!r.over){if(r.where!==zone)return;mapScreen.classList.add('hide');if(zone==='park')parkNext();else recNext();return;}
   const saved=CIRCUIT.savedRun();
+  if(saved.available&&saved.where===zone){continueCircuit();return;}
   if(saved.available){askRunConfirm('replace',zone,()=>{
     if(!CIRCUIT.start(zone,{replaceSaved:true,expectedId:saved.id,expectedRevision:saved.revision})){syncHome();return;}
     mapScreen.classList.add('hide');if(zone==='park')parkNext();else showScout(zone);

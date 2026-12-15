@@ -41,6 +41,7 @@ WGN.circuit={
     abandonConfirm:'Quit Run',
     cancel:'Cancel',
     continueRun:zone=>'Continue '+zone,
+    map:'Circuit map', abandonRun:'Abandon this run',
     stat:{three:'Shooting',defense:'Defense',rebounding:'Rebounding'},
     park:{
       rules:'Win 3 straight to open The Rec.', leave:'Leave The Park',

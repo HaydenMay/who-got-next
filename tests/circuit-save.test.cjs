@@ -16,6 +16,50 @@ test('the unlocked Rec map control is wired to the touch path and starts its own
   assert.equal(G.run('CIRCUIT.run.active'),true);assert.equal(G.run('CIRCUIT.run.where'),'rec');
 });
 
+test('leaving the Rec local board for the map or Home preserves the attempt and returns to the saved challenge',()=>{
+  const storage={'wgn-progress':'{"v":1,"unlocked":["rec"]}'},G=game(storage);
+  G.run("CIRCUIT.start('rec');CIRCUIT.choose(0)");finish(G,true);
+  assert.equal(G.run('CIRCUIT.canSwap()'),true,'the first local win has a pending recruit');
+  assert.equal(G.run('CIRCUIT.keep()'),true,'the player can consume the offer without recruiting');
+  G.run('afterOffer()');
+  assert.equal(G.run('circuitView'),'rec-pick');
+  assert.equal(G.run('CIRCUIT.run.wins'),1);assert.deepEqual(Array.from(G.run('CIRCUIT.run.cleared')),[0]);
+  assert.equal(G.run('typeof circuitReturnToMap'),'function','the Rec board has a non-destructive route to the map');
+  G.run('circuitReturnToMap()');
+  assert.equal(G.run('mapScreen.classList.contains("hide")'),false);
+  assert.equal(G.run('CIRCUIT.run.active'),true);assert.equal(G.run('CIRCUIT.savedRun().available'),true);
+  assert.equal(JSON.parse(storage[RUN]).run.where,'rec');
+  const tap=id=>{const listeners=G.el['#'+id].L.pointerup||[];assert.ok(listeners.length,`#${id} has a touch handler`);listeners.forEach(fn=>fn({pointerType:'touch'}));};
+  tap('mapBack');assert.equal(G.run('homeScreen.classList.contains("hide")'),false);
+  assert.equal(G.run('CIRCUIT.savedRun().available'),true,'Home keeps Continue available');
+  tap('homeContinueCircuit');assert.equal(G.run('CIRCUIT.run.active'),true);
+  assert.equal(G.run('CIRCUIT.run.where'),'rec');assert.equal(G.run('CIRCUIT.run.wins'),1);
+  assert.deepEqual(Array.from(G.run('CIRCUIT.run.cleared')),[0]);assert.equal(G.run('circuitView'),'rec-pick');
+});
+
+test('the same-zone map entry resumes a saved Rec offer instead of treating it as a replacement run',()=>{
+  const storage={'wgn-progress':'{"v":1,"unlocked":["rec"]}'},A=game(storage);
+  A.run("CIRCUIT.start('rec');CIRCUIT.choose(0)");finish(A,true);
+  const B=game(storage),tap=id=>{const listeners=B.el['#'+id].L.pointerup||[];assert.ok(listeners.length,`#${id} has a touch handler`);listeners.forEach(fn=>fn({pointerType:'touch'}));};
+  tap('homeCircuit');
+  assert.equal(B.el['#enterRec'].textContent,'Continue The Rec');
+  tap('enterRec');
+  assert.equal(B.run('CIRCUIT.run.active'),true,'same venue resumes instead of waiting for replacement confirmation');assert.equal(B.run('CIRCUIT.run.where'),'rec');
+  assert.equal(B.run('CIRCUIT.canSwap()'),true);assert.equal(B.run('circuitView'),'offer');
+  assert.deepEqual(Array.from(B.run('CIRCUIT.run.cleared')),[0]);
+});
+
+test('a pending Rec recruit offer survives a non-destructive map and Home detour',()=>{
+  const storage={'wgn-progress':'{"v":1,"unlocked":["rec"]}'},G=game(storage);
+  G.run("CIRCUIT.start('rec');CIRCUIT.choose(0)");finish(G,true);
+  assert.equal(G.run('circuitView'),'offer');assert.equal(G.run('CIRCUIT.canSwap()'),true);
+  G.run('circuitReturnToMap()');assert.equal(G.run('CIRCUIT.run.active'),true);
+  const tap=id=>{const listeners=G.el['#'+id].L.pointerup||[];assert.ok(listeners.length,`#${id} has a touch handler`);listeners.forEach(fn=>fn({pointerType:'touch'}));};
+  tap('mapBack');tap('homeContinueCircuit');
+  assert.equal(G.run('circuitView'),'offer');assert.equal(G.run('CIRCUIT.canSwap()'),true);
+  assert.equal(G.run('CIRCUIT.run.offer.used'),false);assert.equal(G.run('CIRCUIT.run.wins'),1);
+});
+
 test('a selected matchup saves a pregame checkpoint and Continue restarts it with no live score or play state',()=>{
   const storage={},A=game(storage);assert.equal(A.run('CIRCUIT.start("park")'),true);assert.equal(A.run('CIRCUIT.markSelected()'),true);
   A.run('CIRCUIT.run.inGame=true;g.score=[4,2];g.p[0].x=73');
@@ -100,13 +144,13 @@ test('a stale tab cannot overwrite a newer checkpoint or delete it after a stale
 });
 
 test('New Run requires confirmation; Cancel keeps the old save and confirmation replaces only the attempt',()=>{
-  const storage={},A=game(storage);A.run("CIRCUIT.start('park');CIRCUIT.markSelected()");
-  const previous=storage[RUN],B=game(storage);B.el['#homeCircuit'].onclick();B.el['#enterPark'].onclick();
+  const storage={'wgn-progress':'{"v":1,"unlocked":["rec"]}'},A=game(storage);A.run("CIRCUIT.start('park');CIRCUIT.markSelected()");
+  const previous=storage[RUN],B=game(storage),tap=id=>{const listeners=B.el['#'+id].L.pointerup||[];assert.ok(listeners.length,`#${id} has a touch handler`);listeners.forEach(fn=>fn({pointerType:'touch'}));};tap('homeCircuit');tap('enterRec');
   assert.equal(storage[RUN],previous);assert.equal(B.run('CIRCUIT.run.active'),false);
   B.el['#runReplaceCancel'].onclick();assert.equal(storage[RUN],previous);
-  B.el['#enterPark'].onclick();B.el['#runReplaceYes'].onclick();
+  tap('enterRec');B.el['#runReplaceYes'].onclick();
   assert.notEqual(storage[RUN],previous);assert.equal(B.run('CIRCUIT.run.active'),true);
-  assert.equal(B.run('CIRCUIT.run.where'),'park');assert.equal(B.run('CIRCUIT.run.wins'),0);
+  assert.equal(B.run('CIRCUIT.run.where'),'rec');assert.equal(B.run('CIRCUIT.run.wins'),0);
 });
 
 test('Quit Run asks first, Cancel preserves the checkpoint, and confirmation restores the Quick Game roster',()=>{

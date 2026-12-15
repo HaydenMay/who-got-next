@@ -321,6 +321,10 @@ function circuitPregame(){hideCircuit();circuitSwitched();menu.classList.add('hi
   autoPregame.start();}
 function syncCircuitButtons(){const on=CIRCUIT.run.active;
   [['#circuitEnter',!on&&!document.getElementById('homeScreen')],['#circuitMenu',!on],['#circuitQuit',on],['#mode',!on],['#redLineup',!on&&!!CFG.playerRatings]].forEach(([s,show])=>{const b=document.querySelector(s);if(b)b.classList.toggle('hide',!show);});}
+function circuitReturnToMap(){
+  if(recStageRun){recStageRun.stop();recStageRun=null;}
+  hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();return true;
+}
 function leaveCircuit(){
   const done=()=>{CIRCUIT.quit();hideCircuit();if(typeof showHomeMap==='function')showHomeMap('home');else circuitPregame();};
   if(CIRCUIT.run.active&&!CIRCUIT.run.over&&typeof abandonCircuit==='function'){abandonCircuit(done);return;}
@@ -471,8 +475,10 @@ function renderCircuit(){
   circuitEl.classList.toggle('circuit-underpass',circuitView==='rec-pick'&&r.where==='underpass');
   circuitEl.classList.toggle('circuit-park',circuitView==='park-board');
   if(circuitView==='park-board'){recLaunch=0;add(parkFlyerBoard());
-    row(cBtn(CT.park.leave,()=>{const done=()=>{CIRCUIT.quit();hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();};
-      if(CIRCUIT.run.active&&!CIRCUIT.run.over&&typeof abandonCircuit==='function')abandonCircuit(done);else done();},'secondary'));}
+    const leave=()=>{const done=()=>{CIRCUIT.quit();hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();};
+      if(CIRCUIT.run.active&&!CIRCUIT.run.over&&typeof abandonCircuit==='function')abandonCircuit(done);else done();};
+    if(r.active&&!r.over)row(cBtn(CT.map,circuitReturnToMap,'secondary'),cBtn(CT.abandonRun,leave,'secondary'));
+    else row(cBtn(CT.map,circuitReturnToMap,'secondary'));}
   else if(circuitView==='rec-pick'&&r.active&&challengeZone(r.where)&&!r.over){const S=CIRCUIT.recState(),T=CT[r.where],{boss:B,opponents:L}=WGN.circuit[r.where];
     const enter=revealRecBoss&&!recReduced();revealRecBoss=false;recLaunch=0;
     const scene=cEl('div','rec-scene'+(S.boss.available?' rec-scene-boss':''));const head=cEl('div','rec-board-head');
@@ -487,7 +493,7 @@ function renderCircuit(){
       if(!S.boss.available)board.appendChild(recMystery(S));
       const frame=cEl('div','rec-board-frame');frame.appendChild(board);scene.appendChild(frame);}
     add(scene);if(stage)recStartStage(B,stage);
-    row(cBtn(T.leave,()=>{if(recStageRun){recStageRun.stop();recStageRun=null;}const done=()=>{CIRCUIT.quit();hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();};
+    row(cBtn(CT.map,circuitReturnToMap,'secondary'),cBtn(CT.abandonRun,()=>{if(recStageRun){recStageRun.stop();recStageRun=null;}const done=()=>{CIRCUIT.quit();hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();};
       if(CIRCUIT.run.active&&!CIRCUIT.run.over&&typeof abandonCircuit==='function')abandonCircuit(done);else done();},'secondary'));}
   else if(circuitView==='scout'){const f=CIRCUIT.final(circuitPlace);h(CT.title);if(circuitPlace!=='park')add(cEl('h3','circuit-sub',CIRCUIT.place(circuitPlace).name));p(CT.rules(CIRCUIT.games,CFG.winScore));
     add(cEl('h3','circuit-sub',CT.scout+' · '+f.name));const list=cEl('div','circuit-list');f.players.forEach(x=>list.appendChild(playerCard(x)));add(list);
@@ -502,6 +508,7 @@ function renderCircuit(){
     recruit.disabled=!ready;
     const nobody=cBtn(CT.nobody,()=>{if(circuitView==='offer'&&r.offer===offer)showCircuit('confirm-keep',pick);},'secondary');
     nobody.id='recruitNobody';row(recruit,nobody);
+    row(cBtn(CT.map,circuitReturnToMap,'secondary'));
   }
   else if(circuitView==='confirm-keep'&&CIRCUIT.canSwap()){
     const offer=r.offer,pick=circuitPick;
