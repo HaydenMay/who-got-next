@@ -4,79 +4,280 @@
 // ROSTER / pregame names while a run is active and restores the quick-play snapshot when the run is left.
 // Logic (CIRCUIT.*) is pure state and is driven directly by tests; the screen below only calls it.
 // ============================================================================================
-// Device-local progression: which Circuit places are unlocked (WGN.circuit.progress). Read once and validated (wrong version, shape or an
-// unknown place = locked). unlock() writes and reads back: 'saved', or 'failed' (still unlocked in memory for this page only).
-const PROGRESS=(()=>{const P=WGN.circuit.progress,known=new Set(P.places);let open=new Set();
-  try{const raw=localStorage.getItem(P.key),o=raw?JSON.parse(raw):null;if(o&&o.v===P.version&&Array.isArray(o.unlocked)&&o.unlocked.every(x=>known.has(x)))open=new Set(o.unlocked);}catch(_){}
-  // Older releases reject the entire v1 list on an unknown ID. Never extend or rewrite it for this gate.
-  let under=false;
-  try{under=open.has('rec')&&localStorage.getItem(P.underpassKey)==='1';}catch(_){}
-  if(typeof location!=='undefined'&&(/\/camera(?:\/index\.html)?\/?$/.test(location.pathname)||new URLSearchParams(location.search).get('studio')==='1'))open.add('rec');
+// One checkpoint record and one monotonic clear record. The old unlock keys remain untouched for older builds.
+const CIRCUIT_ZONES=['park','rec','underpass'];
+const circuitStoreGet=key=>{try{return {ok:true,value:localStorage.getItem(key)}}catch(_){return {ok:false,value:null}}};
+const circuitStoreSet=(key,value)=>{try{localStorage.setItem(key,value);return localStorage.getItem(key)===value}catch(_){return false}};
+const circuitStoreRemove=key=>{try{localStorage.removeItem(key);return localStorage.getItem(key)===null}catch(_){return false}};
+function readCircuitClears(){
+  const P=WGN.circuit.progress,g=circuitStoreGet(P.clearKey);if(!g.ok)return {status:'error',revision:0,cleared:[],lastRun:{}};
+  if(g.value===null)return {status:'empty',revision:0,cleared:[],lastRun:{}};
+  let o;try{o=JSON.parse(g.value)}catch(_){return {status:'invalid',revision:0,cleared:[],lastRun:{}}}
+  if(!o||typeof o!=='object'||!Number.isInteger(o.v))return {status:'invalid',revision:0,cleared:[],lastRun:{}};
+  if(o.v>(P.saveVersion||1))return {status:'future',revision:0,cleared:[],lastRun:{}};
+  if(o.v!==(P.saveVersion||1)||!Number.isInteger(o.revision)||o.revision<1||!Array.isArray(o.cleared)||
+    !o.cleared.every(x=>CIRCUIT_ZONES.includes(x)))return {status:'invalid',revision:0,cleared:[],lastRun:{}};
+  const lastRun={};if(o.lastRun&&typeof o.lastRun==='object'&&!Array.isArray(o.lastRun))
+    for(const [zone,id] of Object.entries(o.lastRun))if(CIRCUIT_ZONES.includes(zone)&&typeof id==='string'&&id.length<100)lastRun[zone]=id;
+  return {status:'valid',revision:o.revision,cleared:[...new Set(o.cleared)],lastRun};
+}
+function writeCircuitClear(zone,runId){
+  if(!CIRCUIT_ZONES.includes(zone))return false;const P=WGN.circuit.progress,current=readCircuitClears();
+  if(current.status==='error'||current.status==='future')return false;
+  const cleared=new Set(current.cleared);cleared.add(zone);
+  const lastRun={...current.lastRun};if(typeof runId==='string'&&runId)lastRun[zone]=runId;
+  const next={v:P.saveVersion||1,revision:current.revision+1,cleared:[...cleared],lastRun},raw=JSON.stringify(next);
+  if(!circuitStoreSet(P.clearKey,raw))return false;
+  const check=readCircuitClears();return check.status==='valid'&&check.cleared.includes(zone)&&(!runId||check.lastRun[zone]===runId);
+}
+// Unlocks and clears are re-read from storage so a same-profile tab sees the latest state.
+const PROGRESS=(()=>{
+  const P=WGN.circuit.progress,known=new Set(P.places),sessionOpen=new Set(),sessionCleared=new Set();
+  const legacy=()=>{
+    const open=new Set(),r=circuitStoreGet(P.key);
+    if(r.ok&&r.value!==null){try{const o=JSON.parse(r.value);if(o&&o.v===P.version&&Array.isArray(o.unlocked)&&o.unlocked.every(x=>known.has(x)))for(const id of o.unlocked)open.add(id);}catch(_){}}
+    return open;
+  };
+  function state(){
+    const open=legacy(),done=new Set(sessionCleared),record=readCircuitClears();
+    for(const id of sessionOpen)open.add(id);
+    if(record.status==='valid')for(const id of record.cleared)done.add(id);
+    if(open.has('rec'))done.add('park');
+    const under=circuitStoreGet(P.underpassKey);
+    if(open.has('rec')&&under.ok&&under.value==='1')done.add('rec');
+    if(done.has('park')||done.has('rec')||done.has('underpass'))open.add('rec');
+    if(done.has('rec')||done.has('underpass'))open.add('underpass');
+    if(typeof location!=='undefined'&&(/\/camera(?:\/index\.html)?\/?$/.test(location.pathname)||new URLSearchParams(location.search).get('studio')==='1'))open.add('rec');
+    return {open,done};
+  }
   function unlock(id){
     if(id==='underpass'){
-      if(!open.has('rec'))return 'invalid';
-      if(under)return 'already';
-      under=true;
-      try{localStorage.setItem(P.underpassKey,'1');return localStorage.getItem(P.underpassKey)==='1'?'saved':'failed';}
-      catch(_){return 'failed';}
+      if(!unlocked('rec'))return 'invalid';sessionOpen.add(id);
+      const old=circuitStoreGet(P.underpassKey);if(old.ok&&old.value==='1')return 'already';
+      return circuitStoreSet(P.underpassKey,'1')?'saved':'failed';
     }
-    if(!known.has(id))return 'invalid';if(open.has(id))return 'already';open.add(id);const val=JSON.stringify({v:P.version,unlocked:[...open]});
-    try{localStorage.setItem(P.key,val);return localStorage.getItem(P.key)===val?'saved':'failed';}catch(_){return 'failed';}}
-  return {unlocked:id=>id==='underpass'?under:open.has(id),unlock};})();
+    if(!known.has(id))return 'invalid';sessionOpen.add(id);
+    const old=circuitStoreGet(P.key);if(!old.ok)return 'failed';
+    let set=new Set();if(old.value!==null){try{const o=JSON.parse(old.value);if(o&&o.v===P.version&&Array.isArray(o.unlocked)&&o.unlocked.every(x=>known.has(x)))set=new Set(o.unlocked);}catch(_){}}
+    if(set.has(id))return 'already';set.add(id);const value=JSON.stringify({v:P.version,unlocked:[...set]});
+    return circuitStoreSet(P.key,value)?'saved':'failed';
+  }
+  function complete(zone,runId){
+    sessionCleared.add(zone);const clearWrite=writeCircuitClear(zone,runId);
+    let unlock='already';if(zone==='park')unlock=unlockZone('rec');else if(zone==='rec')unlock=unlockZone('underpass');
+    // Do not count session-only flags as saved. A prior build's unlock is valid clear evidence.
+    const durable=readCircuitClears(),old=legacy(),under=circuitStoreGet(P.underpassKey);
+    const saved=(durable.status==='valid'&&durable.cleared.includes(zone))||
+      (zone==='park'&&old.has('rec'))||(zone==='rec'&&under.ok&&under.value==='1');
+    return {saved,clearWrite,unlock};
+  }
+  const unlockZone=unlock;
+  const unlocked=id=>id==='park'||state().open.has(id);
+  const cleared=id=>state().done.has(id);
+  return {unlocked,cleared,unlock,complete};})();
 const challengeZone=w=>w==='rec'||w==='underpass';
 const CIRCUIT=(()=>{
   const D=WGN.circuit,N=D.opponents.length,clone=p=>({...p,ratings:p.ratings?{...p.ratings}:null});
   // Places share the flow and rules; each has N trios. 'park' is always open; others need PROGRESS.
   const places={park:{name:D.text.place.park,opponents:D.opponents},rec:D.rec,underpass:D.underpass};
-  const run={active:false,where:'park',game:0,wins:0,over:null,team:[],offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null};
+  const run={active:false,where:'park',game:0,wins:0,over:null,team:[],offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null,selected:false,completionSaved:null};
   // Challenge boards: run.pick = the chosen local (0-2) or 'boss'; run.cleared = locals beaten in this attempt (distinct, in order).
   const campaign=()=>challengeZone(run.where)?places[run.where]:D.rec;
   const isCampaign=()=>run.active&&challengeZone(run.where);
   const list=w=>places[w||run.where].opponents;
   let base=null,baseName=null;   // quick-play snapshot, restored by quit()
+  let runId=null,saveRevision=0,replaceSavedId=null,saveState='none';
+  const RUN_KEY=D.progress.runKey,VERSION=D.progress.saveVersion||1;
+  const knownPlayers=new Map();
+  const remember=players=>{for(const p of players||[])if(p&&typeof p.name==='string')knownPlayers.set(p.name,p);};
+  remember(ROSTER);
+  for(const zone of [D.opponents,D.rec.opponents,D.underpass.opponents])for(const team of zone)remember(team.players);
+  remember(D.rec.boss.players);remember(D.underpass.boss.players);
+  const sameRatings=(a,b)=>a===null||b===null?a===b:!!a&&!!b&&['three','defense','rebounding'].every(k=>a[k]===b[k]);
+  function savedPlayer(p){
+    if(!p||typeof p!=='object'||typeof p.name!=='string')return false;
+    const original=knownPlayers.get(p.name);if(!original)return false;
+    for(const k of ['name','displayName','jersey','hair','skin','look','role'])if(p[k]!==original[k])return false;
+    return sameRatings(p.ratings,original.ratings);
+  }
+  function savedRunValid(r){
+    if(!r||typeof r!=='object'||typeof r.id!=='string'||!r.id||r.id.length>100||!CIRCUIT_ZONES.includes(r.where)||
+      !Number.isInteger(r.game)||!Number.isInteger(r.wins)||!Array.isArray(r.team)||r.team.length!==3||
+      !r.team.every(savedPlayer)||new Set(r.team.map(p=>p.name)).size!==3||!Array.isArray(r.cleared)||typeof r.selected!=='boolean')return false;
+    const max=places[r.where].opponents.length,gameLimit=challengeZone(r.where)?max+1:max;
+    if(r.game<0||r.game>=gameLimit||r.wins<0)return false;
+    if(r.last!==null&&(!r.last||typeof r.last!=='object'||!Number.isFinite(r.last.s0)||!Number.isFinite(r.last.s1)||
+      typeof r.last.opp!=='string'||r.last.opp.length>100||!Number.isInteger(r.last.game)||r.last.game<1||r.last.game>max||r.last.won!==true))return false;
+    if(r.offer!==null&&(!r.offer||typeof r.offer!=='object'||!Number.isInteger(r.offer.after)||typeof r.offer.used!=='boolean'||!Number.isInteger(r.offer.from)))return false;
+    if(r.where==='park'){
+      if(r.cleared.length||r.pick!==null||r.wins>max-1)return false;
+      if(r.offer){
+        if(r.offer.after!==r.wins||r.offer.from<0||r.offer.from>=max-1)return false;
+        if(r.offer.used){if(r.wins!==r.game||r.offer.from!==r.game-1)return false;}
+        else if(r.wins!==r.game+1||r.offer.from!==r.game||r.selected)return false;
+      }else if(r.wins!==r.game)return false;
+      if(r.selected&&r.offer&&!r.offer.used)return false;
+    }else{
+      if(r.game!==r.wins||r.cleared.some(x=>!Number.isInteger(x)||x<0||x>=max)||new Set(r.cleared).size!==r.cleared.length||r.cleared.length!==r.wins)return false;
+      if(r.offer){
+        if(r.offer.after!==r.wins||!r.cleared.includes(r.offer.from))return false;
+        if(r.offer.used){if(r.pick!==null||r.selected)return false;}
+        else if(r.pick!==r.offer.from||r.selected)return false;
+      }else if(r.pick!==null){
+        if(r.selected!==true)return false;
+        if(r.pick==='boss'){if(r.cleared.length<places[r.where].qualify)return false;}
+        else if(!Number.isInteger(r.pick)||r.pick<0||r.pick>=max||r.cleared.includes(r.pick))return false;
+      }else if(r.selected)return false;
+    }
+    return true;
+  }
+  function readAttempt(){
+    const got=circuitStoreGet(RUN_KEY);if(!got.ok)return {status:'error',revision:0,run:null};
+    if(got.value===null)return {status:'empty',revision:0,run:null};
+    let o;try{o=JSON.parse(got.value)}catch(_){return {status:'invalid',revision:0,run:null};}
+    if(!o||typeof o!=='object'||!Number.isInteger(o.v))return {status:'invalid',revision:0,run:null};
+    if(o.v>VERSION)return {status:'future',revision:0,run:null};
+    const revision=Number.isInteger(o.revision)&&o.revision>=0?o.revision:0;
+    if(o.v!==VERSION||revision<1||!savedRunValid(o.run))return {status:'invalid',revision,run:null};
+    return {status:'valid',revision,run:o.run};
+  }
+  function savePlayer(p){
+    const out={name:p.name,jersey:p.jersey,skin:p.skin,role:p.role,ratings:p.ratings?{three:p.ratings.three,defense:p.ratings.defense,rebounding:p.ratings.rebounding}:null};
+    if(p.displayName!==undefined)out.displayName=p.displayName;if(p.hair!==undefined)out.hair=p.hair;if(p.look!==undefined)out.look=p.look;
+    return out;
+  }
+  function snapshot(){
+    return {id:runId,where:run.where,game:run.game,wins:run.wins,team:run.team.map(savePlayer),cleared:[...run.cleared],
+      pick:run.pick,offer:run.offer?{after:run.offer.after,used:run.offer.used,from:run.offer.from}:null,
+      selected:run.selected,last:run.last?{s0:run.last.s0,s1:run.last.s1,opp:run.last.opp,game:run.last.game,won:run.last.won}:null};
+  }
+  function checkpoint(){
+    if(!run.active||!runId)return false;
+    const current=readAttempt();
+    if(current.status==='error'){saveState='failed';return false;}
+    if(current.status==='future'){saveState='future';return false;}
+    if(current.status==='valid'){
+      const explicitReplace=replaceSavedId===current.run.id&&current.revision===saveRevision;
+      if(!explicitReplace&&(current.run.id!==runId||current.revision!==saveRevision)){saveState='conflict';return false;}
+    }else if(current.revision!==saveRevision){saveState='conflict';return false;}
+    const next={v:VERSION,revision:current.revision+1,run:snapshot()},raw=JSON.stringify(next);
+    if(!circuitStoreSet(RUN_KEY,raw)){saveState='failed';return false;}
+    const check=readAttempt();
+    if(check.status!=='valid'||check.revision!==next.revision||check.run.id!==runId){saveState='failed';return false;}
+    saveRevision=next.revision;replaceSavedId=null;saveState='saved';return true;
+  }
+  function clearCheckpoint(reason){
+    if(!runId){if(reason==='loss'||reason==='quit')saveState='saved';return true;}
+    const current=readAttempt();
+    if(current.status==='error'){saveState='failed';return false;}
+    if(current.status==='empty'){runId=null;saveRevision=0;replaceSavedId=null;saveState='saved';return true;}
+    if(current.status!=='valid'||current.run.id!==runId||current.revision!==saveRevision){saveState='conflict';return false;}
+    if(!circuitStoreRemove(RUN_KEY)){saveState=reason==='loss'?'lossClearFailed':'failed';return false;}
+    runId=null;saveRevision=0;replaceSavedId=null;saveState='saved';return true;
+  }
+  const completedRunMatches=r=>{const c=readCircuitClears();return c.status==='valid'&&c.lastRun[r.where]===r.id;};
+  function makeRunId(){
+    try{if(typeof crypto!=='undefined'&&crypto.randomUUID)return crypto.randomUUID();}catch(_){}
+    return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+  }
   const opp=()=>isCampaign()?(run.pick==='boss'?campaign().boss:run.pick===null?null:list()[run.pick]):list()[Math.min(run.game,N-1)];
   const refresh=()=>{if(GL&&GL.refreshRoster)GL.refreshRoster();};
   function apply(){run.team.forEach((p,k)=>ROSTER[k]=clone(p));const o=opp();
     // A Rec attempt between games has no opponent yet: Red keeps the last trio until the next pick.
     if(o){o.players.forEach((p,k)=>ROSTER[3+k]=clone(p));matchupData.teams[1].name=o.name;}refresh();}
-  function start(where='park'){if(!places[where]||(where!=='park'&&!PROGRESS.unlocked(where)))return false;
+  function start(where='park',options={}){
+    if(!places[where]||(where!=='park'&&!PROGRESS.unlocked(where))||(run.active&&!run.over))return false;
+    const current=readAttempt();if(current.status==='future'){saveState='future';return false;}
+    if(current.status==='valid'){
+      if(!options.replaceSaved||options.expectedId!==current.run.id||options.expectedRevision!==current.revision){saveState='saved';return false;}
+      replaceSavedId=current.run.id;
+    }else replaceSavedId=null;
     if(!run.active){base=ROSTER.map(clone);baseName=matchupData.teams[1].name;}
-    Object.assign(run,{active:true,where,game:0,wins:0,over:null,offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null,team:base.slice(0,3).map(clone)});apply();return true;}   // always the original trio
-  function quit(){if(!run.active)return;base.forEach((p,k)=>ROSTER[k]=clone(p));matchupData.teams[1].name=baseName;
-    Object.assign(run,{active:false,where:'park',game:0,wins:0,over:null,offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null,team:[]});refresh();}
+    runId=makeRunId();saveRevision=current.revision;saveState=current.status==='error'?'failed':'none';
+    Object.assign(run,{active:true,where,game:0,wins:0,over:null,offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null,selected:false,completionSaved:null,team:base.slice(0,3).map(clone)});
+    apply();checkpoint();return true;
+  }   // always the original trio
+  function quit(){
+    if(!run.active)return false;clearCheckpoint('quit');
+    if(base)base.forEach((p,k)=>ROSTER[k]=clone(p));if(baseName!==null)matchupData.teams[1].name=baseName;
+    Object.assign(run,{active:false,where:'park',game:0,wins:0,over:null,offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null,selected:false,completionSaved:null,team:[]});
+    runId=null;saveRevision=0;replaceSavedId=null;refresh();return true;
+  }
+  function recordCompletion(zone){
+    const result=PROGRESS.complete(zone,runId);run.completionSaved=result.saved;run.unlock=result.saved?'saved':result.unlock;
+    if(result.saved)clearCheckpoint('clear');
+    else saveState='clearFailed'; // Keep the pre-boss checkpoint so a failed clear write can be retried.
+  }
   // A finished game. Only counts once, and only for a game that was actually started from the circuit pregame.
   function gameOver(score){if(!run.active||!run.inGame)return false;run.inGame=false;const won=score[0]>score[1];
     run.last={s0:score[0],s1:score[1],opp:opp().name,game:run.game+1,won};
-    if(isCampaign())return campaignGameOver(won);
-  // a verified Park clear opens The Rec
-    if(!won){run.over='lost';run.offer=null;}else{run.wins++;if(run.wins>=N){run.over='cleared';run.offer=null;if(run.where==='park')run.unlock=PROGRESS.unlock('rec');}else run.offer={after:run.wins,used:false,from:run.game};}
+    if(isCampaign())campaignGameOver(won);
+    else if(!won){run.over='lost';run.offer=null;run.selected=false;}
+    else{run.wins++;run.selected=false;if(run.wins>=N){run.over='cleared';run.offer=null;}else run.offer={after:run.wins,used:false,from:run.game};}
+    if(run.over==='lost')clearCheckpoint('loss');
+    else if(run.over==='cleared')recordCompletion(run.where);
+    else checkpoint();
     return true;}
   // Defeat discards recruits and qualification only. A boss win never offers a recruit.
   function campaignGameOver(won){const picked=run.pick;run.game++;
-    if(!won){Object.assign(run,{over:'lost',offer:null,cleared:[],pick:null,team:base.slice(0,3).map(clone)});return true;}
+    if(!won){Object.assign(run,{over:'lost',offer:null,cleared:[],pick:null,selected:false,team:base.slice(0,3).map(clone)});apply();return true;}
     run.wins++;if(picked==='boss'){
-      if(run.where==='rec')run.unlock=PROGRESS.unlock('underpass');
-      Object.assign(run,{over:'cleared',offer:null});return true;}
+      Object.assign(run,{over:'cleared',offer:null,selected:false});return true;}
     if(!run.cleared.includes(picked)){run.cleared.push(picked);run.offer={after:run.wins,used:false,from:picked};}
-    return true;}
+    run.selected=false;return true;}
   const recQualified=()=>run.cleared.length>=campaign().qualify;
   // Pick the next Rec game: a local not yet beaten in this attempt, or the boss once qualified. Any recruit offer is resolved first.
   function choose(id){if(!isCampaign()||run.over||run.inGame||(run.offer&&!run.offer.used))return false;
     if(id==='boss'){if(!recQualified())return false;}
     else if(!(Number.isInteger(id)&&id>=0&&id<list().length)||run.cleared.includes(id))return false;
-    run.pick=id;run.offer=null;apply();return true;}
+    run.pick=id;run.offer=null;run.selected=true;apply();checkpoint();return true;}
   function recState(){const L=campaign().opponents;return {cleared:[...run.cleared],qualify:campaign().qualify,qualified:recQualified(),pick:run.pick,
     choices:L.map((o,i)=>({id:i,name:o.name,cleared:run.cleared.includes(i),available:isCampaign()&&!run.over&&!run.cleared.includes(i)})),
     boss:{name:campaign().boss.name,available:isCampaign()&&!run.over&&recQualified()}};}
   const canSwap=()=>!!(run.active&&!run.over&&run.offer&&!run.offer.used&&(isCampaign()||run.wins<N));
-  const advance=()=>{run.offer.used=true;if(isCampaign()){run.pick=null;apply();return;}run.game++;apply();};
-  function keep(){if(!canSwap())return false;advance();return true;}
+  const advance=()=>{
+    run.offer.used=true;run.selected=false;
+    if(isCampaign())run.pick=null;else run.game++;
+    apply();checkpoint();return true;
+  };
+  function keep(){if(!canSwap())return false;return advance();}
   // The only mutation of your team. recruit: 0-2 in the beaten team; slot: any of your 0-2.
   function swap(recruit,slot){if(!canSwap())return false;const from=list()[run.offer.from].players[recruit];
   // one stable identity per roster
-    if(!from||!(slot>=0&&slot<3))return false;if(run.team.some((p,k)=>k!==slot&&p.name===from.name))return false;run.team[slot]=clone(from);advance();return true;}
+    if(!from||!(slot>=0&&slot<3))return false;if(run.team.some((p,k)=>k!==slot&&p.name===from.name))return false;
+    const before=run.team.map(clone);run.team[slot]=clone(from);if(advance())return true;run.team=before;apply();return false;}
   const beaten=()=>run.offer?list()[run.offer.from]:null;
-  return {run,start,quit,gameOver,keep,swap,canSwap,beaten,opp,choose,recState,final:w=>list(w)[N-1],place:w=>places[w||run.where],games:N,clone};
+  function markSelected(){if(!run.active||run.over||run.inGame)return false;run.selected=true;return checkpoint();}
+  function savedRun(){
+    const current=readAttempt();
+    if(current.status==='valid'){
+      const completed=completedRunMatches(current.run);
+      return {available:!completed,replaceable:true,status:completed?'completed':'saved',id:current.run.id,revision:current.revision,where:current.run.where,
+        place:places[current.run.where].name,game:current.run.game,wins:current.run.wins,selected:current.run.selected,offer:!!(current.run.offer&&!current.run.offer.used)};
+    }
+    if(current.status==='invalid')saveState='invalid';else if(current.status==='future')saveState='future';else if(current.status==='error')saveState='failed';
+    return {available:false,replaceable:false,status:current.status,id:null,revision:current.revision,where:null,place:null};
+  }
+  function resume(){
+    if(run.active)return false;const current=readAttempt();if(current.status!=='valid'||completedRunMatches(current.run)){saveState=current.status==='future'?'future':current.status==='error'?'failed':current.status==='invalid'?'invalid':'none';return false;}
+    const data=current.run;if(!run.active){base=ROSTER.map(clone);baseName=matchupData.teams[1].name;}
+    runId=data.id;saveRevision=current.revision;replaceSavedId=null;saveState='saved';
+    Object.assign(run,{active:true,where:data.where,game:data.game,wins:data.wins,over:null,team:data.team.map(clone),offer:data.offer?{...data.offer}:null,
+      inGame:false,last:data.last?{...data.last}:null,unlock:null,cleared:[...data.cleared],pick:data.pick,selected:data.selected,completionSaved:null});
+    apply();return true;
+  }
+  function saveMessage(){
+    if(saveState==='conflict')return D.text.saveConflict;
+    if(saveState==='future')return D.text.saveFuture;
+    if(saveState==='invalid')return D.text.saveInvalid;
+    if(saveState==='failed')return D.text.saveFailed;
+    if(saveState==='lossClearFailed')return D.text.lossClearFailed;
+    if(saveState==='clearFailed'||run.completionSaved===false)return D.text.clearFailed;
+    return '';
+  }
+  function clearState(){const c=readCircuitClears();return c.status==='valid'?{...c,cleared:[...c.cleared]}:{status:c.status,revision:c.revision,cleared:[],lastRun:{}};}
+  return {run,start,quit,gameOver,keep,swap,canSwap,beaten,opp,choose,recState,final:w=>list(w)[N-1],place:w=>places[w||run.where],games:N,clone,
+    markSelected,savedRun,resume,saveStatus:()=>saveState,saveMessage,clearState};
 })();
 // The current Circuit opponent's hidden tendency (The Rec), or null (Quick Game, The Park, no active game). Read by plan.js.
 function circuitTendency(){const r=CIRCUIT.run,o=r.active&&!r.over?CIRCUIT.opp():null;return o?o.tendency||null:null;}
@@ -97,9 +298,11 @@ function showCircuit(view,pick){circuitSwitched();circuitView=view;circuitPick=p
   // A synchronous warm-up render can take longer than the ghost-click window. Start the guard again once the new controls exist.
   circuitSwitched();}
 // The clear screen's progression line: saved, or an honest note that this device could not save it.
-function circuitUnlockNote(){const {unlock:u,where}=CIRCUIT.run,T=where==='rec'?CT.underpass:CT;return u==='saved'?T.unlocked:u==='failed'?T.unlockFailed:'';}
+function circuitUnlockNote(){const {unlock:u,where}=CIRCUIT.run;if(where==='underpass')return '';const T=where==='rec'?CT.underpass:CT;return u==='saved'?T.unlocked:u==='failed'?T.unlockFailed:'';}
 // The Rec has no separate intro: entering starts (or resumes) the attempt at its board, so the boss stays unrevealed.
-function showScout(place){circuitPlace=place||'park';if(challengeZone(circuitPlace)){if(!CIRCUIT.run.active&&!CIRCUIT.start(circuitPlace))return;recNext();return;}parkNext();}
+function showScout(place){circuitPlace=place||'park';if(challengeZone(circuitPlace)){
+  if(!CIRCUIT.run.active){const saved=CIRCUIT.savedRun();if(saved.available&&typeof beginZone==='function'){beginZone(circuitPlace,document.activeElement);return;}if(!CIRCUIT.start(circuitPlace))return;}
+  recNext();return;}parkNext();}
 function hideCircuit(){clearFlyerLift();circuitSwitched();circuitView=null;circuitPick=null;circuitEl.classList.add('hide');}
 // Show the current matchup through the existing pregame (with its own auto sequence, reduced motion respected).
 function circuitPregame(){hideCircuit();circuitSwitched();menu.classList.add('hide');PAUSED=true;cancelMatchupAuto();
@@ -118,7 +321,16 @@ function circuitPregame(){hideCircuit();circuitSwitched();menu.classList.add('hi
   autoPregame.start();}
 function syncCircuitButtons(){const on=CIRCUIT.run.active;
   [['#circuitEnter',!on&&!document.getElementById('homeScreen')],['#circuitMenu',!on],['#circuitQuit',on],['#mode',!on],['#redLineup',!on&&!!CFG.playerRatings]].forEach(([s,show])=>{const b=document.querySelector(s);if(b)b.classList.toggle('hide',!show);});}
-function leaveCircuit(){CIRCUIT.quit();hideCircuit();circuitPregame();}
+function leaveCircuit(){
+  const done=()=>{CIRCUIT.quit();hideCircuit();if(typeof showHomeMap==='function')showHomeMap('home');else circuitPregame();};
+  if(CIRCUIT.run.active&&!CIRCUIT.run.over&&typeof abandonCircuit==='function'){abandonCircuit(done);return;}
+  done();
+}
+function leaveToQuick(){
+  const done=()=>{CIRCUIT.quit();hideCircuit();if(typeof showHomeMap==='function'){previewOrigin='home';homeScreen.classList.add('hide');}circuitPregame();};
+  if(CIRCUIT.run.active&&!CIRCUIT.run.over&&typeof abandonCircuit==='function'){abandonCircuit(done);return;}
+  done();
+}
 // Called by winMenu once a game is decided; true = the circuit owns the post-game screen.
 // The Rec's next screen between games: the chooser (after keep / recruit), or a pending offer / the result.
 function parkNext(){const r=CIRCUIT.run;showCircuit(r.where==='park'&&r.over?r.over:CIRCUIT.canSwap()?'offer':'park-board');}
@@ -235,6 +447,7 @@ function launchFlyer(key,view,start){
 }
 function recPick(id){const S=CIRCUIT.recState();if(!S.choices[id]?.available)return false;return launchFlyer(id,'rec-pick',()=>CIRCUIT.choose(id));}
 function parkPick(i){const r=CIRCUIT.run;if(i!==(r.active?r.game:0)||r.over||r.inGame||CIRCUIT.canSwap()||(r.active&&r.where!=='park'))return false;
+  if(!r.active){const saved=CIRCUIT.savedRun();if(saved.available&&typeof beginZone==='function'){beginZone('park',circuitBody.querySelector?.('[data-challenge="park-'+i+'"]'));return false;}}
   return launchFlyer('park-'+i,'park-board',()=>r.active||CIRCUIT.start('park'));}
 function parkFlyerBoard(){
   const T=CT.park,r=CIRCUIT.run,game=r.active?r.game:0,scene=cEl('div','rec-scene park-scene');
@@ -251,13 +464,15 @@ function recBossPlay(){if(circuitView!=='rec-pick'||recLaunch)return false;recLa
 function renderCircuit(){
   if(!circuitBody||!circuitBody.appendChild)return;clearFlyerLift();circuitBody.textContent='';
   const r=CIRCUIT.run,add=x=>circuitBody.appendChild(x),h=t=>add(cEl('h2','circuit-head',t)),p=t=>add(cEl('p','circuit-text',t)),row=(...b)=>{const d=cEl('div','circuit-actions');b.forEach(x=>d.appendChild(x));add(d);};
+  const saveMessage=CIRCUIT.saveMessage();if(saveMessage)add(cEl('p','circuit-save-note',saveMessage));
   const last=r.last;
   circuitEl.classList.toggle('circuit-offer-view',circuitView==='offer'||circuitView==='confirm-keep');
   circuitEl.classList.toggle('circuit-rec',circuitView==='rec-pick');   // Rec board: the gym-wall scene styling, scoped to this view
   circuitEl.classList.toggle('circuit-underpass',circuitView==='rec-pick'&&r.where==='underpass');
   circuitEl.classList.toggle('circuit-park',circuitView==='park-board');
   if(circuitView==='park-board'){recLaunch=0;add(parkFlyerBoard());
-    row(cBtn(CT.park.leave,()=>{CIRCUIT.quit();hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();},'secondary'));}
+    row(cBtn(CT.park.leave,()=>{const done=()=>{CIRCUIT.quit();hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();};
+      if(CIRCUIT.run.active&&!CIRCUIT.run.over&&typeof abandonCircuit==='function')abandonCircuit(done);else done();},'secondary'));}
   else if(circuitView==='rec-pick'&&r.active&&challengeZone(r.where)&&!r.over){const S=CIRCUIT.recState(),T=CT[r.where],{boss:B,opponents:L}=WGN.circuit[r.where];
     const enter=revealRecBoss&&!recReduced();revealRecBoss=false;recLaunch=0;
     const scene=cEl('div','rec-scene'+(S.boss.available?' rec-scene-boss':''));const head=cEl('div','rec-board-head');
@@ -272,7 +487,8 @@ function renderCircuit(){
       if(!S.boss.available)board.appendChild(recMystery(S));
       const frame=cEl('div','rec-board-frame');frame.appendChild(board);scene.appendChild(frame);}
     add(scene);if(stage)recStartStage(B,stage);
-    row(cBtn(T.leave,()=>{if(recStageRun){recStageRun.stop();recStageRun=null;}CIRCUIT.quit();hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();},'secondary'));}
+    row(cBtn(T.leave,()=>{if(recStageRun){recStageRun.stop();recStageRun=null;}const done=()=>{CIRCUIT.quit();hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();};
+      if(CIRCUIT.run.active&&!CIRCUIT.run.over&&typeof abandonCircuit==='function')abandonCircuit(done);else done();},'secondary'));}
   else if(circuitView==='scout'){const f=CIRCUIT.final(circuitPlace);h(CT.title);if(circuitPlace!=='park')add(cEl('h3','circuit-sub',CIRCUIT.place(circuitPlace).name));p(CT.rules(CIRCUIT.games,CFG.winScore));
     add(cEl('h3','circuit-sub',CT.scout+' · '+f.name));const list=cEl('div','circuit-list');f.players.forEach(x=>list.appendChild(playerCard(x)));add(list);
     row(cBtn(CT.start,()=>{if(CIRCUIT.start(circuitPlace))circuitPregame();}),cBtn(CT.back,()=>{hideCircuit();if(typeof showHomeMap==='function')showHomeMap('map');else circuitPregame();},'secondary'));}
@@ -282,7 +498,7 @@ function renderCircuit(){
     add(cEl('h3','recruit-heading',CT.recruits));add(recruitGrid(beaten.players,'recruit',pick,offer));
     add(cEl('h3','recruit-heading',validRecruitIndex(pick.recruit)?CT.teamCompare:CT.team));add(recruitGrid(r.team,'slot',pick,offer));
     const ready=validRecruitIndex(pick.recruit)&&validRecruitIndex(pick.slot);
-    const recruit=cBtn(CT.recruit,()=>{if(ready&&circuitView==='offer'&&r.offer===offer&&CIRCUIT.swap(pick.recruit,pick.slot))afterOffer();});
+    const recruit=cBtn(CT.recruit,()=>{if(!ready||circuitView!=='offer'||r.offer!==offer)return;if(CIRCUIT.swap(pick.recruit,pick.slot))afterOffer();else renderCircuit();});
     recruit.disabled=!ready;
     const nobody=cBtn(CT.nobody,()=>{if(circuitView==='offer'&&r.offer===offer)showCircuit('confirm-keep',pick);},'secondary');
     nobody.id='recruitNobody';row(recruit,nobody);
@@ -294,7 +510,7 @@ function renderCircuit(){
     const heading=cEl('h2','circuit-head',CT.keepTitle), warning=cEl('p','circuit-text',CT.keepWarning);
     heading.id='recruitKeepTitle';warning.id='recruitKeepWarning';panel.appendChild(heading);panel.appendChild(warning);
     const actions=cEl('div','circuit-actions');
-    actions.appendChild(cBtn(CT.keepYes,()=>{if(circuitView==='confirm-keep'&&r.offer===offer&&CIRCUIT.keep())afterOffer();}));
+    actions.appendChild(cBtn(CT.keepYes,()=>{if(circuitView!=='confirm-keep'||r.offer!==offer)return;if(CIRCUIT.keep())afterOffer();else renderCircuit();}));
     actions.appendChild(cBtn(CT.keepNo,()=>{if(circuitView!=='confirm-keep'||r.offer!==offer)return;
         showCircuit('offer',pick);circuitBody.querySelector?.('#recruitNobody')?.focus({preventScroll:true});},'secondary'));
     panel.appendChild(actions);add(panel);
@@ -309,16 +525,17 @@ function renderCircuit(){
     const T=CT[r.where];h(circuitView==='lost'?T.lost(last.s0,last.s1,last.opp):T.cleared(last.opp));
     p(circuitUnlockNote()||CIRCUIT.place().name);
     if(typeof showHomeMap==='function')row(cBtn('Circuit map',()=>{CIRCUIT.quit();hideCircuit();showHomeMap('map');}));
-    row(cBtn(T.again,()=>{if(CIRCUIT.start(r.where))showCircuit('rec-pick');}),cBtn(CT.quick,leaveCircuit,'secondary'));}
+    row(cBtn(T.again,()=>{if(typeof beginZone==='function')beginZone(r.where,document.activeElement);else if(CIRCUIT.start(r.where))showCircuit('rec-pick');}),cBtn(CT.quick,leaveToQuick,'secondary'));}
   else if(circuitView==='lost'||circuitView==='cleared'){h(circuitView==='lost'?CT.lost(last.s0,last.s1,last.opp,last.game):CT.cleared(CIRCUIT.games));
     if(r.where!=='park')p(CIRCUIT.place().name);const note=circuitUnlockNote();if(note)p(note);
-    row(cBtn(CT.again,()=>{if(CIRCUIT.start(r.where))parkNext();}),cBtn(CT.quick,leaveCircuit,'secondary'));}
+    if(typeof showHomeMap==='function')row(cBtn('Circuit map',()=>{CIRCUIT.quit();hideCircuit();showHomeMap('map');}));
+    row(cBtn(CT.again,()=>{if(typeof beginZone==='function')beginZone(r.where,document.activeElement);else if(CIRCUIT.start(r.where))parkNext();}),cBtn(CT.quick,leaveToQuick,'secondary'));}
 }
 { // entries: one on the pregame, one in the pause menu; Quit Run in the pause menu during a run. Quick play's own Play is wrapped only to mark a circuit game as started.
   const enter=document.querySelector('#circuitEnter'),menuEnter=document.querySelector('#circuitMenu'),quit=document.querySelector('#circuitQuit');
   if(enter){enter.textContent=CT.entry;bindTap(enter,()=>showScout('park'));}
   if(menuEnter){menuEnter.textContent=CT.menuEntry;bindTap(menuEnter,()=>showScout('park'));}
   if(quit){quit.textContent=CT.quit;bindTap(quit,leaveCircuit);}
-  if(matchupPlay){const quickGo=matchupPlay.onclick;matchupPlay.onclick=()=>{if(CIRCUIT.run.active&&!CIRCUIT.run.over)CIRCUIT.run.inGame=true;quickGo();};}
+  if(matchupPlay){const quickGo=matchupPlay.onclick;matchupPlay.onclick=()=>{if(CIRCUIT.run.active&&!CIRCUIT.run.over){CIRCUIT.markSelected();CIRCUIT.run.inGame=true;}quickGo();};}
   syncCircuitButtons();
 }

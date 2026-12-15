@@ -236,6 +236,17 @@ main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
 @media(prefers-reduced-motion:reduce){#homeScreen::before,#homeScreen:not(.hide) #homeTitle,#homeScreen:not(.hide) .landing-actions,#mapScreen:not(.hide) .landing-inner{animation:none}}
 
 .home-load-status{position:absolute;left:0;right:0;bottom:100%;padding:6px;text-align:center;background:#10152fe8;color:#fff3d6;font-weight:800;border-radius:8px}.home-pending{box-shadow:0 0 0 3px #fff3d6}
+.home-save-status{margin:0;padding:5px 8px;border-radius:7px;background:#11172ce8;color:#fff3d6;text-align:center;font-size:12px;font-weight:750}
+.home-save-status:empty{display:none}
+.run-confirm{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#080b1bd9;color:#fff0d4}
+.run-confirm.hide{display:none}
+.run-confirm-card{width:min(100%,390px);padding:20px;border:1px solid #ffe3a677;border-radius:14px;background:#171d38;box-shadow:0 16px 42px #0009}
+.run-confirm-card h2{margin:0 0 8px;font-size:22px}
+.run-confirm-card p{margin:0 0 16px;line-height:1.4}
+.run-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.run-confirm-actions button{min-height:48px}
+.run-confirm button:focus-visible{outline:3px solid #ffd17b;outline-offset:3px}
+.circuit-save-note{margin:4px 0;padding:7px 9px;border-radius:7px;background:#151b30;color:#ffe4aa;font-size:12px;line-height:1.3}
 
 /* Entrance: visual layers move; button hit targets and focus outlines remain fixed. */
 #homeScreen:not(.hide) #homeTitle{animation:home-title-in .52s ease-out both}

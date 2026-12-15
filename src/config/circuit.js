@@ -27,6 +27,20 @@ WGN.circuit={
     place:{park:'The Park',rec:'The Rec',underpass:'The Underpass'}, enterRec:'Enter The Rec', recStage:'THE REC',
     unlocked:'The Rec is unlocked on this device.',
     unlockFailed:"The Rec is unlocked for now, but this device couldn't save it: it will be locked again after you close or reload the page.",
+    saveFailed:"This run is still playable, but this device couldn't save the checkpoint. Closing or reloading may restart an earlier matchup.",
+    saveConflict:"This run changed in another tab. This tab won't overwrite the newer save.",
+    saveInvalid:"An earlier Circuit save couldn't be read. It wasn't loaded.",
+    saveFuture:"This Circuit save belongs to a newer game version. Update before replacing it.",
+    clearFailed:"This venue clear couldn't be saved on this device. It may appear unfinished after a reload.",
+    lossClearFailed:"This device couldn't clear the old checkpoint. It may return after a reload.",
+    newRunTitle:'Start a new run?',
+    newRunText:zone=>"Starting a new "+zone+" run will replace your saved Circuit attempt. Your cleared courts stay open.",
+    newRunConfirm:'Replace and start',
+    abandonTitle:'Leave this Circuit run?',
+    abandonText:"Leaving now ends this attempt. Its wins and recruits will be discarded; cleared courts stay open.",
+    abandonConfirm:'Quit Run',
+    cancel:'Cancel',
+    continueRun:zone=>'Continue '+zone,
     stat:{three:'Shooting',defense:'Defense',rebounding:'Rebounding'},
     park:{
       rules:'Win 3 straight to open The Rec.', leave:'Leave The Park',
@@ -48,8 +62,8 @@ WGN.circuit={
     },
   },
   colors:{better:'#7bd88f',worse:'#ff8a7a',same:'#d6e0f0'},
-  // Device-local progression (no accounts, no currency, no run save): which places are unlocked. Unknown/other versions read as locked.
-  progress:{key:'wgn-progress',version:1,places:['rec'],underpassKey:'wgn-underpass-v1'},
+  // Device-local legacy unlocks stay compatible; current runs and permanent clears use separate versioned records.
+  progress:{key:'wgn-progress',version:1,places:['rec'],underpassKey:'wgn-underpass-v1',runKey:'wgn-circuit-run-v1',clearKey:'wgn-circuit-clears-v1',saveVersion:1},
   opponents:[
     {name:'Rec Center Regulars',scout:'One shooter and a big who can space or rebound',flyer:{mark:'park-hoop',paper:'#f0d7a2',ink:'#33221d',accent:'#8a3a25',tilt:-1.65},players:[
       {displayName:'#22 Pop',name:'Pop',jersey:22,skin:1,look:'bald',role:'stretch',ratings:{three:70,defense:50,rebounding:84}},

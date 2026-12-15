@@ -9,12 +9,12 @@ function recorder(log){const state={};return new Proxy(state,{get:(t,k)=>k in t?
   set:(t,k,v)=>{t[k]=v;log.push(['='+String(k),v]);return true;}});}
 // storage (optional): a plain object shared between loads to simulate a reload on this device; storage.__failWrites makes setItem throw.
 function load(file,{preset,overrides,search,storage}={}){
-  const log=[],E=()=>{const L={};return {L,style:{setProperty(){}},classList:{toggle(){},add(){},remove(){}},addEventListener(t,f){(L[t]??=[]).push(f);},setPointerCapture(){},setAttribute(){},
+  const log=[],E=()=>{const L={},classes=new Set();return {L,style:{setProperty(){}},classList:{toggle(k,on){if(on===undefined)on=!classes.has(k);on?classes.add(k):classes.delete(k);},add(k){classes.add(k);},remove(k){classes.delete(k);},contains(k){return classes.has(k);}},addEventListener(t,f){(L[t]??=[]).push(f);},setPointerCapture(){},setAttribute(){},focus(){},
     closest:()=>null,getBoundingClientRect:()=>rect,getContext:()=>recorder(log),textContent:'',innerHTML:'',disabled:false};};
   const el={},clock={now:0},q=x=>el[x]||(el[x]=E());
   const ctx=vm.createContext({document:{querySelector:q,getElementById:x=>q('#'+x),documentElement:E(),createElement:E,title:''},
     addEventListener(){},requestAnimationFrame(){},innerWidth:410,innerHeight:800,performance:{now:()=>clock.now},
-    localStorage:storage?{getItem:k=>Object.prototype.hasOwnProperty.call(storage,k)?storage[k]:k==='wgn-howto-seen'?'1':null,setItem(k,v){if(storage.__failWrites)throw new Error('QuotaExceededError');storage[k]=String(v);}}:{getItem:()=>'1',setItem(){}},WGN_PRESET:preset,WGN_OVERRIDES:overrides});
+    localStorage:storage?{getItem(k){if(storage.__failReads)throw new Error('SecurityError');return Object.prototype.hasOwnProperty.call(storage,k)?storage[k]:k==='wgn-howto-seen'?'1':null;},setItem(k,v){if(storage.__failWrites)throw new Error('QuotaExceededError');storage[k]=String(v);},removeItem(k){if(storage.__failWrites||storage.__failRemovals)throw new Error('SecurityError');delete storage[k];}}:{getItem:k=>k==='wgn-howto-seen'?'1':null,setItem(){},removeItem(){}},WGN_PRESET:preset,WGN_OVERRIDES:overrides});
   if(search!==undefined)Object.assign(ctx,{location:{search,hash:''},URLSearchParams});
   const src=fs.readFileSync(file,'utf8').split('<script>')[1].split('</script>')[0];
   vm.runInContext(src,ctx,{filename:file});const run=s=>vm.runInContext(s,ctx);run('closeMenu()');run('sb.setPointerCapture=()=>{}');

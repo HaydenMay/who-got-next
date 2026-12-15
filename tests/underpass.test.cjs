@@ -58,6 +58,7 @@ test('all four trios use distinct players and real bounded defensive plan weight
     G.run("CIRCUIT.start('underpass');CIRCUIT.choose("+i+");matchupPlay.onclick()");
     assert.deepEqual(JSON.parse(G.run('JSON.stringify(circuitTendency())')),teams[i].tendency);
     assert.equal(G.run('matchupData.teams[1].name'),teams[i].name);
+    G.run('CIRCUIT.quit()'); // Each preview matchup starts from a clean checkpoint now that attempts persist.
   }
 });
 
