@@ -2,9 +2,17 @@
 
 **Scope:** The original Rec campaign design and the next Circuit milestone. Earlier sections below describe the original slice.
 
-## Next milestone: Procedural Players & Circuits (2026-12-15)
+## Next milestone: Player Visual Pass (2026-12-15)
 
-**Status:** design direction approved; not implemented. Finish and verify the Rec save/return fix first.
+**Status:** next after the Circuit map navigation update. Polish the existing players before generating more of them.
+
+- Keep one shared player model and rig. Keep skin tone, hair and uniform colors independently configurable.
+- Start with what reads most clearly in play: top-speed leg motion and foot planting, then faces and the jersey/shorts silhouette. Compare before and after at the actual gameplay camera and phone size, including a sprint and dribble.
+- Keep the courts, camera and gameplay rules unchanged. Measure any dribbler-versus-defender speed imbalance separately rather than disguising it with animation.
+
+## Following milestone: Procedural Players & Circuits (2026-12-15)
+
+**Status:** design direction approved; not implemented. Starts after the player visual pass.
 
 **Goal:** Give each run a different roster and a real recruiting path. Today's starter trio already has a 90 shooter, an 84 defender, and a rebounder around 80. Keep recognizable specialties, but leave room for a good recruit to make the team noticeably better.
 
