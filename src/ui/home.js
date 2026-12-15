@@ -1,34 +1,51 @@
 'use strict';
 // Home and map do not mutate a live Circuit attempt. Checkpoint restore is user initiated from Home.
 const homeScreen=document.getElementById('homeScreen'),mapScreen=document.getElementById('mapScreen');
-let previewOrigin='home',confirmAction=null,confirmReturn=null;
-const gates=[['rec','Rec'],['underpass','Underpass']];
+let previewOrigin='home',confirmAction=null,confirmReturn=null,mapFocusReturn=null;
+const mapLocations=[['park','mapLocationPark','mapParkState'],['rec','mapLocationRec','mapRecState'],['underpass','mapLocationUnderpass','mapUnderpassState']];
+let mapSelection='park';
 const byId=id=>document.getElementById(id);
+const bindClick=(el,fn)=>{if(el)el.onclick=()=>fn();};
 function syncHome(){
   const saved=CIRCUIT.savedRun(),button=byId('homeContinueCircuit');
   if(button){button.classList.toggle('hide',!saved.available);button.setAttribute('aria-hidden',String(!saved.available));}
   const label=byId('homeContinueLabel'),detail=byId('homeContinueDetail');
   if(label)label.textContent=saved.available?CT.continueRun(saved.place):'Continue Circuit';
-  if(detail)detail.textContent=saved.available?(saved.offer?'Recruit offer waiting':saved.selected?'Resume the selected matchup':'Game '+(saved.game+1)+' · '+saved.wins+' wins'):'';
-  const circuitDetail=byId('homeCircuitDetail');if(circuitDetail)circuitDetail.textContent=saved.available?'Open the map · Continue resumes this run':'Win games. Recruit players.';
+  if(detail)detail.textContent=saved.available?(saved.offer?'Recruit offer waiting':saved.selected?'Matchup selected':'Game '+(saved.game+1)+' · '+saved.wins+' wins')+' · continue from the map':'';
+  const circuitDetail=byId('homeCircuitDetail');if(circuitDetail)circuitDetail.textContent=saved.available?'Choose a court · saved run on '+saved.place:'Win games. Recruit players.';
   const status=byId('homeSaveStatus');if(status)status.textContent=CIRCUIT.saveMessage();
   const q=byId('homeQuick');if(q)q.disabled=!!CIRCUIT.run.active&&!CIRCUIT.run.over;
 }
 function syncMap(){
-  const r=CIRCUIT.run,saved=CIRCUIT.savedRun(),park=byId('enterPark'),parkState=byId('mapParkState');
-  const entryLabel=zone=>saved.available&&saved.where===zone?WGN.circuit.text.continueRun(saved.place):'Enter '+WGN.circuit.text.place[zone];
-  if(parkState)parkState.textContent=PROGRESS.cleared('park')?'Cleared':'Available';
-  if(park){park.disabled=r.active&&r.where!=='park';park.textContent=entryLabel('park');}
-  for(const [id,suffix] of gates){
-    const open=PROGRESS.unlocked(id),done=PROGRESS.cleared(id),st=byId('map'+suffix+'State'),b=byId('enter'+suffix);
-    if(st)st.textContent=done?'Cleared':open?'Available':'Locked';
-    if(b){b.classList.toggle('hide',!open);b.disabled=!open||(r.active&&r.where!==id);b.textContent=entryLabel(id);}
+  const r=CIRCUIT.run,saved=CIRCUIT.savedRun();
+  if(saved.available)mapSelection=saved.where;
+  else if(r.active&&!r.over)mapSelection=r.where;
+  else if(!(mapSelection==='park'||PROGRESS.unlocked(mapSelection)))mapSelection='park';
+  renderMapSelection();
+}
+function renderMapSelection(){
+  const r=CIRCUIT.run,saved=CIRCUIT.savedRun();
+  for(const [zone,id,stateId] of mapLocations){
+    const open=zone==='park'||PROGRESS.unlocked(zone),done=PROGRESS.cleared(zone),selected=mapSelection===zone;
+    const unavailable=!!(r.active&&!r.over&&r.where!==zone),button=byId(id),state=byId(stateId);
+    if(state)state.textContent=!open?'Locked':done?'Cleared':'Available';
+    if(button){button.disabled=!open||unavailable;button.setAttribute('aria-pressed',String(selected));button.setAttribute('data-state',!open?'locked':done?'cleared':'available');
+      button.setAttribute('aria-label',WGN.circuit.text.place[zone]+', '+(!open?'Locked':done?'Cleared':'Available')+(selected?', selected':'')+(unavailable?', unavailable during the current run':''));}
   }
+  const play=byId('mapPlay'),open=mapSelection==='park'||PROGRESS.unlocked(mapSelection),unavailable=!!(r.active&&!r.over&&r.where!==mapSelection);
+  const resumeZone=r.active&&!r.over?r.where:saved.available?saved.where:null;
+  if(play){play.disabled=!open||unavailable;play.textContent=resumeZone===mapSelection?WGN.circuit.text.continueRun(WGN.circuit.text.place[mapSelection]):WGN.circuit.text.mapPlay;}
+}
+function selectMapLocation(zone){
+  if(!(zone==='park'||PROGRESS.unlocked(zone)))return false;
+  const r=CIRCUIT.run;if(r.active&&!r.over&&r.where!==zone)return false;
+  mapSelection=zone;renderMapSelection();return true;
 }
 function showHomeMap(which){
   cancelMatchupAuto();if(which==='map')syncMap();else syncHome();
   matchupScreen.classList.add('hide');menu.classList.add('hide');circuitEl.classList.add('hide');PAUSED=true;
   homeScreen.classList.toggle('hide',which!=='home');mapScreen.classList.toggle('hide',which!=='map');
+  if(which==='map'){const selected=byId(mapLocations.find(([zone])=>zone===mapSelection)?.[1]);if(selected)selected.focus({preventScroll:true});}
 }
 function closeRunConfirm(){
   const dialog=byId('runReplaceConfirm');if(!dialog)return;
@@ -68,28 +85,22 @@ function abandonCircuit(onDone){
   askRunConfirm('abandon',CIRCUIT.run.where,()=>{CIRCUIT.quit();if(onDone)onDone();syncHome();},document.activeElement);
 }
 if(homeScreen&&mapScreen){
-  const openCircuit=()=>{showHomeMap('map');circuitSwitched();};
+  const openCircuit=()=>{mapFocusReturn=document.activeElement;showHomeMap('map');circuitSwitched();};
   const openQuick=()=>{if(CIRCUIT.run.active&&!CIRCUIT.run.over)return;if(CIRCUIT.run.active&&CIRCUIT.run.over)CIRCUIT.quit();previewOrigin='home';homeScreen.classList.add('hide');circuitPregame();};
   const homeReady=()=>typeof window==='undefined'||!window.WGNEarlyHome||window.WGNEarlyHome.ready;
-  bindTap(byId('homeCircuit'),()=>{if(homeReady())openCircuit();});
-  bindTap(byId('homeQuick'),()=>{if(homeReady())openQuick();});
-  bindTap(byId('homeContinueCircuit'),()=>{if(homeReady())continueCircuit();});
+  bindClick(byId('homeCircuit'),()=>{if(homeReady())openCircuit();});
+  bindClick(byId('homeQuick'),()=>{if(homeReady())openQuick();});
+  bindClick(byId('homeContinueCircuit'),()=>{if(homeReady())openCircuit();});
   if(typeof window!=='undefined'&&window.WGNEarlyHome)window.WGNEarlyHome.finish=()=>{
     const state=window.WGNEarlyHome,action=state.pending;state.pending=null;state.ready=true;
     const status=homeScreen.querySelector('.home-load-status');if(status)status.remove();
     for(const id of ['homeCircuit','homeQuick']){const b=byId(id);b.removeAttribute('aria-busy');b.classList.remove('home-pending');}
     syncHome();if(action==='circuit')openCircuit();else if(action==='quick')openQuick();
   };
-  bindTap(byId('mapBack'),()=>showHomeMap('home'));
-  bindTap(byId('enterPark'),()=>{if(CIRCUIT.run.active&&CIRCUIT.run.where!=='park')return;previewOrigin='map';beginZone('park',byId('enterPark'));});
-  for(const [id,suffix] of gates){
-    const button=byId('enter'+suffix);
-    if(button)bindTap(button,()=>{
-      if(!PROGRESS.unlocked(id)||(CIRCUIT.run.active&&CIRCUIT.run.where!==id))return;
-      previewOrigin='map';beginZone(id,button);
-    });
-  }
-  bindTap(byId('runReplaceCancel'),closeRunConfirm);bindTap(byId('runReplaceYes'),confirmYes);
+  bindClick(byId('mapBack'),()=>{showHomeMap('home');const focus=mapFocusReturn;mapFocusReturn=null;if(focus&&focus.focus)focus.focus({preventScroll:true});});
+  for(const [zone,id] of mapLocations)bindTap(byId(id),()=>selectMapLocation(zone));
+  bindClick(byId('mapPlay'),()=>{const button=byId('mapPlay');if(button.disabled)return;previewOrigin='map';beginZone(mapSelection,button);});
+  bindClick(byId('runReplaceCancel'),closeRunConfirm);bindClick(byId('runReplaceYes'),confirmYes);
   const dialog=byId('runReplaceConfirm');
   if(dialog){
     dialog.addEventListener('click',e=>{if(e.target===dialog)closeRunConfirm();});
@@ -101,7 +112,7 @@ if(homeScreen&&mapScreen){
       }
     });
   }
-  bindTap(byId('matchupBack'),()=>{
+  bindClick(byId('matchupBack'),()=>{
     const r=CIRCUIT.run;if(r.active&&!r.over&&!r.inGame){if(challengeZone(r.where))recNext();else parkNext();return;}
     showHomeMap(r.active?'map':previewOrigin);
   });

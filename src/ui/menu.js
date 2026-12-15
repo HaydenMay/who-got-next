@@ -5,7 +5,7 @@ function renderMenu(){resumeB.classList.toggle('hide',!g.active||g.win);menuSub.
 function openMenu(){PAUSED=true;cancelInputs();renderHud();renderMenu();menu.classList.remove('hide');}
 function closeMenu(){PAUSED=false;menu.classList.add('hide');howEl.classList.add('hide');try{localStorage.setItem(CFG.storageHowto,'1');}catch(_){}}
 function winMenu(t){if(!g.win){winAt=0;return;}if(PAUSED)return;if(!winAt)winAt=t+CFG.winMenuDelayMs;else if(t>=winAt){if(typeof circuitAfterGame==='function'&&circuitAfterGame())return;openMenu();}}
-const bindTap=(el,fn)=>{let t=0;el.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return;t=Date.now();fn();});el.onclick=()=>{if(Date.now()-t<CFG.ghostClickMs)return;fn();};};
+const bindTap=(el,fn)=>{let t=0;el.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return;t=Date.now();fn();});el.onclick=e=>{if(e&&e.detail>0&&Date.now()-t<CFG.ghostClickMs)return;fn();};};
 const rbGo=rb.onclick,mdGo=md.onclick;
 // Experimental player-roles playtest: Blue fixed (Average / Shooter / Stopper), Red lineup chosen here; names carry the role.
 function applyLineups(red){const set=(i,arch,team,k)=>{const a=WGN.archetypes[arch];ROSTER[i].role=a.role;ROSTER[i].ratings={...a.ratings};ROSTER[i].name=TEXT.team[team]+' '+(k+1)+' · '+TEXT.roleName[a.role];};

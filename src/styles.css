@@ -185,12 +185,12 @@ main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
   main.pass-buttons-preview>footer{max-width:none;right:max(8px,env(safe-area-inset-right))}
 }
 
-/* WIP review navigation; artwork and visual verification pending. */
+/* Home and Circuit map navigation controls. */
 #homeScreen,#mapScreen{position:fixed;inset:0;z-index:40;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(165deg,#273a83,#40246b 48%,#14192d);color:#ffefd2}
 #homeScreen.hide,#mapScreen.hide{display:none}
 .landing-inner{max-width:430px;min-height:calc(100dvh - 24px);margin:auto;display:flex;flex-direction:column;gap:12px;justify-content:space-between}
 .landing-inner h1{font-size:clamp(32px,10vw,58px);font-weight:950;font-style:italic;text-align:center}.landing-inner h1 strong{display:block;color:#ffad00}
-.landing-actions{display:grid;gap:10px}.landing-actions button,#enterPark{width:100%;background:#ffbb0a;color:#12172c;font-size:24px;font-weight:900}.landing-actions .secondary{background:#ffefd2}.landing-actions small{display:block;font-size:13px}.map-locations{display:grid;gap:14px}.map-locations div{padding:16px;background:#ffefd2;color:#151a2c;border-radius:10px;font-weight:900}.map-locations div:first-child{background:#ffbb0a}.map-locations span{float:right;font-size:12px}
+.landing-actions{display:grid;gap:10px}.landing-actions button{width:100%;background:#ffbb0a;color:#12172c;font-size:24px;font-weight:900}.landing-actions .secondary{background:#ffefd2}.landing-actions small{display:block;font-size:13px}.map-locations{display:flex;flex-direction:column;justify-content:space-between;gap:8px}.map-location{width:100%;min-height:54px;padding:8px 12px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;text-align:left;background:#ffefd2ed;color:#151a2c;border:2px solid transparent;border-radius:10px;font-size:clamp(14px,4vw,19px);font-weight:900;box-shadow:0 4px 12px #0009}.map-location-meta{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800}.map-location[aria-pressed=true]{border-color:#ffd24a;box-shadow:0 0 0 2px #17152c,0 6px 16px #000b}.map-location[disabled]{opacity:.56;cursor:default}.map-location[data-state=locked] .map-venue-lock{display:block}.map-location[data-state=cleared] .map-location-state{color:#5b3910}
 
 /* Illustrated landing screens: artwork is decorative, controls remain native buttons. */
 #homeScreen,#mapScreen{overflow:hidden;background:linear-gradient(170deg,#202f80 0%,#5c2e7c 44%,#1b203c 75%,#11172c 100%)}
@@ -203,11 +203,11 @@ main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
 .art-hoop:after{content:"";position:absolute;left:30%;top:68%;width:40%;height:30%;border:3px solid #8f3217;border-radius:50%}
 .art-light{position:absolute;left:5%;top:10%;color:#ffd17b;font-size:58px;text-shadow:0 0 24px #ff8e20}
 .art-floor{position:absolute;bottom:3%;left:-5%;width:110%;height:22%;border-radius:50%;background:radial-gradient(ellipse at 30% 35%,#bf6232,#493146 70%);border:3px solid #d9a58a;box-shadow:inset 0 0 0 15px #0002}
-.landing-actions{position:relative;z-index:2}.landing-actions button,#enterPark{min-height:52px}.landing-actions button:focus-visible,#mapScreen button:focus-visible,#matchupBack:focus-visible{outline:3px solid white;outline-offset:3px}
+.landing-actions{position:relative;z-index:2}.landing-actions button{min-height:52px}.landing-actions button:focus-visible,#mapScreen button:focus-visible,#matchupBack:focus-visible{outline:3px solid white;outline-offset:3px}
 #mapBack{align-self:flex-start;min-width:52px}.map-scene{position:absolute;z-index:-1;inset:17% -4% 15%;overflow:hidden}.map-path{position:absolute;left:24%;top:12%;width:50%;height:80%;border:16px solid #d3a6a0;border-right-color:transparent;border-radius:45%;transform:rotate(-18deg)}
 .map-court,.map-night{position:absolute;width:52%;height:18%;border:5px solid #dfb192;background:repeating-linear-gradient(0deg,#994c31 0 24%,#e6ac8b 25% 27%,#994c31 28% 48%);transform:skewY(-8deg);box-shadow:0 0 20px #ffab4a77}.map-court{left:3%;top:9%}.map-night{right:0;bottom:8%;background:#273b88;border-color:#8f9de0;box-shadow:0 0 22px #759bff88}.map-building{position:absolute;right:0;top:37%;width:48%;height:25%;background:repeating-linear-gradient(90deg,#644069 0 15%,#ffd28c 16% 24%,#644069 25% 40%);border:8px solid #3d2c56;transform:skewY(-6deg)}
-.map-locations{position:relative;gap:clamp(14px,7dvh,64px);padding-left:34%}.map-locations div{box-shadow:0 4px 12px #0009}.map-locations div:not(:first-child){opacity:.85}.map-locations span{float:none;display:block}.landing-actions button:disabled{opacity:.55}
-@media (max-height:580px){#homeTitle img{max-height:25dvh;object-fit:contain}.landing-inner{gap:4px}.landing-actions{gap:4px}.landing-actions button,#enterPark{min-height:44px;font-size:18px;padding:5px}.map-locations{gap:10px}.map-locations div{padding:8px}}
+.map-locations{position:relative;gap:clamp(14px,7dvh,64px);padding-left:34%}.landing-actions button:disabled{opacity:.55}
+@media (max-height:580px){#homeTitle img{max-height:25dvh;object-fit:contain}.landing-inner{gap:4px}.landing-actions{gap:4px}.landing-actions button{min-height:44px;font-size:18px;padding:5px}.map-locations{gap:8px}.map-location{min-height:46px;padding:5px 8px}}
 @media (prefers-reduced-motion:reduce){#homeScreen *,#mapScreen *{animation:none!important;transition:none!important}}
 
 /* Artwork contains no interface; all controls remain native and accessible. */
@@ -217,14 +217,20 @@ main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
 #homeTitle{background:transparent;box-shadow:none;transform:none}
 #homeTitle img{mix-blend-mode:screen}
 .map-locations{gap:clamp(14px,7dvh,64px)}
-.map-locations div{background:#ffefd2ed}.map-locations div:first-child{background:#ffbb0a}
 /* Keep map labels over their locations and the entry action inside short viewports. */
 #mapScreen .landing-inner{justify-content:initial}
 #mapTitle{position:absolute;top:7%;left:22%;right:2%;margin:0;text-shadow:0 3px 8px #000}
-#mapScreen .map-locations{position:absolute;top:30%;bottom:26%;left:35%;right:0;padding:0;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
-#mapScreen .map-locations div{padding:clamp(7px,1.5dvh,14px);font-size:clamp(13px,3.7vw,17px)}
-#enterPark{position:absolute;bottom:0;left:0}
-@media (orientation:landscape) and (max-height:500px){#mapTitle{top:0;left:28%;font-size:24px}#mapScreen .map-locations{top:15%;bottom:19%;left:40%;right:4%}#mapScreen .map-locations div{padding:3px 10px;line-height:1.05}#mapScreen .map-locations span{display:inline;margin-left:10px}#enterPark{min-height:42px;padding:4px;font-size:18px}}
+#mapScreen .map-locations{position:absolute;top:30%;bottom:21%;left:35%;right:0;padding:0;display:flex;flex-direction:column;justify-content:space-between;gap:clamp(8px,3dvh,26px)}
+#mapScreen .map-location{min-height:clamp(50px,8dvh,72px);padding:clamp(6px,1.5dvh,13px) clamp(8px,2.5vw,14px);line-height:1.08;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease}
+#mapLocationPark{background:#ffbb0a;color:#15172a}
+.map-location[aria-pressed=true]{background:#ffbb0a;border-color:#fff0ba}
+#mapLocationPark:not([aria-pressed=true]){background:#ffefd2ed}
+#mapLocationUnderpass{margin-bottom:clamp(24px,6dvh,54px)}
+#mapPlay{position:absolute;bottom:0;left:0;width:100%;min-height:54px;padding:8px 12px;background:#ffbb0a;color:#12172c;font-size:clamp(20px,5.8vw,26px);font-weight:950;box-shadow:0 6px 18px #0009}
+#mapPlay:disabled{opacity:.5;cursor:default}
+@media (max-height:580px){#mapScreen .map-locations{top:26%;bottom:19%;gap:6px}#mapScreen .map-location{min-height:46px;padding:4px 7px;font-size:clamp(13px,4vw,16px)}#mapPlay{min-height:46px;font-size:18px;padding:4px}}
+@media (orientation:landscape) and (max-height:500px){#mapTitle{top:0;left:28%;font-size:24px}#mapScreen .map-locations{top:15%;bottom:19%;left:40%;right:4%;gap:5px}#mapScreen .map-location{min-height:42px;padding:3px 8px;line-height:1.05}#mapLocationUnderpass{margin-bottom:0}#mapPlay{min-height:42px;padding:4px;font-size:18px}}
+@media(prefers-reduced-motion:reduce){#mapScreen .map-location{transition:none}}
 
 /* The landing page settles together; its native controls never move or wait. */
 #homeScreen::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 30% 65%,rgba(255,164,55,.11),transparent 48%);animation:court-glow 5s ease-in-out infinite alternate}
@@ -258,11 +264,6 @@ main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
 @keyframes home-title-in{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:translateY(0)}}
 @keyframes home-actions-in{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#homeScreen:not(.hide) #homeTitle,#homeScreen:not(.hide) .landing-actions button::before,#homeScreen:not(.hide) .home-action-visual{animation:none;opacity:1;transform:none}}
-
-/* The Rec (review candidate): one compact map button under Enter The Park. */
-#enterRec{position:absolute;left:0;bottom:60px;width:100%;min-height:44px;background:#ffefd2;color:#12172c;font-size:18px;font-weight:900}#enterRec:disabled,#enterPark:disabled{opacity:.5}
-@media (max-height:580px){#enterRec{bottom:50px;min-height:40px;font-size:16px;padding:4px}}
-@media (orientation:landscape) and (max-height:500px){#enterRec{bottom:48px;width:38%;min-height:34px;font-size:15px;padding:2px}}
 
 /* Camera Studio uses a fixed panel so it never increases page height. */
 #cameraStudio[hidden]{display:none}
@@ -400,14 +401,10 @@ button.rec-boss-play:focus-visible{outline:3px solid #fff4d0;outline-offset:2px}
 .circuit-park .circuit-actions button{background:#332d39;color:#fff0d2;border-color:#a78c7e}
 .park-pregame .matchup-header{border-bottom-color:#a98267}
 .park-pregame #matchupScout{color:#f0cba6}
-.map-venue-lock{display:block;width:18px;height:18px;margin:3px auto 0;background:#d1c6de;
+.map-venue-lock{display:none;width:18px;height:18px;margin:0;background:#d1c6de;
  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2.2' d='M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3'/%3E%3C/svg%3E") center/contain no-repeat}
 
 /* Third venue on the existing map and flyer board. */
-#enterUnderpass,#mapScreen:has(#enterUnderpass:not(.hide)) #enterRec{position:absolute;bottom:60px;width:44%;padding:4px;min-height:46px;font-size:clamp(13px,3.8vw,18px);font-weight:900}
-#enterUnderpass{right:0;width:54%;background:#99f1da;color:#161328}
-#enterUnderpass:disabled{opacity:.5}
-@media(max-height:580px){#enterUnderpass,#mapScreen:has(#enterUnderpass:not(.hide)) #enterRec{bottom:48px;min-height:40px}}
 #circuit.circuit-underpass{background:linear-gradient(115deg,#193d47,#242433 46%,#452d4c)}
 .circuit-underpass .rec-title{color:#baffea;text-shadow:0 2px #171526;letter-spacing:.075em}
 .circuit-underpass .rec-rules,.circuit-underpass .rec-optional{color:#f2e9ff}

@@ -4,15 +4,17 @@ const DIST=path.join(__dirname,'../dist/who-got-next.html'),RUN='wgn-circuit-run
 const game=storage=>load(DIST,{preset:'player-roles',storage});
 const JSONrun=(G,js)=>JSON.parse(G.run('JSON.stringify('+js+')'));
 function finish(G,won=true){G.run('matchupPlay.onclick();for(let i=0;i<5;i++)update(1/60);g.possession='+(won?'0':'1')+';g.score='+(won?'[6,4]':'[5,6]')+';next("fixture",1);winMenu(1);winMenu(1e9)');}
+function tap(G,id){const element=G.el['#'+id];if(typeof element.onclick==='function'){element.onclick({detail:1});return;}const listeners=element.L.pointerup||[];assert.ok(listeners.length,`#${id} has an activation handler`);listeners.forEach(fn=>fn({pointerType:'touch'}));}
 function clearPark(G){G.run("CIRCUIT.start('park')");finish(G,true);G.run('CIRCUIT.keep()');finish(G,true);G.run('CIRCUIT.keep()');finish(G,true);}
 function winRec(G,id){assert.equal(G.run('CIRCUIT.choose('+id+')'),true);finish(G,true);assert.equal(G.run('CIRCUIT.canSwap()'),true);G.run('CIRCUIT.keep()');}
 function clearRec(G){G.run("CIRCUIT.start('rec')");winRec(G,0);winRec(G,1);assert.equal(G.run("CIRCUIT.choose('boss')"),true);finish(G,true);}
 
-test('the unlocked Rec map control is wired to the touch path and starts its own attempt',()=>{
+test('the unlocked Rec location selects by touch and the shared Play action starts its attempt',()=>{
   const G=game({'wgn-progress':'{"v":1,"unlocked":["rec"]}'});
-  const tap=id=>{const listeners=G.el['#'+id].L.pointerup||[];assert.ok(listeners.length,`#${id} has a touch handler`);listeners.forEach(fn=>fn({pointerType:'touch'}));};
-  tap('homeCircuit');assert.equal(G.run('mapScreen.classList.contains("hide")'),false);
-  tap('enterRec');assert.equal(G.run('mapScreen.classList.contains("hide")'),true);
+  tap(G,'homeCircuit');assert.equal(G.run('mapScreen.classList.contains("hide")'),false);
+  tap(G,'mapLocationRec');assert.equal(G.run('mapScreen.classList.contains("hide")'),false);
+  assert.equal(G.el['#mapLocationRec'].getAttribute('aria-pressed'),'true');assert.equal(G.run('CIRCUIT.run.active'),false);
+  tap(G,'mapPlay');assert.equal(G.run('mapScreen.classList.contains("hide")'),true);
   assert.equal(G.run('CIRCUIT.run.active'),true);assert.equal(G.run('CIRCUIT.run.where'),'rec');
 });
 
@@ -29,10 +31,9 @@ test('leaving the Rec local board for the map or Home preserves the attempt and 
   assert.equal(G.run('mapScreen.classList.contains("hide")'),false);
   assert.equal(G.run('CIRCUIT.run.active'),true);assert.equal(G.run('CIRCUIT.savedRun().available'),true);
   assert.equal(JSON.parse(storage[RUN]).run.where,'rec');
-  const tap=id=>{const listeners=G.el['#'+id].L.pointerup||[];assert.ok(listeners.length,`#${id} has a touch handler`);listeners.forEach(fn=>fn({pointerType:'touch'}));};
-  tap('mapBack');assert.equal(G.run('homeScreen.classList.contains("hide")'),false);
+  tap(G,'mapBack');assert.equal(G.run('homeScreen.classList.contains("hide")'),false);
   assert.equal(G.run('CIRCUIT.savedRun().available'),true,'Home keeps Continue available');
-  tap('homeContinueCircuit');assert.equal(G.run('CIRCUIT.run.active'),true);
+  tap(G,'homeContinueCircuit');assert.equal(G.run('mapScreen.classList.contains("hide")'),false);tap(G,'mapPlay');assert.equal(G.run('CIRCUIT.run.active'),true);
   assert.equal(G.run('CIRCUIT.run.where'),'rec');assert.equal(G.run('CIRCUIT.run.wins'),1);
   assert.deepEqual(Array.from(G.run('CIRCUIT.run.cleared')),[0]);assert.equal(G.run('circuitView'),'rec-pick');
 });
@@ -40,10 +41,10 @@ test('leaving the Rec local board for the map or Home preserves the attempt and 
 test('the same-zone map entry resumes a saved Rec offer instead of treating it as a replacement run',()=>{
   const storage={'wgn-progress':'{"v":1,"unlocked":["rec"]}'},A=game(storage);
   A.run("CIRCUIT.start('rec');CIRCUIT.choose(0)");finish(A,true);
-  const B=game(storage),tap=id=>{const listeners=B.el['#'+id].L.pointerup||[];assert.ok(listeners.length,`#${id} has a touch handler`);listeners.forEach(fn=>fn({pointerType:'touch'}));};
-  tap('homeCircuit');
-  assert.equal(B.el['#enterRec'].textContent,'Continue The Rec');
-  tap('enterRec');
+  const B=game(storage);
+  tap(B,'homeCircuit');
+  assert.equal(B.el['#mapLocationRec'].getAttribute('aria-pressed'),'true');assert.equal(B.el['#mapPlay'].textContent,'Continue The Rec');
+  tap(B,'mapPlay');
   assert.equal(B.run('CIRCUIT.run.active'),true,'same venue resumes instead of waiting for replacement confirmation');assert.equal(B.run('CIRCUIT.run.where'),'rec');
   assert.equal(B.run('CIRCUIT.canSwap()'),true);assert.equal(B.run('circuitView'),'offer');
   assert.deepEqual(Array.from(B.run('CIRCUIT.run.cleared')),[0]);
@@ -54,8 +55,7 @@ test('a pending Rec recruit offer survives a non-destructive map and Home detour
   G.run("CIRCUIT.start('rec');CIRCUIT.choose(0)");finish(G,true);
   assert.equal(G.run('circuitView'),'offer');assert.equal(G.run('CIRCUIT.canSwap()'),true);
   G.run('circuitReturnToMap()');assert.equal(G.run('CIRCUIT.run.active'),true);
-  const tap=id=>{const listeners=G.el['#'+id].L.pointerup||[];assert.ok(listeners.length,`#${id} has a touch handler`);listeners.forEach(fn=>fn({pointerType:'touch'}));};
-  tap('mapBack');tap('homeContinueCircuit');
+  tap(G,'mapBack');tap(G,'homeContinueCircuit');assert.equal(G.run('mapScreen.classList.contains("hide")'),false);tap(G,'mapPlay');
   assert.equal(G.run('circuitView'),'offer');assert.equal(G.run('CIRCUIT.canSwap()'),true);
   assert.equal(G.run('CIRCUIT.run.offer.used'),false);assert.equal(G.run('CIRCUIT.run.wins'),1);
 });
@@ -66,7 +66,7 @@ test('a selected matchup saves a pregame checkpoint and Continue restarts it wit
   const raw=JSON.parse(storage[RUN]);assert.equal(raw.v,1);assert.equal(raw.run.where,'park');assert.equal(raw.run.selected,true);
   assert.equal(raw.run.team.length,3);assert.ok(raw.run.team[0].ratings);assert.ok(raw.run.team[0].look);
   const B=game(storage);assert.equal(B.run('CIRCUIT.run.active'),false,'cold launch waits on Home');assert.equal(B.run('g.active'),false);
-  B.el['#homeContinueCircuit'].onclick();
+  B.el['#homeContinueCircuit'].onclick();assert.equal(B.run('mapScreen.classList.contains("hide")'),false);B.el['#mapPlay'].onclick();
   assert.equal(B.run('homeScreen.classList.contains("hide")'),true,'Continue dismisses Home before showing the matchup');
   assert.equal(B.run('CIRCUIT.run.active'),true);assert.equal(B.run('CIRCUIT.run.where'),'park');
   assert.equal(B.run('CIRCUIT.run.inGame'),false);assert.equal(B.run('g.score[0]'),0);assert.notEqual(B.run('g.p[0].x'),73);
@@ -83,10 +83,10 @@ test('Quick Game leaves a saved Circuit checkpoint byte-identical and does not a
 test('a win and pending recruit offer survive reload; consuming it once advances the saved checkpoint',()=>{
   const storage={},A=game(storage);A.run("CIRCUIT.start('park')");finish(A,true);
   assert.equal(A.run('CIRCUIT.canSwap()'),true);assert.equal(JSON.parse(storage[RUN]).run.offer.used,false);
-  const B=game(storage);B.el['#homeContinueCircuit'].onclick();assert.equal(B.run('CIRCUIT.canSwap()'),true);
+  const B=game(storage);B.el['#homeContinueCircuit'].onclick();B.el['#mapPlay'].onclick();assert.equal(B.run('CIRCUIT.canSwap()'),true);
   assert.equal(B.run('CIRCUIT.swap(0,0)'),true);assert.equal(B.run('CIRCUIT.swap(1,1)'),false);
   assert.equal(B.run('CIRCUIT.run.game'),1);assert.equal(JSON.parse(storage[RUN]).run.offer.used,true);
-  const C=game(storage);C.el['#homeContinueCircuit'].onclick();assert.equal(C.run('CIRCUIT.canSwap()'),false);
+  const C=game(storage);C.el['#homeContinueCircuit'].onclick();C.el['#mapPlay'].onclick();assert.equal(C.run('CIRCUIT.canSwap()'),false);
   assert.equal(C.run('CIRCUIT.run.game'),1);assert.equal(C.run('CIRCUIT.run.team[0].name'),JSON.parse(storage[RUN]).run.team[0].name);
 });
 
@@ -145,10 +145,10 @@ test('a stale tab cannot overwrite a newer checkpoint or delete it after a stale
 
 test('New Run requires confirmation; Cancel keeps the old save and confirmation replaces only the attempt',()=>{
   const storage={'wgn-progress':'{"v":1,"unlocked":["rec"]}'},A=game(storage);A.run("CIRCUIT.start('park');CIRCUIT.markSelected()");
-  const previous=storage[RUN],B=game(storage),tap=id=>{const listeners=B.el['#'+id].L.pointerup||[];assert.ok(listeners.length,`#${id} has a touch handler`);listeners.forEach(fn=>fn({pointerType:'touch'}));};tap('homeCircuit');tap('enterRec');
+  const previous=storage[RUN],B=game(storage);tap(B,'homeCircuit');tap(B,'mapLocationRec');tap(B,'mapPlay');
   assert.equal(storage[RUN],previous);assert.equal(B.run('CIRCUIT.run.active'),false);
   B.el['#runReplaceCancel'].onclick();assert.equal(storage[RUN],previous);
-  tap('enterRec');B.el['#runReplaceYes'].onclick();
+  tap(B,'mapPlay');B.el['#runReplaceYes'].onclick();
   assert.notEqual(storage[RUN],previous);assert.equal(B.run('CIRCUIT.run.active'),true);
   assert.equal(B.run('CIRCUIT.run.where'),'rec');assert.equal(B.run('CIRCUIT.run.wins'),0);
 });
