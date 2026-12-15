@@ -40,7 +40,7 @@ const Bl=LAYOUT.ball;
 if(!GL&&!g.wait&&!g.win&&checkPhase()){const q=checkBall2D(checkPhase());c.fillStyle=K2.ball;circle(q.x,q.y,Bl.r);c.fill();c.strokeStyle=K2.ballLine;c.lineWidth=Bl.outlineW;c.stroke();}
 else if(!GL&&!g.wait&&!g.win){const a=g.flight||g.p[g.carry],up=!g.flight&&g.pickedUp,cd=g.possession===0?g.p[g.carry+3]:g.p[g.control],dl=Math.hypot(a.x-cd.x,a.y-cd.y)||1,ox=g.flight?0:up?(a.x-cd.x)/dl*Bl.pickedDist:CFG.handOffset.x,oy=g.flight?0:up?(a.y-cd.y)/dl*Bl.pickedDist+Bl.pickedDy:CFG.handOffset.y;c.fillStyle=K2.ball;circle(a.x+ox,a.y+oy,Bl.r);c.fill();c.strokeStyle=K2.ballLine;c.lineWidth=Bl.outlineW;c.stroke();}
 if(kGround!==1)c.restore();
-c.fillStyle=GL&&GL.venue&&GL.venue()==='rec'?WGN.venues.rec.hudInk:K2.hudText;c.font=F.hud;c.fillText(TEXT.hud.ballClock(g.possession,Math.ceil(Math.max(0,g.clock))),LAYOUT.hudText.x,LAYOUT.hudText.y);
+c.fillStyle=GL&&GL.parkCircuit?'#fff3dd':GL&&GL.venue&&GL.venue()==='rec'?WGN.venues.rec.hudInk:K2.hudText;c.font=F.hud;c.fillText(TEXT.hud.ballClock(g.possession,Math.ceil(Math.max(0,g.clock))),LAYOUT.hudText.x,LAYOUT.hudText.y);
 // shot meter: dark track, ONLY the exact hittable interval green (true width), ticks outside tiny windows
 if(g.shot){const M=LAYOUT.meter,MC=COLORS.meter,a=g.p[g.carry],s=windowFor(a,g.shot.cls),[ax,ay]=anchor(a.x,a.y),x=clamp(ax+M.dx,M.minX,W-M.rightPad),y=clamp(ay+(courtside?18:M.dy),M.minY,H-M.bottomPad);c.fillStyle=MC.frame;c.fillRect(x-M.frame,y-M.frame,M.w+2*M.frame,M.h+2*M.frame);
   {const gx=x+M.w*(s.center-s.width),gw=2*M.w*s.width,hard=s.far||s.cutoff||gw<M.hardMinPx;c.fillStyle=hard?MC.trackHard:MC.track;c.fillRect(x,y,M.w,M.h);

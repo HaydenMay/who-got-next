@@ -107,3 +107,12 @@ Each roster entry has `ratings: null`. The slot accepts `{ three, inside, finish
 ## Testing on a phone
 
 Run `npm run build`, then send `dist/who-got-next.html` to the phone and open it. It needs internet once to fetch Three.js for the 3D view, and plays in 2D without it. The page footer in the menu shows `Graphics: 3D` or the fallback reason.
+
+
+### Gameplay camera
+
+All courts and modes share the gameplay follow camera defined in `src/render/camera-pose.js`.
+The default is follow on, 20° downward tilt, 130 height, 45° field of view and 260 follow distance.
+New venues inherit it automatically. Keep the camera separate from venue art; do not add per-court
+defaults. In-game cinematics may use their own cameras. Use `?cam=overhead` for comparison or
+`/camera/` for Camera Studio; Studio adjustments do not change production defaults.

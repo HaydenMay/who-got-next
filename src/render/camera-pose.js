@@ -19,6 +19,18 @@ const WgnCameraPose=(()=>{
    const lift=Math.min(40,Math.max(0,cameraZ-530)*.22);
    return {x:cameraX,y:s.height+lift,z:cameraZ,pitch:s.tilt,yaw:0};
  }
- return {defaults,pose};
+ // Venue art does not choose the live gameplay camera. Older Rec URLs
+ // remain usable for comparisons; new venues inherit Follow automatically.
+ function gameplayView(search,venue){
+   const query=new URLSearchParams(search);
+   const mode=query.get('cam');
+   if(mode==='follow'||mode==='overhead')return mode;
+   if(venue==='rec'){
+     if(query.get('recCam')==='low')return 'low';
+     if(query.get('recCam')==='normal')return 'overhead';
+   }
+   return 'follow';
+ }
+ return {defaults,pose,gameplayView};
 })();
 if(typeof module!=='undefined')module.exports=WgnCameraPose;

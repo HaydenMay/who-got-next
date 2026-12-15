@@ -19,7 +19,7 @@ function makeGL(){
   const cam=new T.OrthographicCamera(-W/2,W/2,H/2,-H/2,1,4000),tgt=new T.Vector3(W/2,0,(H/2)/sinP);
   cam.position.set(tgt.x,1500*sinP,tgt.z+1500*cosP);cam.up.set(0,1,0);cam.lookAt(tgt);
   const hemi=new T.HemisphereLight(C.sky,C.ground,.62);scene.add(hemi);const sun=new T.DirectionalLight(C.light,.95);sun.position.set(-520,300,140);scene.add(sun);
-  // Venue sets: The Park (below, unchanged) and The Rec gym (gym3d.js). Same lights in both (only color/intensity/position change), so no shader recompiles.
+  // The original outdoor set remains the Quick Game look. Same lights in both (only color/intensity/position change), so no shader recompiles.
   const parkSet=new T.Group();parkSet.name='park';scene.add(parkSet);
   const mats={};const M=(col,opt={})=>{const k=col+JSON.stringify(opt);return mats[k]||(mats[k]=new T.MeshPhongMaterial(Object.assign({color:col,flatShading:true,shininess:5},opt)));};
   // --- court: one textured plane drawn with the same geometry as the 2D court
@@ -60,8 +60,7 @@ function makeGL(){
   // A following camera can sit just past the entrance. Keep the ceiling and
   // side walls, but do not let the opaque rear panel cover the court.
   gym.set.getObjectByName('Entry')?.layers.set(4);
-  const lowRequested=(()=>{try{return new URLSearchParams(location.search).get('recCam')==='low';}catch(_){return false;}})();
-  const floorRequested=(()=>{try{return (new URLSearchParams(location.search).get('recCam')||'floor')==='floor';}catch(_){return false;}})();
+  const cameraQuery=typeof location==='undefined'?'':location.search;
   const floorCam=new T.PerspectiveCamera(68,W/H,3,3000);
   floorCam.position.set(W/2,46,512);
   floorCam.lookAt(W/2,32,145);
@@ -78,23 +77,25 @@ function makeGL(){
     if(floorCam.fov!==s.fov){floorCam.fov=s.fov;floorCam.updateProjectionMatrix();}
     floorCam.updateMatrixWorld(true);
   }
-  floorCam.layers.enable(1);floorCam.layers.enable(2);
   let groundScale=1,playCam=cam;
   function projectGround(x,y){
     const p=new T.Vector3(x,.35,y/sinP).project(playCam);
     return [(p.x+1)*W/2,(1-p.y)*H/2];
   }
   function setView(rec){
-    const forRec=rec&&CIRCUIT.run&&CIRCUIT.run.active&&CIRCUIT.run.where==='rec';
-    const next=forRec&&floorRequested?floorCam:cam;
+    const mode=WgnCameraPose.gameplayView(cameraQuery,rec?'rec':'park');
+    const next=mode==='follow'?floorCam:cam;
     if(next!==playCam&&next===floorCam)floorCam.position.set(W/2,96,568);
     playCam=next;
     playCam.updateMatrixWorld(true);
-    const lower=forRec&&lowRequested;
+    const lower=mode==='low';
     const angle=lower?RV.lowPitch*Math.PI/180:pitch;
     groundScale=lower?Math.sin(angle)/sinP:1;
     cam.position.set(tgt.x,1500*Math.sin(angle),tgt.z+1500*Math.cos(angle));cam.lookAt(tgt);
-    if(rec)cam.layers.enable(2);else cam.layers.disable(2);
+    // Layer 0 is shared gameplay. Only The Rec sees its interior and arena.
+    // The warm-up camera keeps its independent layer mask.
+    if(rec){cam.layers.enable(2);floorCam.layers.enable(1);floorCam.layers.enable(2);}
+    else{cam.layers.disable(2);floorCam.layers.disable(1);floorCam.layers.disable(2);}
   }
   // One small two-lobe alpha texture on each existing contact disc. The
   // broad shadow points away from the key. The dark core stays underfoot.
@@ -120,12 +121,24 @@ function makeGL(){
   const venueFor=()=>venueParam||(typeof CIRCUIT!=='undefined'&&CIRCUIT.run&&CIRCUIT.run.active&&CIRCUIT.run.where==='rec'?'rec':'park');
   const parkLook={ball:C.ball,bg:C.asphalt,sky:C.sky,ground:C.ground,hemi:.62,sun:C.light,sunI:.95,sunPos:[-520,300,140],shadow:C.shadow};
   const RV=WGN.venues.rec,recLook={ball:RV.ball,bg:RV.bg,sky:RV.light.sky,ground:RV.light.ground,hemi:RV.light.hemi,sun:RV.light.sun,sunI:RV.light.sunI,sunPos:RV.light.sunPos,shadow:RV.shadow};
-  let venue=null;
-  function applyVenue(v){const k=v==='rec'?recLook:parkLook;venue=v;parkSet.visible=v!=='rec';setView(v==='rec');
+  // The Circuit flag selects art only. Neither the venue API nor the view
+  // selection changes for Quick Game, The Rec, or the screenshot override.
+  const lateLook={...parkLook,bg:'#f6c790',sky:'#ffeadd',ground:'#a48680',hemi:.82,
+    sun:'#ffd09b',sunI:.86,sunPos:[-420,300,-162],shadow:'#1c1423'};
+  const inPark=()=>!venueParam&&typeof CIRCUIT!=='undefined'&&!!CIRCUIT.run.active&&CIRCUIT.run.where==='park';
+  let venue=null,latePark=null,outdoors=false;
+  function applyVenue(v){
+    outdoors=inPark();
+    if(outdoors&&!latePark){
+      latePark=buildLatePark(T,W,H,sinP,tex.anisotropy);scene.add(latePark.set);
+    }
+    if(latePark)latePark.set.visible=outdoors;
+    const k=v==='rec'?recLook:outdoors?lateLook:parkLook;
+    venue=v;parkSet.visible=v!=='rec'&&!outdoors;setView(v==='rec');
     scene.background.set(k.bg);hemi.color.set(k.sky);hemi.groundColor.set(k.ground);hemi.intensity=k.hemi;sun.color.set(k.sun);sun.intensity=k.sunI;sun.position.set(...k.sunPos);
     players.forEach(P=>{
       const m=P.blob.material;m.color.set(k.shadow);m.opacity=.3;
-      const map=v==='rec'?contact:null;
+      const map=v==='rec'?contact:outdoors?latePark.shadow:null;
       if(m.map!==map){m.map=map;m.needsUpdate=true;}
     });bm.material.color.set(k.ball);}
   // --- one shared modular low-poly body
@@ -223,6 +236,11 @@ function makeGL(){
     const drift=carrier&&g.shot&&(g.shot.cls==='pull'||g.shot.cls==='fade'),stepping=Math.min(1,P.sp/50),s=Math.sin(P.ph),sw=q.sw*(.9-.3*q.c)*(drift?.65:1),wl=Math.max(q.gat,q.fin),wlL=q.gat>q.fin?wl*(1-.75*stepping):wl;
     P.root.position.set(p.x,q.hop*7+q.fin*13,pz);P.root.rotation.y=P.yaw;P.blob.position.set(p.x,.15,pz);P.blob.scale.setScalar(VIS.scale);
     if(venue==='rec')softContact(P.blob,P.root);
+    if(outdoors){
+      const lift=P.root.position.y;
+      P.blob.position.x+=lift*1.4;P.blob.position.z+=lift*.54;
+      P.blob.scale.setScalar(VIS.scale*(2.65+lift*.022));P.blob.material.opacity=.88/(1+lift*.05);
+    }
     P.hips.position.y=26-8*q.c+Math.abs(Math.cos(P.ph))*1.2*q.sw;
     P.spine.rotation.x=.32*q.c+q.lean-.1*q.up+.3*q.gat+.12*q.fin;P.spine.rotation.y=P.tw;P.head.rotation.y=P.hw;{let fz=0,lz=0;if(drift){const fw=P.vx*Math.sin(P.yaw)+(P.vy/sinP)*Math.cos(P.yaw),sd=P.vx*Math.cos(P.yaw)-(P.vy/sinP)*Math.sin(P.yaw);fz=clampA(fw/220,.3);lz=clampA(-sd/220,.25);}P.lx=(P.lx||0)+(fz-(P.lx||0))*Math.min(1,dt*10);P.lz=(P.lz||0)+(lz-(P.lz||0))*Math.min(1,dt*10);P.spine.rotation.x+=P.lx;P.spine.rotation.z=P.lz;}
     // layup: gather = stride step, ball at chest; finish = right-foot takeoff, left knee drive, right hand up to the rim
@@ -237,7 +255,7 @@ function makeGL(){
       A.sh.rotation.x=sx;A.sh.rotation.z=sz;A.el.rotation.x=ex;});
   }
   function frame(paused,fixedDt){   // fixedDt: test harness only (steps the sim at 1/60 per call); normal play uses real frame time
-    const now=performance.now(),dt=fixedDt||Math.min(.05,(now-last)/1000);last=now;{const v=venueFor();if(v!==venue)applyVenue(v);}
+    const now=performance.now(),dt=fixedDt||Math.min(.05,(now-last)/1000);last=now;{const v=venueFor();if(v!==venue||outdoors!==inPark())applyVenue(v);}
     if(playCam===floorCam)updateStudio(dt);
     if(CameraStudio.enabled){
       const studio=document.getElementById('cameraStudio'),visible=playCam===floorCam&&g.active&&!g.win&&!paused;
@@ -358,5 +376,5 @@ function makeGL(){
       return {body:P.yaw,torso:P.tw,head:P.hw,headWorld:P.yaw+P.tw+P.hw,toBall:yw(ball.position.x,ball.position.z),toMate:yw(g.p[mi].x,g.p[mi].y/sinP),toHoop:yw(rimC.x,rimC.z),
         toTarget:g.target!==null?yw(g.p[g.target].x,g.p[g.target].y/sinP):null,ready:P.pose.fwd,gat:P.pose.gat,fin:P.pose.fin,hop:P.root.position.y};},
     layState:()=>({i:lay.i,ok:lay.ok,rel:lay.rel,snap:lay.snap}),
-    venue:()=>venue,meshes:()=>{let n=0;scene.traverse(o=>{if(o.isMesh)n++;});return n;},drawCalls:()=>renderer.info.render.calls};
+    venue:()=>venue,get parkCircuit(){return outdoors;},meshes:()=>{let n=0;scene.traverse(o=>{if(o.isMesh)n++;});return n;},drawCalls:()=>renderer.info.render.calls};
 }

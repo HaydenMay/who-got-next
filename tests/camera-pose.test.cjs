@@ -16,10 +16,30 @@ test('player handoff moves the camera sideways and forward',()=>{
 });
 test('normal perspective does not edit the lens matrix or adjust the lens when following',()=>{
  const source=fs.readFileSync(path.join(__dirname,'../src/render/gl3d.js'),'utf8');
- const rig=source.split('function updateStudio(dt)')[1].split('floorCam.layers.enable')[0];
+ const rig=source.split('function updateStudio(dt)')[1].split('let groundScale')[0];
  assert.doesNotMatch(rig,/projectionMatrix\.elements|setViewOffset|fitWidth/);
  assert.match(rig,/floorCam\.fov=s\.fov/);
 });
-test('Rec uses the approved rounded follow-camera preset',()=>{
+test('all venues use the approved rounded follow-camera preset',()=>{
  assert.deepEqual(defaults,{tilt:-20,height:130,fov:45,follow:true,distance:260});
+});
+test('all courts inherit the same follow view, even when we add a new venue',()=>{
+ const {gameplayView}=require('../src/render/camera-pose.js');
+ for(const venue of [undefined,'park','rec','future-venue']){
+   assert.equal(gameplayView('',venue),'follow');
+   assert.equal(gameplayView('?cam=overhead',venue),'overhead');
+   assert.equal(gameplayView('?cam=follow',venue),'follow');
+   assert.equal(gameplayView('?cam=typo',venue),'follow');
+ }
+ assert.equal(gameplayView('?recCam=low','rec'),'low');
+ assert.equal(gameplayView('?recCam=normal','rec'),'overhead');
+ assert.equal(gameplayView('?recCam=low','park'),'follow');
+ assert.equal(gameplayView('?cam=follow&recCam=low','rec'),'follow');
+});
+
+test('the follow camera only sees Rec-specific meshes inside The Rec',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../src/render/gl3d.js'),'utf8');
+ const view=source.split('function setView(rec)')[1].split('// One small two-lobe')[0];
+ assert.match(view,/if\(rec\)\{cam\.layers\.enable\(2\);floorCam\.layers\.enable\(1\);floorCam\.layers\.enable\(2\);\}/);
+ assert.match(view,/else\{cam\.layers\.disable\(2\);floorCam\.layers\.disable\(1\);floorCam\.layers\.disable\(2\);\}/);
 });
