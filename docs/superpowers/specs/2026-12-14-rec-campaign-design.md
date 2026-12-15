@@ -1,8 +1,25 @@
 # The Rec campaign experiment: design and roadmap (2026-12-14)
 
-**Status:** review candidate only. Not deployed.
+**Scope:** The original Rec campaign design and the next Circuit milestone. Earlier sections below describe the original slice.
 
-## Shipped in this slice
+## Next milestone: Procedural Players & Circuits (2026-12-15)
+
+**Status:** design direction approved; not implemented. Finish and verify the Rec save/return fix first.
+
+**Goal:** Give each run a different roster and a real recruiting path. Today's starter trio already has a 90 shooter, an 84 defender, and a rebounder around 80. Keep recognizable specialties, but leave room for a good recruit to make the team noticeably better.
+
+### First playable version
+
+1. **Pick a scouting focus before starting.** Start with Shooting, Defense, or Rebounding. The choice biases one of three generated starters toward that specialty. The player doesn't individually draft the trio or reroll it for free. Starter caps and tradeoffs still apply: a good starter shooter should have a weakness and shouldn't enter with an elite rating. Exact rating bands are playtest tunables, not settled numbers.
+2. **Generate non-boss opponents by court and team identity.** Keep the local team's flyer and strategic identity, but generate the players who fill its roles. Use role-specific attribute weights, caps and tradeoffs so a spacing team and a paint team actually play differently. Named bosses keep their authored rosters, ratings and identities.
+3. **Use scouting to choose who to challenge.** The board highlights a local matchup with a likely recruit who fits the run's focus. That lead points to an actual player on that opponent, not a separate reward roll. The player still earns the existing recruit opportunity by winning and can take a different player or keep the current team. This is how team strength grows during the run.
+4. **Save the draw as part of the run.** Persist the scouting focus, generated starter and opponent rosters, and pending recruit alongside the Circuit checkpoint. Continue and re-entering through the map must restore the same players, ratings, appearance and offers. Reloading must not reshuffle the draw. Older active saves keep their existing rosters and progress.
+
+**Keep unchanged:** Current Circuit lengths and qualification rules, loss/restart rules, permanent court clears, Quick Game, and named bosses. No currency, XP, or mid-run focus changes in the first version. A longer mode (for example, ten games) is a separate future design.
+
+**Playtest bar:** Each focus produces a recognizable but modest starter advantage. A win can earn a recruit who fills a real roster gap. Local opponents vary between fresh runs without losing their court identity. Saving and returning preserves the exact draw and a pending offer.
+
+## Shipped in the original slice
 
 - **Scope:** The Rec only. The Park keeps its three-game flow and unlock, Quick Game is unchanged.
 
