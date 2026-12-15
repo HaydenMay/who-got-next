@@ -51,11 +51,11 @@ test("a flyer tap opens the matching matchup preview with that team's single sco
 test('one eased transition per tap: quick repeat taps cannot launch twice; Back returns to the board',()=>{
   const G=game();motion(G,false);G.run("showScout('rec')");
   G.run('recPick(0);recPick(0);recPick(1)');assert.equal(G.run('__timers.length'),1);assert.equal(G.run('__pg'),0);
-  const ms=G.run('__timers[0][1]');assert.ok(ms>=250&&ms<=350,'about 300 ms, got '+ms);
+  const ms=G.run('__timers[0][1]');assert.ok(ms>=350&&ms<=500,'under half a second, got '+ms);
   G.run('__timers[0][0]()');assert.equal(G.run('__pg'),1);assert.equal(G.run('CIRCUIT.run.pick'),0);
   G.run('__timers[0][0]()');assert.equal(G.run('__pg'),1,'a stale timer cannot launch again');
   G.run("document.getElementById('matchupBack').onclick()");assert.equal(G.run('circuitView'),'rec-pick','Back returns to the board');
-  G.run('recPick(2)');assert.equal(G.run('__timers.filter(t=>t[1]===WGN.circuit.rec.zoomMs).length'),2,'the board is usable again after Back');});
+  G.run('recPick(2)');assert.equal(G.run('__timers.filter(t=>t[1]===WGN.circuit.rec.flyerMs).length'),2,'the board is usable again after Back');});
 
 test('Reduce Motion snaps straight to the correct preview with no timer',()=>{
   const G=game();motion(G,true);G.run("showScout('rec')");G.run('recPick(2)');
@@ -111,4 +111,14 @@ test('motion lifts only the selected flyer; the board never gets zoomed',()=>{
   assert.doesNotMatch(require('node:fs').readFileSync(path.join(__dirname,'../src/styles.css'),'utf8'),/\\.rec-zoom/);
   G.run('__timers[0][0]()');
   assert.equal(G.run('CIRCUIT.opp().name'),'Rec Center Regulars');
+});
+
+test('the flyer has a physical release and exits the screen instead of fading',()=>{
+  const css=require('node:fs').readFileSync(path.join(__dirname,'../src/styles.css'),'utf8');
+  assert.match(css,/flyer-lift-source \.rec-tape\{visibility:visible\}/);
+  const tear=css.split('@keyframes flyer-tear {')[1].split('/*')[0];
+  assert.match(tear,/perspective\(/);
+  assert.match(tear,/clip-path:polygon/);
+  assert.match(tear,/var\(--tear-away-y\)/);
+  assert.doesNotMatch(tear,/opacity:/);
 });

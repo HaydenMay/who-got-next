@@ -70,7 +70,7 @@ WGN.circuit={
   // still plays every possession through its own legal reads; nothing is scripted or forced, and the plan is never shown.
   // Campaign experiment: the three trios below are LOCALS, picked in any order (each once per attempt). Two distinct local wins unlock
   // the single-game boss. The first win against each local offers one recruit from that trio. Any loss ends the attempt.
-  rec:{name:'The Rec',qualify:2,zoomMs:300,opponents:[
+  rec:{name:'The Rec',qualify:2,flyerMs:440,opponents:[
     // scout: the one pregame line, from what the hidden plan weights make the AI do. flyer: that team's printed flyer on the Rec board.
     {name:'Downtown Cutters',blurb:'Cuts and back screens.',scout:'Cuts hard off back screens',
       flyer:{mark:'slash',paper:'#f3ede0',ink:'#17171a',accent:'#e4572e',tilt:-2.2},tendency:{offense:{cut:3,space:.5},defense:{balanced:1.5,'no-threes':.75},pool:{screen:2.5,none:.5}},players:[

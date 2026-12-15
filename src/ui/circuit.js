@@ -194,7 +194,7 @@ function liftFlyer(source){
   clearFlyerLift();
   const layer=cEl('div','flyer-lift-layer');
   layer.setAttribute('aria-hidden','true');
-  layer.style.setProperty('--lift-ms',WGN.circuit.rec.zoomMs+'ms');
+  layer.style.setProperty('--lift-ms',WGN.circuit.rec.flyerMs+'ms');
   const card=source.cloneNode(true);
   card.removeAttribute('data-challenge');card.removeAttribute('aria-label');
   card.tabIndex=-1;card.disabled=true;card.classList.add('flyer-lift-copy');
@@ -203,6 +203,7 @@ function liftFlyer(source){
   card.style.setProperty('--lift-x',((w-r.width)/2-r.left)+'px');
   card.style.setProperty('--lift-y',((h-r.height)/2-r.top-8)+'px');
   card.style.setProperty('--lift-scale',Math.max(.6,scale));
+  card.style.setProperty('--tear-away-y',(h-r.top+r.width*.18+24)+'px');
   layer.appendChild(card);circuitEl.appendChild(layer);
   source.classList.add('flyer-lift-source');flyerLift={layer,source};
 }
@@ -216,7 +217,7 @@ function launchFlyer(key,view,start){
   if(recReduced()||typeof setTimeout!=='function'){go();return true;}
   const flyer=circuitBody.querySelector&&circuitBody.querySelector('[data-challenge="'+key+'"]');
   liftFlyer(flyer);
-  setTimeout(go,WGN.circuit.rec.zoomMs);return true;
+  setTimeout(go,WGN.circuit.rec.flyerMs);return true;
 }
 function recPick(id){const S=CIRCUIT.recState();if(!S.choices[id]?.available)return false;return launchFlyer(id,'rec-pick',()=>CIRCUIT.choose(id));}
 function parkPick(i){const r=CIRCUIT.run;if(i!==(r.active?r.game:0)||r.over||r.inGame||CIRCUIT.canSwap()||(r.active&&r.where!=='park'))return false;

@@ -291,17 +291,25 @@ main.pass-buttons-preview #shoot{width:76px;min-width:76px;font-size:12px}
   box-shadow:0 1px 0 #0000001a,0 6px 10px #2c1a0c45,inset 0 0 0 1px #0000000d;cursor:pointer;transition:transform .2s,box-shadow .2s}
 .rec-flyer:not(:disabled):active{transform:rotate(var(--tilt,0deg)) scale(.98)}
 .rec-flyer:focus-visible{outline:3px solid #ffe7a8;outline-offset:3px}
-.rec-flyer.flyer-lift-source{opacity:0}
-.flyer-lift-layer{position:fixed;inset:0;z-index:4;pointer-events:none;isolation:isolate}
+.rec-flyer.flyer-lift-source{visibility:hidden}
+.flyer-lift-source .rec-tape{visibility:visible}
+.flyer-lift-source::after{content:"";visibility:visible;position:absolute;top:1px;left:33%;width:34%;height:11px;
+  background:var(--paper);clip-path:polygon(0 0,100% 0,100% 60%,84% 51%,70% 99%,51% 66%,34% 78%,20% 55%,0 76%)}
+.flyer-lift-layer{position:fixed;inset:0;z-index:4;pointer-events:none;isolation:isolate;overflow:hidden}
 .flyer-lift-layer::before{content:"";position:absolute;inset:0;background:#12101977;animation:flyer-dim var(--lift-ms) ease both}
 .flyer-lift-layer .flyer-lift-copy{position:absolute;margin:0;box-sizing:border-box;opacity:1;filter:none;cursor:default;pointer-events:none;
-  box-shadow:0 12px 28px #19102080;animation:flyer-lift var(--lift-ms) cubic-bezier(.22,.72,.21,1) both}
-@keyframes flyer-dim{0%{opacity:0}45%,85%{opacity:1}100%{opacity:.35}}
-@keyframes flyer-lift{
-  0%{transform:translate3d(0,0,0) rotate(var(--tilt,0deg));opacity:1}
-  65%,82%{transform:translate3d(var(--lift-x),var(--lift-y),0) rotate(0deg) scale(var(--lift-scale));opacity:1}
-  100%{transform:translate3d(var(--lift-x),calc(var(--lift-y) - 9px),0) rotate(0deg) scale(var(--lift-scale));opacity:0}
+  transform-origin:52% 5%;animation:flyer-tear var(--lift-ms) cubic-bezier(.22,.65,.28,1) both}
+.flyer-lift-copy .rec-tape{display:none}
+@keyframes flyer-dim{0%,20%{opacity:0}55%,100%{opacity:1}}
+@keyframes flyer-tear {
+  0%{transform:perspective(460px) rotate(var(--tilt,0deg));clip-path:inset(0)}
+  24%{transform:perspective(460px) rotate(var(--tilt,0deg)) rotateX(24deg) rotateY(-10deg);clip-path:inset(0)}
+  54%,65%{transform:perspective(460px) translate3d(var(--lift-x),var(--lift-y),0) rotate(-5deg) scale(var(--lift-scale));
+    clip-path:polygon(0 0,32% 0,35% 4%,43% 3%,49% 8%,56% 4%,61% 6%,69% 0,100% 0,100% 100%,0 100%)}
+  100%{transform:perspective(460px) translate3d(calc(var(--lift-x) + 35px),var(--tear-away-y),0) rotate(12deg) scale(var(--lift-scale));
+    clip-path:polygon(0 0,32% 0,35% 4%,43% 3%,49% 8%,56% 4%,61% 6%,69% 0,100% 0,100% 100%,0 100%)}
 }
+/* The tape stays on the board while the paper leaves. */
 .rec-tape{position:absolute;top:-7px;left:50%;width:44%;height:16px;transform:translateX(-50%) rotate(-3deg);background:#efe6cfcc;box-shadow:0 1px 1px #0002}
 .rec-flyer-art{display:block;width:34px;height:34px;color:var(--accent)}
 .rec-flyer-art svg,.rec-stamp-art svg{display:block;width:100%;height:100%}
