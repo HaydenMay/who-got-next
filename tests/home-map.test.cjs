@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {load}=require('./harness.cjs');const file=path.join(__dirname,'../dist/who-got-next-player-roles.html');
+const {load}=require('./harness.cjs');const file=path.join(__dirname,'../dist/who-got-next.html');
 const RUN='wgn-circuit-run-v1';
 function game(storage={}){const G=load(file,{preset:'player-roles',storage});G.el['#runReplaceConfirm'].classList.add('hide');return G;}
 function tap(G,id){const el=G.el['#'+id];assert.equal(typeof el.onclick,'function',`#${id} is a native click/keyboard action`);el.onclick();return el;}
