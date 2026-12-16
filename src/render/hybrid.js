@@ -8,7 +8,7 @@ function hybridGeometry(T,decode){
   for(const [part,p] of Object.entries(d.parts)){
     const entry=parts[p.group]??={group:p.group,mirror:p.mirror,slots:{}};
     // Keep distinct sources even when they use the same color at one joint.
-    for(const [slot,encoded] of Object.entries(p.slots)){const g=decode(encoded);g.userData.fabric=['jersey','shorts','pelvis'].includes(part);(entry.slots[slot]??=[]).push(g);}
+    for(const [slot,encoded] of Object.entries(p.slots)){const g=decode(encoded);g.userData.fabric=['jersey','shorts','pelvis'].includes(part)?part:null;(entry.slots[slot]??=[]).push(g);}
   }
   const face=Object.fromEntries(Object.entries(d.face).map(([slot,mesh])=>[slot,[decode(mesh)]]));
   const heads={bald:{face}},taper=decode(d.taper);
@@ -43,16 +43,24 @@ function bandHair(hair,style){
 // Batch slots per mesh. Every palette variant shares the same positions,
 // normals and indices. Reuse only the colors relevant to this group.
 const hybridBatches=new WeakMap();
+function shortsFrontBlend(x,y,z,seat){
+  const ramp=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+  const coverage=seat?ramp((3.5-Math.abs(x))/1.55):ramp((.50-x)/1.65)*ramp((y+4)/2.35);
+  return .96*ramp((z-1.25)/1.02)*coverage;
+}
 function hybridBatch(T,slots,colors,arm=false){
   let base=hybridBatches.get(slots);
   if(!base){
-    const pos=[],indices=[],ranges=[],fabricVertices=[],fabricFaces=[];
+    const pos=[],indices=[],ranges=[],fabricVertices=[],fabricFaces=[],shortFront=[];
     for(const [slot,meshes] of Object.entries(slots))for(const g of meshes){
       const first=pos.length/3,corner=indices.length;
       for(const x of g.attributes.position.array)pos.push(x);
       for(const i of g.index.array)indices.push(i+first);
       if(g.userData.fabric){
-        for(let i=first;i<pos.length/3;i++)fabricVertices.push(i);
+        for(let i=first;i<pos.length/3;i++){
+          fabricVertices.push(i);
+          if(g.userData.fabric!=='jersey')shortFront.push([i,g.userData.fabric==='pelvis']);
+        }
         fabricFaces.push([corner,indices.length]);
       }
       ranges.push(slots.sclera?{slot,first:corner,end:indices.length}:{slot,first,end:pos.length/3});
@@ -81,6 +89,17 @@ function hybridBatch(T,slots,colors,arm=false){
       }
       for(const n of byPoint.values())n.normalize();
       for(const i of fabricVertices){const n=byPoint.get(key(i));normals.setXYZ(i,n.x,n.y,n.z);}
+      // The seat and thighs move on separate joints. Give their adjoining
+      // front fabric the same broad normal so lighting doesn't draw a
+      // darker wedge between otherwise identical primary-color panels.
+      for(const [i,seat] of shortFront){
+        const [x,y,z]=pos.slice(i*3,i*3+3);
+        const f=shortsFrontBlend(x,y,z,seat);
+        if(!f)continue;
+        v.fromBufferAttribute(normals,i);
+        v.x*=1-f;v.y+=(.10-v.y)*f;v.z+=(.995-v.z)*f;v.normalize();
+        normals.setXYZ(i,v.x,v.y,v.z);
+      }
       // The uncovered rest of this batch keeps its original faceted normals.
       const smooth=geo.toNonIndexed(),cloth=smooth.attributes.normal.clone();
       smooth.computeVertexNormals();

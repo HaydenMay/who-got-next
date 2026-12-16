@@ -246,3 +246,19 @@ test('uniform pass preserves authored arms, face, hair, and every other rig mesh
   const sha=require('node:crypto').createHash('sha256').update(JSON.stringify(unchanged)).digest('hex');
   assert.equal(sha,'4966027e16d89f1a11addb79d15536866b7cb00bed76866ef47c767732bd9301');
 });
+test('shorts seat keeps the front panel upright and rolls the closure underneath',()=>{
+  const {points}=decode(D.parts.pelvis.slots.primary);
+  assert.deepEqual(Object.keys(D.parts.pelvis.slots),['primary']);
+  const front=(y)=>Math.max(...points.filter(([x,h])=>Math.abs(x)<1.4&&h===y).map(p=>p[2]));
+  assert.ok(front(-.59)>2.9&&Math.abs(front(0)-front(-.59))<.20,
+    'the front should face the same light down to the tucked edge');
+  assert.ok(front(-1.03)<2.35,'the underside is tucked behind the bright face');
+});
+test('blend is confined to the overlapping front cloth above the cuffs',()=>{
+  const blend=vm.runInContext('shortsFrontBlend',context());
+  assert.ok(blend(0,-1,2.4,true)>.9);
+  assert.ok(blend(-2,0,2.4,false)>.9);
+  assert.equal(blend(0,-1,-2.4,true),0);
+  assert.equal(blend(2,0,2.4,false),0);
+  assert.equal(blend(-2,-7,2.4,false),0);
+});

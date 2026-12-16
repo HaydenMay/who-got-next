@@ -84,15 +84,25 @@ def body():
     neck = loft_y([(11,5.13,2.7,0),(14,5.42,2.85,0),(15.36,6.62,2.71,-.08),
                   (16.5,6.42,2.47,-.14),(17.4,4.81,2.32,-.13),(18.4,2.77,2.02,-.1),
                   (19.1,1.98,1.88,-.06),(19.76,1.93,1.86,-.13),(21.8,1.84,1.85,-.18)],14,lambda t,i:'skin_shade' if i>=7 and sin(t)>0 else 'skin',caps=(True,True))
+    # Let the front follow the curved legs, not a sloped dark central panel.
+    # Roll the lower edge inward beneath an almost upright fabric face.
     seat = rings([(4.25,4.18,2.46,0),(2.62,5.05,3.15,0),(1.73,4.92,3.01,0),
-                  (-.65,5.17,2.93,-.06),(-1.86,3.99,2.48,0)],14,'primary',caps=(True,True))
-    leg = loft_y([(2.33,2.43,2.88,0,-.77),(-.65,2.74,3.27,0,-.63),
-                  (-3.37,2.93,3.39,.07,-.23),(-6.72,2.86,3.25,.08,-.04),
+                  (-.36,4.97,3.23,-.02),(-.95,4.64,3.08,-.03),
+                  (-1.39,3.82,2.36,-.068)],14,'primary',caps=(True,True),
+                 yfn=lambda t,i:.38*sin(t)**2 if i>=3 else 0)
+    leg = loft_y([(2.33,2.43,2.88,0,-.77),(-.65,2.82,3.25,0,-.69),
+                  (-3.37,2.94,3.35,.07,-.24),(-6.72,2.86,3.25,.08,-.04),
                   (-7.19,2.71,3.1,.08,-.04),(-7.22,2.49,2.88,.08,-.04)],
                  20,lambda t,i:'hem' if i==4 else 'secondary' if cos(t)>.82 else 'primary',
                  caps=(True,True), power=2.06,
                  yfn=lambda t,i:(.2*cos(t)+.12*cos(2*t))*(1 if i>=3 else .32),
                  rfn=lambda t,i:1+(.016*sin(3*t+.7)+.01*cos(5*t+i)) if i in (2,3) else 1)
+    # The inside of each moving short leg opens into the seat; bring this
+    # upper cloth forward instead of showing two isolated cylindrical tubes.
+    for slot in ('primary','secondary','hem'):
+        v,f=leg[slot]
+        leg[slot]=([(x,y,z*(1+.18*max(0,min(1,(y+4)/3))*max(0,min(1,-x/2.7))))
+                    for x,y,z in v],f)
     thigh = rings([(-3.6,2.29,2.66,0,-.21),(-7.6,2.08,2.38,.13,-.05),
                    (-9.24,1.69,1.89,.24),(-10.7,1.55,1.74,.22),(-11.85,1.36,1.39,.16)],caps=(False,True))
     calf = rings([(1.14,1.12,1.3,.23),(.32,1.55,1.78,.32),(-1.22,1.55,1.66,.02),
