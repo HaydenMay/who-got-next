@@ -36,6 +36,10 @@ WGN.resolveConfig=function(name,extra,appearanceStart){
           if(!isObj(o[i])){errs.push('roster.'+i+': must be an object');continue;}
           const oi=demo?Object.fromEntries(Object.entries(o[i]).filter(([k])=>!['hair','skin','look'].includes(k))):o[i];
           if('look' in oi&&!('look' in player))player.look=null;
+          // Admit only explicit boolean accessory overrides. Keep unstyled rosters unchanged.
+          for(const flag of ['hasHeadband','hasRightArmband','hasLeftArmband']){
+            if(flag in oi&&!(flag in player))player[flag]=false;
+          }
           merge(player,oi,'roster.'+i);}}
       else if(sec in data){if(!isObj(o)){errs.push(sec+': must be an object');continue;}merge(data[sec],o,sec);}
       else errs.push(label+': unknown section "'+sec+'" (use '+Object.keys(groups).concat(Object.keys(data)).join(', ')+')');}}

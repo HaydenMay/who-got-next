@@ -26,13 +26,16 @@ WGN.ratingKeys=['three','inside','finishing','defense','rebounding'];   // the f
 
 // Append only. Numeric IDs 0/1 and the explicit look 'bald' remain valid.
 // The color belongs to the player. A bald head has no hair color to permute.
-WGN.hairStyles=Object.freeze(['crop','curls','cornrows','flatTop','locs','fauxHawk','sideSweep','bun']);
+WGN.hairStyles=Object.freeze(['crop','curls','cornrows','flatTop','locs','fauxHawk','sideSweep','bun',
+  null, // Reserved. Moss and Bolt use 8 in existing runs and have always rendered with the crop fallback.
+  'waves','curtains','brushback','modernMullet','texturedSpikes','layeredShag',
+  'roundedAfro','highPuff','spongeTwists','twoStrandTwists','boxBraidBob','tiedBackLocs']);
 WGN.hairStyle=(id,look)=>look==='bald'?'bald':(Number.isInteger(id)&&WGN.hairStyles[id])||'crop';
-WGN.appearancePool=function(skins=WGN.colors.scene.skin){
+WGN.appearancePool=function(skins=WGN.colors.scene.skin,styles=WGN.hairStyles){
   const pool=[];
   skins.forEach((_,skin)=>{
     for(const look of ['brown','blond']){
-      WGN.hairStyles.forEach((_,hair)=>pool.push({skin,hair,look}));
+      styles.forEach((style,hair)=>{if(style)pool.push({skin,hair,look});});
     }
     pool.push({skin,hair:0,look:'bald'});
   });
@@ -42,6 +45,7 @@ WGN.appearancePool=function(skins=WGN.colors.scene.skin){
 // Take successive appearances, preserving all non-visual roster fields.
 WGN.generateRoster=function(start){
   if(!Number.isSafeInteger(start)||start<0)throw new RangeError('Invalid appearance index');
-  const pool=WGN.appearancePool();
+  // Keep every legacy ?looks=N lineup, including wraps. New IDs are explicit selections.
+  const pool=WGN.appearancePool(undefined,WGN.hairStyles.slice(0,8));
   return WGN.roster.map((p,i)=>({...p,...pool[(start%pool.length+i)%pool.length]}));
 };

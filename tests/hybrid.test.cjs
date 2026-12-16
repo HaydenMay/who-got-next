@@ -1,0 +1,248 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const vm=require('node:vm'),path=require('node:path'),fs=require('node:fs');
+const source=name=>fs.readFileSync(path.join(__dirname,'../src',name+'.js'),'utf8');
+const scripts=['config/namespace','config/roster','config/body-v2','render/body-v2-data','render/hair-v2-data',
+  'render/hybrid-data','render/hybrid','render/body-v2'].map(source).join('\n');
+function context(search='?body=hybrid'){
+  const ctx=vm.createContext({URLSearchParams,location:{search}});
+  vm.runInContext(scripts,ctx);
+  return ctx;
+}
+const {hybridData:D,bodyV2Data:V}=vm.runInContext('WGN',context());
+function decode(pair){
+  const [v,t]=pair.map(x=>Buffer.from(x,'base64'));
+  const points=Array.from({length:v.length/6},(_,i)=>[0,2,4].map(j=>v.readInt16LE(i*6+j)/100));
+  const idx=Array.from({length:t.length/2},(_,i)=>t.readUInt16LE(i*2));
+  assert.ok(v.length&&v.length%6===0&&t.length&&t.length%6===0);
+  assert.ok(idx.every(i=>i<points.length));
+  return {points,idx};
+}
+const axis=(mesh,k)=>decode(mesh).points.map(p=>p[k]);
+const width=mesh=>Math.max(...axis(mesh,0))-Math.min(...axis(mesh,0));
+test('the rounded hybrid is default; explicit v2 and legacy stay available',()=>{
+  for(const [q,v2,hybrid] of [['',true,true],['?body=v2',true,false],['?body=legacy',false,false],
+                               ['?body=hybrid',true,true],['?body=unknown',true,false]]){
+    const c=context(q);
+    assert.equal(vm.runInContext('BODY_V2',c),v2);
+    assert.equal(vm.runInContext('HYBRID',c),hybrid);
+    assert.equal(vm.runInContext('hybridParts',c),null,'no eager mesh allocation');
+  }
+});
+test('bounded, indexed geometry in existing bind spaces with a single expression',()=>{
+  const groups=new Set(),expected=new Set(Object.values(V.parts).map(p=>p.group));
+  // The elbow still drives skinning. It has no separate, capped forearm.
+  expected.delete('elbow');
+  let triangles=0;
+  for(const {group,mirror,slots} of Object.values(D.parts)){
+    groups.add(group);
+    assert.equal(mirror,!['hips','spine'].includes(group));
+    for(const slot of Object.values(slots)){
+      const {idx,points}=decode(slot);
+      assert.ok(points.flat().every(v=>Math.abs(v)<25));
+      triangles+=idx.length/3*(mirror?2:1);
+    }
+  }
+  assert.deepEqual(groups,expected);assert.ok(triangles<4150);
+  assert.ok(Object.values(D.face).reduce((n,mesh)=>n+decode(mesh).idx.length/3,0)<1500);
+  for(const slot of ['skin','skin_shade','brow','mouth','lip','sclera','iris','eye','glint'])assert.ok(D.face[slot],slot);
+  assert.ok(!D.face.hair);
+  assert.ok(decode(D.curls).idx.length<decode(V.heads.curls.hair).idx.length);
+  assert.ok(decode(D.taper).points.length);
+  assert.ok(source('render/hybrid-data').length<85000);
+});
+test('separate shorts cuffs, leaner arms and smaller shoes on the original ground plane',()=>{
+  const P=D.parts;
+  assert.ok(Math.min(...axis(P.jersey.slots.primary,1))>2);
+  assert.ok(Math.min(...axis(P.shorts.slots.primary,1))>-8);
+  assert.equal(P.shorts.group,'hip');assert.ok(P.shorts.mirror);
+  // The seat joins at the top. Below the crotch the mirrored cuffs clear the midline.
+  const lower=decode(P.shorts.slots.primary).points.filter(([,y])=>y<-3);
+  assert.ok(lower.length&&lower.every(([x])=>x+3.3>0));
+  const forearm=decode(P.arm.slots.skin).points.filter(([,y])=>y<=D.elbowY&&y>-18).map(p=>p[0]);
+  assert.ok(Math.max(...forearm)-Math.min(...forearm)<width(V.parts.forearm.slots.skin));
+  assert.ok(width(P.shoe.slots.sole)<width(V.parts.shoe.slots.sole)*.8);
+  assert.equal(Math.min(...axis(P.shoe.slots.sole,1)),Math.min(...axis(V.parts.shoe.slots.sole,1)));
+});
+test('one indexed surface spans shoulder, hinge, wrist and palm without internal caps',()=>{
+  const {points,idx}=decode(D.parts.arm.slots.skin);
+  const links=points.map(()=>new Set()),edges=new Set();
+  for(let k=0;k<idx.length;k+=3){
+    for(let j=0;j<3;j++){
+      const a=idx[k+j],b=idx[k+(j+1)%3];
+      assert.ok(!edges.has(a+','+b),'consistent winding');
+      edges.add(a+','+b);links[a].add(b);
+    }
+  }
+  const surface=new Set([points.findIndex(([,y])=>y>1)]);
+  for(const a of surface)for(const b of links[a]){
+    assert.ok(links[b].has(a),'closed surface');
+    surface.add(b);
+  }
+  const ys=[...surface].map(i=>points[i][1]);
+  assert.ok(Math.min(...ys)<D.elbowY-10.4);
+  // Only the outside bevels and the crease occupy the central band.
+  assert.deepEqual([...new Set(ys.filter(y=>Math.abs(y-D.elbowY)<D.bendSpan))].sort((a,b)=>a-b),
+    [-10.85,-10,-9.15]);
+  assert.ok(Math.min(...axis(D.parts.arm.slots.skin,1))<-23,'fingers beyond contact');
+  const palm=[...surface].map(i=>points[i]).filter(([,y])=>Math.abs(y-D.elbowY+10.4)<.2);
+  assert.ok(palm.some(p=>p[2]>1.9)&&palm.some(p=>p[2]<-1.6));
+});
+test('arm weights preserve the contact point and maintain elbow volume through deep bends',()=>{
+  const weights=vm.runInContext('hybridArmWeights',context());
+  const {elbowY:y,bendSpan}=D;
+  assert.equal(y,-10);
+  const sample=(h,z=0)=>Array.from(weights(h,y,bendSpan,z));
+  assert.ok(bendSpan<=1.1);
+  assert.deepEqual(sample(y,1.2),[0,0,0,1],'inside crease has its own bisector');
+  assert.deepEqual(sample(y,-1.2),[0,1,0,0],'outside tip follows the half turn');
+  assert.deepEqual(sample(0),[1,0,0,0]);
+  assert.deepEqual(sample(y),[0,1,0,0]);
+  assert.deepEqual(sample(y-10.4),[0,0,1,0]);
+  for(const angle of [0,-.35,-.75,-1.1,-1.9]){
+    let prev=0;
+    for(let h=0;h>=-24;h-=.025){
+      const w=sample(h);
+      assert.ok(w.every(v=>v>=0)&&Math.abs(w.reduce((a,b)=>a+b)-1)<1e-6);
+      const fraction=w[1]/2+w[2];
+      assert.ok(fraction>=prev&&fraction-prev<.02);prev=fraction;
+      const c=w[0]+w[1]*Math.cos(angle/2)+w[2]*Math.cos(angle);
+      const s=w[1]*Math.sin(angle/2)+w[2]*Math.sin(angle);
+      assert.ok(Math.hypot(c,s)>.88,'bound radial compression');
+    }
+  }
+});
+test('only the elbow flexes and the hand keeps its own finish',()=>{
+  const weights=vm.runInContext('hybridArmWeights',context());
+  const {points,idx}=decode(D.parts.arm.slots.skin);
+  const {handStart:cut,elbowY,bendSpan}=D;
+  assert.ok(cut>0&&cut<idx.length&&cut%3===0);
+  assert.ok(idx.slice(cut).every(i=>points[i][1]<=-17.45),'hand faces only');
+  assert.ok(idx.slice(0,cut).every(i=>points[i][1]>=-17.45),'arm faces only');
+  for(const [,y,z] of points){
+    const w=Array.from(weights(y,elbowY,bendSpan,z));
+    assert.ok(w.every(v=>v>=0)&&Math.abs(w.reduce((a,b)=>a+b)-1)<1e-6);
+    if(y>=-7.45||y<=-12.29||Math.abs(y-elbowY)>1.1&&z<=.85)
+      assert.equal(w[y>elbowY?0:2],1,'rigid outside the joint');
+  }
+  // The hinge still joins the exact same support rings on both sides.
+  for(const point of [[1.19,-7.46,.31],[1.3,-10,-.04],[1.68,-12.28,.13],[.96,-17.45,.07]]){
+    assert.ok(points.some(p=>p.every((x,i)=>x===point[i])),String(point));
+  }
+});
+test('shoulder, biceps and forearm taper without stacked level sections',()=>{
+  const {points}=decode(D.parts.arm.slots.skin);
+  const span=(high,low)=>points.filter(([,y])=>y<=high&&y>=low);
+  const depth=section=>Math.max(...section.map(p=>p[2]))-Math.min(...section.map(p=>p[2]));
+  const shoulder=span(2,-2.8),upper=span(-3,-6.7),distal=span(-15.5,-16.3),wrist=span(-17.45,-17.45);
+  assert.ok(depth(shoulder)>depth(upper)&&depth(upper)>depth(span(-7.4,-7.5)));
+  assert.ok(depth(span(-12.2,-12.3))>depth(span(-13,-14.4)));
+  assert.ok(depth(span(-13,-14.4))>depth(distal)&&depth(distal)>depth(wrist)&&depth(wrist)>1.7);
+  const sections=points.filter(([,y])=>y>-7.46||(y<-12.28&&y>-17.45));
+  const levels=sections.map(p=>p[1]);
+  assert.ok(new Set(levels).size>levels.length*.8,'oblique muscle contours');
+  assert.ok(levels.every(h=>levels.filter(y=>y===h).length<=4),'no level band');
+});
+test('ears sit close to the skull with no stacked inner color shells',()=>{
+  for(const slot of ['mouth','skin_shade'])assert.ok(axis(D.face[slot],0).every(x=>Math.abs(x)<2.7));
+  const edge=axis(D.face.skin,0);
+  assert.ok(Math.max(...edge)<3.55&&Math.min(...edge)>-3.55);
+  assert.ok(Math.max(...edge)>3.3&&Math.min(...edge)<-3.3);
+});
+test('two palette channels span the entire uniform independently of head and hair',()=>{
+  for(const part of ['jersey','shorts','shoe']){
+    const slots=D.parts[part].slots;
+    assert.ok(slots.primary&&slots.secondary);
+    assert.ok(!slots.skin&&!slots.hair);
+  }
+  assert.ok(!D.face.primary&&!D.face.secondary);
+  assert.ok(D.number.zFront>Math.max(...axis(D.parts.jersey.slots.primary,2)));
+  assert.ok(D.number.zBack<Math.min(...axis(D.parts.jersey.slots.primary,2)));
+  assert.ok(D.number.size>=V.number.size);
+});
+
+// Exercise the same indexed geometry and parent choices as dressBodyV2. The
+// browser pass separately checks Three's lighting, mirroring and live joints.
+const bandsT={
+  BufferGeometry:class{
+    setAttribute(key,value){this[key]=value;}
+    setIndex(value){this.index=value;}
+    computeVertexNormals(){}
+  },
+  Float32BufferAttribute:Float32Array,
+  Mesh:class{
+    constructor(geometry,color){
+      Object.assign(this,{geometry,color,userData:{},scale:{x:1}});
+    }
+  }
+};
+test('independent optional bands use the character’s sides and current secondary color',()=>{
+  const c=context(),dress=vm.runInContext('addHybridBands',c),shared=new Map();
+  const flags=['hasHeadband','hasRightArmband','hasLeftArmband'];
+  for(const color of ['#f3efe4','#efc05a','#008844'])for(let mask=0;mask<8;mask++){
+    const ro=Object.freeze(Object.fromEntries(flags.filter((_,i)=>mask&(1<<i)).map(k=>[k,true])));
+    const joint=()=>({children:[],add(m){this.children.push(m);}});
+    const [head,right,left]=[joint(),joint(),joint()];
+    dress(bandsT,{head,arms:[{sh:right},{sh:left}]},ro,'crop',color,x=>x);
+    for(const [i,parent] of [head,right,left].entries()){
+      assert.equal(parent.children.length,(mask>>i)&1);
+      if(!parent.children.length)continue;
+      const [m]=parent.children,key=i?'arm':'head';
+      assert.equal(m.color,color);
+      assert.equal(m.userData.bodyV2,['headband','rightArmband','leftArmband'][i]);
+      assert.equal(m.scale.x,i===1?-1:1);
+      if(shared.has(key))assert.equal(m.geometry,shared.get(key));
+      shared.set(key,m.geometry);
+    }
+  }
+});
+test('closed band loops fit above the ears and clear the elbow deformation',()=>{
+  const c=context(),make=vm.runInContext('hybridBandGeometry',c);
+  const weights=vm.runInContext('hybridArmWeights',c);
+  for(const profile of ['arm','bald','taper','cornrows']){
+    const {position:p,index}=make(bandsT,profile),n=profile==='arm'?16:24;
+    assert.equal(p.length,12*n);
+    assert.ok(p.every(Number.isFinite));
+    assert.equal(index.length,18*n);
+    assert.ok(index.every(i=>i>=0&&i<4*n));
+    for(let j=0;j<3;j++)assert.ok(index.slice(j*6*n+(n-1)*6,(j+1)*6*n).includes(j*n));
+    for(let i=0;i<p.length;i+=3){
+      const y=p[i+1],z=p[i+2];
+      if(profile==='arm'){
+        assert.ok(y>=-5.43&&y<=-3.77);
+        assert.equal(weights(y,D.elbowY,D.bendSpan,z)[0],1);
+      }else if(Math.abs(z)<.6)assert.ok(y>.61);
+    }
+  }
+});
+test('existing roster overrides accept each optional boolean without changing old looks',()=>{
+  const {load}=require('./harness.cjs');
+  const g=load(path.join(__dirname,'../dist/who-got-next.html'),{preset:'player-roles',search:'?body=hybrid'});
+  const resolve=flags=>JSON.parse(g.run(`JSON.stringify(WGN.resolveConfig('player-roles',{roster:{0:${JSON.stringify(flags)}}}).ROSTER)`));
+  const base=resolve({});
+  for(const key of ['hasHeadband','hasRightArmband','hasLeftArmband']){
+    assert.equal(key in base[0],false);
+    assert.deepEqual(resolve({[key]:true}),[{...base[0],[key]:true},...base.slice(1)]);
+    assert.throws(()=>resolve({[key]:'yes'}),/must be a boolean/);
+  }
+  assert.throws(()=>resolve({hasBands:true}),/unknown name/);
+  assert.deepEqual(resolve({}),base);
+});
+
+test('uniform hem curves above the split cuffs, without a flat slab silhouette',()=>{
+  const hem=decode(D.parts.jersey.slots.hem).points;
+  const front=hem.filter(([x,,z])=>x>=0&&z>=0);
+  const side=Math.min(...front.filter(([x,,z])=>x>4.5&&z<.1).map(p=>p[1]));
+  const center=Math.min(...front.filter(([x])=>x<.1).map(p=>p[1]));
+  assert.ok(side-center>.5,'the side follows a visible curved hem');
+  const cuff=decode(D.parts.shorts.slots.hem).points.filter(([,y])=>y<-7);
+  assert.ok(cuff.length>=32,'a round cuff has enough silhouette segments');
+  assert.ok(cuff.every(([x])=>x+3.3>0),'individual cuffs keep a gap');
+});
+
+test('uniform pass preserves authored arms, face, hair, and every other rig mesh',()=>{
+  const unchanged={...D,parts:{...D.parts}};
+  for(const key of ['jersey','shorts','pelvis'])delete unchanged.parts[key];
+  const sha=require('node:crypto').createHash('sha256').update(JSON.stringify(unchanged)).digest('hex');
+  assert.equal(sha,'4966027e16d89f1a11addb79d15536866b7cb00bed76866ef47c767732bd9301');
+});

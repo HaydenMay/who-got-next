@@ -305,7 +305,7 @@ function makeGL(){
   }
   // Render the same modular players into six small pregame portraits.
   function matchupPortraits(){
-    renderPortraits(players.map((player,i)=>({actor:player.root.clone(true),i,target:document.getElementById('matchupPortrait'+i)})));
+    renderPortraits(players.map((player,i)=>({actor:HYBRID?cloneHybridPlayer(T,player.root):player.root.clone(true),i,target:document.getElementById('matchupPortrait'+i)})));
   }
   function scoutPortraits(roster,targets){
     renderPortraits(roster.map((ro,n)=>({actor:buildPlayer(n+3,ro,true).root,i:n+3,target:targets[n]})));

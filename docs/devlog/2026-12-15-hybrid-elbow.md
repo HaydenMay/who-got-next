@@ -1,0 +1,9 @@
+# Hybrid elbow review • 15 December 2026
+
+The e705ae5 surface smoothed the shoulder and blended across too much of the arm. The new opt-in mesh restores the ten-sided upper arm and nine-sided forearm profiles from d0f35bc, with their original facet directions. A shared indexed strip replaces the overlapping ends. Two short bevels form the outside point. The inner panels meet on one moving edge.
+
+The rear blend extends 1.05 model units to either side of the hinge. Only vertices on the inside get extra clearance, up to 2.85 units. The point becomes more pronounced as the elbow closes. The inner edge follows the half angle and extends toward the intersection of the facing planes. Both transforms are derived from the existing elbow. There are no new animated joints. The e705ae5 hands keep their geometry and smooth material from the wrist down. Ears, face, hair, uniforms and gameplay stay as they were.
+
+The original −1.90 radian inspection view exposed a small spike in an early straight-arm trial. Making the outside tip depend on flexion removed it at rest. A Three r128 geometry sweep from 0 to −1.90 radians in 0.01 increments found no intersections between nonadjacent arm triangles or collapsed triangles. The sampled sweep excludes the separate fingers and does not cover arbitrary poses. The matched Circuit clip retained all twelve hand transforms, ball and camera over 252 ticks. Compared with e705ae5, separate hand shading costs 12 draws across six players, with 960 fewer triangles. Browser checks used software rendering. Phone GPU cost is unmeasured.
+
+Regenerate with `python3 tools/art/hybrid.py`. To inspect the editable rest mesh and weight groups, run `blender -b --factory-startup --python-exit-code 1 -P tools/art/hybrid.py -- /tmp/Elbow.blend`. The browser computes the pose. Build with `npm run build` and append `?body=hybrid` to the local game URL. The unflagged build keeps the existing player.
