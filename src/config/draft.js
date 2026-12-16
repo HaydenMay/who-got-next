@@ -100,6 +100,14 @@
     // AI role from the primary rating (existing roles only, no new plays): Jump Shooting -> shooter, Defense -> stopper,
     // Rebounding -> stretch, anything else (and All-Around) -> none.
     roleFor:{three:'shooter',defense:'stopper',rebounding:'stretch'},
+    // ---- Circuit crew run (one Park draft carried through The Rec and The Underpass). Playtest tunables, not settled balance.
+    // growth: after each won matchup, every active player rolls once per rating. Signature ratings (a specialist's one or two
+    //   specialties; an All-Around player's allAroundPicks ratings drawn at matchup start) draw from big, the rest from small.
+    //   Weights are relative chances of +0, +1, +2 (big) and +0, +1 (small). ceiling caps earned ratings; the 75 cap is the draft's.
+    growth:{big:[1,1,1],small:[1,1],allAroundPicks:3,ceiling:99},
+    // tiers: each court's generated locals at the same budget. A tier lifts the single/pair peak bands (and that court's cap) by
+    //   peak and deepens the weakness bands by weak, so later recruits are sharper specialists with real holes, not better players.
+    tiers:{rec:{peak:2,weak:2},underpass:{peak:4,weak:4}},
     labels:{all:'All-Around',three:'Shooter',finishing:'Slasher',defense:'Lockdown',rebounding:'Rebounder',speed:'Speedster',iq:'Brainiac',
       'three+finishing':'Inside-Out Scorer','three+defense':'3&D','three+rebounding':'Popper','three+speed':'Movement Shooter','three+iq':'Relocation Shooter',
       'finishing+defense':'Two-Way Slasher','finishing+rebounding':'Putback Finisher','finishing+speed':'Quick Slasher','finishing+iq':'Backdoor Cutter',
@@ -288,6 +296,54 @@
     const playerOk=(p,skins,cap)=>isObj(p)&&typeof p.name==='string'&&!!p.name&&p.name.length<=40&&typeof p.displayName==='string'&&p.displayName.length<=60&&
       Number.isInteger(p.jersey)&&p.jersey>=0&&p.jersey<=99&&Number.isInteger(p.skin)&&p.skin>=0&&p.skin<skins&&Number.isInteger(p.hair)&&!!WGN.hairStyles[p.hair]&&
       ['brown','blond','bald'].includes(p.look)&&WGN.roles.includes(p.role)&&ratingsOk(p.ratings,cap)&&BANDS.every(b=>typeof p[b]==='boolean')&&D.profiles.includes(p.profile);
+    // ---- Circuit crew run: the later courts' locals and bosses, made once when the run starts (never rerolled). Names and numbers
+    // avoid everyone already in the run (opt.exclude). Bosses are the authored players with their authored ratings.
+    const tierOf=(zone,T)=>T.tiers&&T.tiers[zone]||{peak:0,weak:0};
+    const tiered=(zone,T)=>{const t=tierOf(zone,T),B=T.bands,up=([a,b],d)=>[a+d,b+d];
+      return {...T,cap:T.cap+t.peak,bands:{...B,single:{...B.single,peak:up(B.single.peak,t.peak),weak:up(B.single.weak,-t.weak)},
+        pair:{...B.pair,peak:up(B.pair.peak,t.peak),weak:up(B.pair.weak,-t.weak)}}};};
+    const SALT={rec:0x2545F491,underpass:0x9E3779B1};
+    D.court=function(seed,zone,opt={}){
+      const T=opt.tuning||D,crews=D.crews(zone);
+      if(!crews||!SALT[zone])throw new RangeError('Crew courts are The Rec and The Underpass');
+      if(!Number.isInteger(seed)||seed<0||seed>0xFFFFFFFF)throw new RangeError('Invalid court seed');
+      const TT=tiered(zone,T),R=P.rng((seed^SALT[zone])>>>0),L=P.rng((seed^SALT[zone]^0x85EBCA6B)>>>0);
+      const localPicks=crews.map(c=>{const seen=new Set();return c.players.map(p=>{const pool=U.shuffle(R,D.localProfiles(p,c,TT));const pf=pool.find(x=>!seen.has(D.labelOf(x)))||pool[0];seen.add(D.labelOf(pf));return {pf,r:D.rate(R,pf,TT),role:p.role??null};});});
+      const ex=opt.exclude||{},usedNames=new Set(ex.names||[]),usedNumbers=new Set(ex.jerseys||[]);
+      const regularNames=new Set(T.regulars.map(x=>x.name)),reserved=P.authoredNames();
+      const names=U.shuffle(L,T.names.filter(n=>!reserved.has(n)&&!regularNames.has(n)&&!usedNames.has(n))),numbers=U.shuffle(L,Array.from({length:100},(_,i)=>i).filter(n=>!usedNumbers.has(n)));
+      const need=crews.reduce((s,c)=>s+c.players.length,0);if(names.length<need||numbers.length<need)throw new Error('Not enough names for this court');
+      const look={appearance:T.appearance||P.appearance},skins=opt.skins||P.skinCount();let k=0;
+      const opponents=localPicks.map(t=>t.map(x=>{const name=names[k],jersey=numbers[k++],l=P.looks(L,look,skins);
+        return {name,displayName:'#'+jersey+' '+name,jersey,skin:l.skin,hair:l.hair,look:l.look,role:x.role,ratings:x.r,
+          hasHeadband:l.hasHeadband,hasRightArmband:l.hasRightArmband,hasLeftArmband:l.hasLeftArmband,profile:x.pf};}));
+      const boss=WGN.circuit[zone].boss.players.map(p=>({...JSON.parse(JSON.stringify(p)),ratings:{...T.bosses[zone][p.name]}}));
+      return {zone,seed,budget:T.budget,cap:TT.cap,opponents,boss};
+    };
+    // A saved crew court: checked against the budget and cap it was made with, so retuning tiers never invalidates a run.
+    D.validCourt=function(c,zone,opt={}){
+      const crews=D.crews(zone),skins=opt.skins||P.skinCount();
+      if(!SALT[zone]||!isObj(c)||c.zone!==zone||!Number.isInteger(c.seed)||c.seed<0||c.seed>0xFFFFFFFF||!Number.isInteger(c.budget)||c.budget<1||
+        !Number.isInteger(c.cap)||c.cap<1||c.cap>100)return false;
+      if(!Array.isArray(c.opponents)||c.opponents.length!==crews.length||c.opponents.some((t,i)=>!Array.isArray(t)||t.length!==crews[i].players.length))return false;
+      const all=c.opponents.flat();
+      if(!c.opponents.every((t,i)=>t.every((p,j)=>playerOk(p,skins,c.cap)&&total(p.ratings)===c.budget&&p.role===(crews[i].players[j].role??null))))return false;
+      if(new Set(all.map(p=>p.name)).size!==all.length||new Set(all.map(p=>p.jersey)).size!==all.length)return false;
+      const reserved=P.authoredNames();if(all.some(p=>reserved.has(p.name)||REG.has(p.name)))return false;
+      const B=WGN.circuit[zone].boss.players;
+      return Array.isArray(c.boss)&&c.boss.length===B.length&&c.boss.every((p,i)=>isObj(p)&&BOSS_IDENTITY.every(k=>p[k]===B[i][k])&&ratingsOk(p.ratings,100));
+    };
+    // ---- Growth after a won matchup: pure and seeded by (run seed, matchup number, player name), so a retry or reload gives the
+    // same draw. A specialist's signature ratings are his profile's one or two; an All-Around player's are drawn per matchup.
+    const hash=str=>{let h=0x811C9DC5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h>>>0;};
+    const weighted=(r,w)=>{const t=w.reduce((a,b)=>a+Math.max(0,b),0);let x=r()*t;for(let i=0;i<w.length;i++){if((x-=Math.max(0,w[i]))<0)return i;}return w.length-1;};
+    D.growthFocus=function(seed,match,player,T=D){
+      if(player.profile!=='all')return player.profile.split('+');
+      const r=P.rng((seed^hash('focus|'+match+'|'+player.name))>>>0),n=Math.max(0,Math.min(keys.length,T.growth.allAroundPicks|0));
+      const set=new Set(U.shuffle(r,keys).slice(0,n));return keys.filter(k=>set.has(k));};
+    D.growthRoll=function(seed,match,player,focus,T=D){
+      const r=P.rng((seed^hash('grow|'+match+'|'+player.name))>>>0),G=T.growth,out={};
+      for(const k of keys)out[k]=weighted(r,focus.includes(k)?G.big:G.small);return out;};
     // Structural check of a saved schema-4 draft. Totals and the cap are checked against the values the draft was made with
     // (budget stored; cap = the schema cap), so retuning bands later never invalidates an active save.
     D.validOwn=function(d,zone,opt={}){

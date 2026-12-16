@@ -32,10 +32,14 @@ function renderMapSelection(){
     if(button){button.disabled=!open||unavailable;button.setAttribute('aria-pressed',String(selected));button.setAttribute('data-state',!open?'locked':done?'cleared':'available');
       button.setAttribute('aria-label',WGN.circuit.text.place[zone]+', '+(!open?'Locked':done?'Cleared':'Available')+(selected?', selected':'')+(unavailable?', unavailable during the current run':''));}
   }
-  const play=byId('mapPlay'),open=mapSelection==='park'||PROGRESS.unlocked(mapSelection),unavailable=!!(r.active&&!r.over&&r.where!==mapSelection);
   const resumeZone=r.active&&!r.over?r.where:saved.available?saved.where:null;
-  if(play){play.disabled=!open||unavailable;play.textContent=resumeZone===mapSelection?WGN.circuit.text.continueRun(WGN.circuit.text.place[mapSelection]):WGN.circuit.text.mapPlay;}
+  const play=byId('mapPlay'),open=mapSelection==='park'||PROGRESS.unlocked(mapSelection)||resumeZone===mapSelection,unavailable=!!(r.active&&!r.over&&r.where!==mapSelection);
+  // Draft builds: a new run starts at The Park. A later court plays only the run that is there, or a classic draft already pending there.
+  const parkFirst=!unavailable&&open&&newRunsAtPark(mapSelection,resumeZone);
+  if(play){play.disabled=!open||unavailable||parkFirst;play.textContent=resumeZone===mapSelection?WGN.circuit.text.continueRun(WGN.circuit.text.place[mapSelection]):
+    parkFirst?WGN.circuit.text.crew.startsAtPark:WGN.circuit.text.mapPlay;}
 }
+const newRunsAtPark=(zone,resumeZone)=>proceduralOn()&&zone!=='park'&&zone!==resumeZone&&!CIRCUIT.pendingDraft(zone);
 function selectMapLocation(zone){
   if(!(zone==='park'||PROGRESS.unlocked(zone)))return false;
   const r=CIRCUIT.run;if(r.active&&!r.over&&r.where!==zone)return false;
@@ -66,6 +70,7 @@ function beginZone(zone,trigger){
   if(r.active&&!r.over){if(r.where!==zone)return;mapScreen.classList.add('hide');if(zone==='park')parkNext();else recNext();return;}
   const saved=CIRCUIT.savedRun();
   if(saved.available&&saved.where===zone){continueCircuit();return;}
+  if(newRunsAtPark(zone,saved.available?saved.where:null))return;
   if(saved.available){askRunConfirm('replace',zone,()=>{
     const replace={replaceSaved:true,expectedId:saved.id,expectedRevision:saved.revision};
     // Draft preview: the saved run is replaced only by the final pick.
