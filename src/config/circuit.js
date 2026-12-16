@@ -42,6 +42,14 @@ WGN.circuit={
     abandonConfirm:'Quit Run',
     cancel:'Cancel',
     continueRun:zone=>'Continue '+zone,
+    // Crew run (draft builds): one Park draft carried through every court; one loss ends the whole run.
+    crew:{startsAtPark:'New runs start at The Park',again:'New Circuit run',
+      courtCleared:place=>place+' cleared',beat:(opp,s0,s1)=>'You beat '+opp+' '+s0+'–'+s1+'.',
+      carry:place=>'Your crew moves on to '+place+' together. No new draft.',next:place=>'On to '+place,
+      growth:parts=>'Growth: '+parts.join(' · '),gain:(name,n)=>name+' +'+n,
+      lost:(s0,s1,opp,place)=>'Circuit run over · lost '+s0+'–'+s1+' to '+opp+' at '+place,
+      lostNote:'One loss ends the whole run. A new run starts at The Park with a fresh draft.',
+      cleared:wins=>'Circuit cleared · '+wins+' straight wins with one crew'},
     map:'Circuit map', abandonRun:'Abandon this run',
     stat:{three:'Shooting',defense:'Defense',rebounding:'Rebounding'},
     // Six-rating draft players (schema 3), in this fixed order: short label on the card, full label for screen readers.

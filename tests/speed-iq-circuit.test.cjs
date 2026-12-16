@@ -1,5 +1,5 @@
 // Speed + IQ draft through the real build on the DEFAULT preset (possession-rules: CFG.playerRatings false): a fresh opt-in draft is
-// schema 4 and saves as checkpoint v5; its ratings are live in the real loop for that run only; cards and recruit comparisons show the
+// schema 4 (at The Park it starts the crew run, checkpoint v6; a classic draft finished through the API saves as checkpoint v5); its ratings are live in the real loop for that run only; cards and recruit comparisons show the
 // label and all six ratings; the recruit is the actual beaten player; older pending drafts and runs, Quick Game and the default flow
 // are untouched. Gameplay distinctions are pinned in tests/speed-iq-play.test.cjs; save formats in the circuit tests.
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),{load}=require('./harness.cjs');
@@ -10,31 +10,32 @@ const J=(G,js)=>JSON.parse(G.run(`JSON.stringify(${js})`));
 const game=(storage={})=>load(DIST,{storage,search:'?procedural=1'});   // default preset, the opt-in draft flag
 function finish(G,won=true){G.run('matchupPlay.onclick();for(let i=0;i<5;i++)update(1/60);g.possession='+(won?'0':'1')+';g.score='+(won?'[6,4]':'[5,6]')+';next("fixture",1);winMenu(1);winMenu(1e9)');}
 
-test('default preset: a fresh draft is Speed + IQ, saves as v5, and plays by its ratings for that run only',()=>{
+test('default preset: a fresh draft is Speed + IQ, starts the crew run (v6), and plays by its ratings for that run only',()=>{
   const storage={...OPEN},A=game(storage);assert.equal(A.run('CFG.playerRatings'),false);assert.equal(A.run('prOn()'),false);
-  A.el['#homeCircuit'].onclick();A.el['#mapLocationRec'].onclick();A.el['#mapPlay'].onclick();assert.equal(A.run('circuitView'),'draft');
-  const d=JSON.parse(storage[DRAFT]).drafts.rec;assert.equal(d.v,4);
-  for(const p of [...d.offers.flat(),...d.opponents.flat(),...d.boss]){assert.deepEqual(Object.keys(p.ratings),SIX);assert.equal(SIX.reduce((s,k)=>s+p.ratings[k],0),300);}
-  A.run('pickDraft(0)');A.run('pickDraft(1)');A.run('pickDraft(2)');const raw=JSON.parse(storage[RUN]);assert.equal(raw.v,5);assert.equal(raw.run.draft.v,4);
+  A.el['#homeCircuit'].onclick();A.el['#mapLocationPark'].onclick();A.el['#mapPlay'].onclick();assert.equal(A.run('circuitView'),'draft');
+  const d=JSON.parse(storage[DRAFT]).drafts.park;assert.equal(d.v,4);
+  for(const p of [...d.offers.flat(),...d.opponents.flat()]){assert.deepEqual(Object.keys(p.ratings),SIX);assert.equal(SIX.reduce((s,k)=>s+p.ratings[k],0),300);}
+  A.run('pickDraft(0)');A.run('pickDraft(1)');A.run('pickDraft(2)');const raw=JSON.parse(storage[RUN]);assert.equal(raw.v,6);assert.equal(raw.run.draft.v,4);
   assert.deepEqual(raw.run.team.map(p=>p.ratings),[d.offers[0][0],d.offers[1][1],d.offers[2][2]].map(p=>p.ratings));
   assert.equal(A.run('prOn()'),true);assert.deepEqual(J(A,'[0,1,2].map(iqOn)'),[true,true,true]);assert.deepEqual(J(A,'[0,1,2].map(sixOn)'),[false,false,false]);
-  const B=game(storage);assert.equal(B.run('CIRCUIT.resume()'),true);assert.equal(B.run('iqOn(0)'),true);assert.equal(JSON.parse(storage[RUN]).v,5,'no conversion');
+  const B=game(storage);assert.equal(B.run('CIRCUIT.resume()'),true);assert.equal(B.run('iqOn(0)'),true);assert.equal(JSON.parse(storage[RUN]).v,6,'no conversion');
   assert.deepEqual(J(B,'CIRCUIT.run.team.map(p=>p.profile)'),[d.offers[0][0],d.offers[1][1],d.offers[2][2]].map(p=>p.profile));
   B.run('CIRCUIT.quit()');assert.equal(B.run('prOn()'),false);assert.equal(B.run('iqOn(0)'),false);
   const Q=load(DIST,{storage:{}});assert.deepEqual(J(Q,'[0,1,2,3,4,5].map(iqOn)'),[false,false,false,false,false,false]);assert.equal(Q.run('prOn()'),false);
 });
 
 test('draft and recruit cards: the approved label and all six ratings by name; the recruit is the actual beaten player',()=>{
-  const storage={...OPEN},A=game(storage);A.el['#homeCircuit'].onclick();A.el['#mapLocationRec'].onclick();A.el['#mapPlay'].onclick();
-  const d=JSON.parse(storage[DRAFT]).drafts.rec;
+  const storage={...OPEN},A=game(storage);A.el['#homeCircuit'].onclick();A.el['#mapLocationPark'].onclick();A.el['#mapPlay'].onclick();
+  const d=JSON.parse(storage[DRAFT]).drafts.park;
   for(const p of d.offers.flat()){assert.equal(A.run(`draftRole(${JSON.stringify(p)})`),A.run(`WGN.draft.labelOf(${JSON.stringify(p.profile)})`));
     assert.deepEqual(J(A,`comparisonRows(${JSON.stringify(p)})`).map(r=>r.full),NAMES);}
-  A.run('pickDraft(0)');A.run('pickDraft(1)');A.run('pickDraft(2)');A.run('CIRCUIT.choose(1)');finish(A,true);assert.equal(A.run('circuitView'),'offer');
+  A.run('pickDraft(0)');A.run('pickDraft(1)');A.run('pickDraft(2)');finish(A,true);assert.equal(A.run('circuitView'),'offer');
   const rows=J(A,'comparisonRows(CIRCUIT.run.team[0],CIRCUIT.beaten().players[0])');assert.deepEqual(rows.map(r=>r.full),NAMES);
-  assert.deepEqual(J(A,'CIRCUIT.beaten().players'),d.opponents[1]);assert.equal(A.run('CIRCUIT.swap(0,2)'),true);
-  assert.deepEqual(J(A,'ROSTER[2]').name,d.opponents[1][0].name);assert.deepEqual(J(A,'ROSTER[2].ratings'),d.opponents[1][0].ratings);assert.equal(JSON.parse(storage[RUN]).v,5);
+  assert.deepEqual(J(A,'CIRCUIT.beaten().players'),d.opponents[0]);assert.equal(A.run('CIRCUIT.swap(0,2)'),true);
+  assert.deepEqual(J(A,'ROSTER[2]').name,d.opponents[0][0].name);assert.deepEqual(J(A,'ROSTER[2].ratings'),d.opponents[0][0].ratings,'a recruit joins with his own ratings: no retroactive growth');
+  assert.equal(JSON.parse(storage[RUN]).v,6);
   const B=game(storage);assert.equal(B.run('CIRCUIT.resume()'),true);
-  assert.equal(B.run('ROSTER[2].profile'),d.opponents[1][0].profile);
+  assert.equal(B.run('ROSTER[2].profile'),d.opponents[0][0].profile);
 });
 
 test('an unfinished Dribbling (schema 3) draft and a v4 run are kept exactly as saved',()=>{

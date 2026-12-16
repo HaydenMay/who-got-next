@@ -4,7 +4,7 @@
 
 ## Next Circuit design and roadmap (2026-12-16)
 
-**Status:** Agreed design direction, not implemented. The live build still drafts separately for each area. The rules below supersede the earlier proposals for a separate Career mode, a court-entry retry, and growth only on court clears.
+**Status:** Roadmap step 1 implemented for review on branch `circuit-carry-crew` (not on main or live Pages; see *Implementation for review* below). Steps 2 and 3 are not started. The live build still drafts separately for each area. The rules below supersede the earlier proposals for a separate Career mode, a court-entry retry, and growth only on court clears.
 
 ### Design: one Circuit run, one crew
 
@@ -23,6 +23,30 @@ Every player on the winning active trio (original starter or current recruit) ge
 | All-Around | Three distinct ratings randomly selected for that player at the start of every matchup. The next matchup selects a fresh set; a rating can recur. | Each of the other three rolls +0 or +1, not an automatic zero. |
 
 Pick All-Around eligibility once at matchup start. Apply and save the result once after a win; reload and resume must not grant a second reward or reroll the selection. Rolls can grant zero. Specialization determines *where* stronger growth is likely; All-Around growth moves around. A lost run gets no growth that carries forward. The 75 maximum is a draft restriction, not necessarily a ceiling on earned progression. Keep roll weights, any in-run ceiling, and later recruit/boss tier values tunable. Do not treat the earlier suggested +4-per-clear or +8-per-run budget as approved.
+
+### Implementation for review (2026-12-16, branch `circuit-carry-crew`)
+
+Where it applies: draft builds only (the Pages `--playtest` build and `?procedural=1`). The default build keeps the authored per-court Circuit, and Quick Game is unchanged.
+
+- **One draft, one crew.** Play at The Park opens the existing three-pick draft (300 total, 75 per starting rating), and the third pick starts the run. The Rec and The Underpass never open a new draft. On the map they read *New runs start at The Park*, even when old clears have unlocked them.
+- **Crews.** Their locals and bosses are made once when the run starts, from the draft seed (`WGN.draft.court`), and saved with the run. Each court keeps its authored crew names, roles, plans and bosses. Names and numbers are distinct across the whole run.
+- **Court hand-off.** Winning a court's final game (The Kings, or the boss) saves the run at the next court's board, then records that court's permanent clear. Clears that fail to write are retried on the next save or resume. A hand-off screen shows the result and the crew's growth, then leads to the next board. The Underpass boss clears the whole run.
+- **Recruits.** Optional, as before, and only from the crew just beaten. A recruit joins with the ratings he was generated with. He grows only from later wins.
+- **Later-court tiers.** Rec and Underpass locals use the same 300 budget. `WGN.draft.tiers` (Rec +2, Underpass +4, both tunable) lifts the specialist peak bands and that court's cap, and lowers the weakness bands by the same amount. Bosses keep their authored ratings.
+- **Growth** (`WGN.draft.growth`: `big` and `small` weights, `allAroundPicks`, `ceiling` 99, all tunable). After each won matchup, the trio that played rolls once per rating. Signature ratings (a specialist's one or two; an All-Around player's three, drawn at matchup start) roll +0/+1/+2, the rest +0/+1.
+  - Draws are seeded by run seed, matchup number and player, so a retry or reload gives the same result.
+  - The matchup draw is saved at matchup start. Each award is saved once, as applied, in the run's growth log.
+  - A saved player must equal his generated ratings plus his logged gains.
+- **Loss.** One loss at any court deletes the checkpoint and ends the run. The next run starts with a fresh Park draft. Permanent clears stay.
+- **Saves.** Crew runs are checkpoint v6 (`run.crew`). Main's build reads v6 as a future save and doesn't overwrite it.
+  - Classic v1–v5 runs resume and play by their classic rules.
+  - A pending classic Rec or Underpass draft can still be finished there as a classic run.
+  - A pending Park draft (schema 4, including the older regulars shape) becomes the crew draft with its offers and picks unchanged.
+  - After a classic run ends, *New Circuit run* starts at The Park.
+- **Not changed:** courts, flyers, matchup count, qualification, bosses, game AI, camera and the right-corner route.
+- **Open for playtest (roadmap 2):** growth weights and ceiling, tier values, and boss strength against a grown crew.
+  - With equal weights, an All-Around player gains about 4.5 rating points per win, against 4 for a dual specialist and 3.5 for a single specialist. Check that All-Around doesn't quietly become the best profile.
+  - Reloading mid-game returns to the pregame, as in the classic Circuit, so a game in progress can be abandoned without counting as a loss.
 
 ### Roadmap: test before replacing the live flow
 
