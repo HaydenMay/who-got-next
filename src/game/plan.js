@@ -61,6 +61,9 @@ function planSpaceTick(dt,T=0,H=g){const S=H.ps;if(g.possession!==T||g.flight){i
 // ---- Cut to the Rim: one read. An off-ball Blue AI teammate whose defender is NOT between him and the rim (trailing after a give-and-go,
 // helping, sagging to the nail) cuts to a rim-front spot on his side, if the cutting lane is clear and the handler is not already there.
 // The lane is re-read every frame: a Red stepping into it ends the cut (back to spacing). One cutter at a time, a cool-down per player.
+// Speed + IQ, AI only: a cut starts once the handler has held the ball iqCutRead x iqReadCurve (a sharper cutter reads it sooner).
+// Everyone else: no wait, as shipped.
+const iqCutWait=i=>iqAI(i)?CFG.iqCutRead*iqRead(i):0;
 function planCutSpot(i){const p=g.p[i],a=g.p[g.carry],side=Math.abs(p.x-h.x)<8?(a.x<h.x?1:-1):Math.sign(p.x-h.x);return {x:h.x+side*CFG.planCutDx,y:h.y+CFG.planCutDy};}
 function planCutLaneOpen(from,to,T=0){const D=planDefIdx(T);for(let j=D;j<D+3;j++){const o=g.p[j];if(o.off)continue;if(segDist(o,from,to,0)<CFG.planCutLane&&((o.x-from.x)*(to.x-from.x)+(o.y-from.y)*(to.y-from.y))>0)return false;}return true;}
 function planDefHome(i){const p=g.p[i],d=g.p[planDefOf(i)],L=dist(p,h)||1,ux=(h.x-p.x)/L,uy=(h.y-p.y)/L,rx=d.x-p.x,ry=d.y-p.y;return rx*ux+ry*uy>=CFG.planCutBeat&&Math.abs(rx*uy-ry*ux)<=CFG.planCutWide;}   // defender between his man and the rim
@@ -94,7 +97,7 @@ function planCutTick(dt,T=0,H=g,start=true){if(g.possession!==T){H.pc=null;H.pcC
     if(c.arrived?c.t-c.arrivedAt>=CFG.planCutHold:c.t>=CFG.planCutTime)end(c.i);return;}
   if(!start||H.pcGap>0||(H.pcTries||0)>=CFG.planTriesPerCatch)return;const a=g.p[g.carry];let best=null,bd=1e9;   // one shared allowance for cuts and shows
   if(T===1&&decOn()){planCutDecide(T,H,a,cool);return;}   // Red with the selector: same gates, chosen by decSelect
-  for(const i of planAtk(T)){if(i===g.carry||g.p[i].off||cool[i%3]>0||(T===0&&(g.outlet&&g.outlet.i===i||trapMate(i)))||planDefHome(i))continue;const s=planCutSpot(i);
+  for(const i of planAtk(T)){if(i===g.carry||g.p[i].off||cool[i%3]>0||(T===0&&(g.outlet&&g.outlet.i===i||trapMate(i)))||planDefHome(i)||H.pcHold<iqCutWait(i))continue;const s=planCutSpot(i);
     if(dist(a,s)<CFG.planCutCrowd||!planCutLaneOpen(g.p[i],s,T))continue;const d=dist(g.p[i],s);if(d<bd){bd=d;best={i,x:s.x,y:s.y,t:0,arrived:false,kind:'cut'};}}
   if(best){H.pc=best;H.pcTries=(H.pcTries||0)+1;if(T===0)redReactStart(best.i);return;}
   // direct cut denied: a show, only with room on the clock, a settled handler outside the paint who is not driving, and the check pass made
@@ -117,7 +120,7 @@ function planTick(dt){if(!planOn())return;if(previewScreen()||g.scr)poolTick(dt,
 // jumper range (never a rim cut). One keyed 'plan' draw only when an action actually starts; then the existing movement and end rules.
 // In normal starts only one mover has been legal at a time (shared plumbing, not a second randomized play).
 function planCutDecide(T,H,a,cool){const cuts=[];
-  for(const i of planAtk(T)){if(i===g.carry||g.p[i].off||cool[i%3]>0||planDefHome(i))continue;const s=planCutSpot(i);if(dist(a,s)<CFG.planCutCrowd||!planCutLaneOpen(g.p[i],s,T))continue;
+  for(const i of planAtk(T)){if(i===g.carry||g.p[i].off||cool[i%3]>0||planDefHome(i)||H.pcHold<iqCutWait(i))continue;const s=planCutSpot(i);if(dist(a,s)<CFG.planCutCrowd||!planCutLaneOpen(g.p[i],s,T))continue;
     const r=decSpot(T,i,s);cuts.push({key:'cut'+i,i,x:s.x,y:s.y,kind:'cut',v:r.v-CFG.decCutCost,pull:null});}   // rim cut: no rating stands in for finishing
   let cands=cuts,ev='cut';
   if(!cands.length){const L=dist(a,h)||1,v=H.v||{x:0,y:0},toward=(v.x*(h.x-a.x)+v.y*(h.y-a.y))/L;

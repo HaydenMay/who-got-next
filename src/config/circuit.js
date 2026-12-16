@@ -17,7 +17,7 @@ WGN.circuit={
     rules:(n,score)=>'Win '+n+' straight half-court games, first to '+score+(CFG.winBy>1?', win by '+CFG.winBy:'')+'. One loss ends the run. After wins 1 and '+(n-1)+' you may recruit one player from the team you just beat.',
     scout:'Waiting at the end', start:'Start Circuit', back:'Back',
     won:(s0,s1,opp,w,n)=>'You beat '+opp+' '+s0+'–'+s1+' · '+w+' of '+n+' won',
-    compareTitle:'Choose a recruit', recruits:'Recruits', team:'Your team', teamCompare:'Your team · change if replaced',
+    compareTitle:'Choose a recruit', recruits:'Recruits', team:'Your team',
     recruit:'Recruit', nobody:'Recruit Nobody',
     keepTitle:'Keep your current team?', keepWarning:"You will keep your current team and won't get another chance to recruit these players.",
     keepYes:'Yes, keep my team', keepNo:'No, go back',
@@ -44,7 +44,21 @@ WGN.circuit={
     continueRun:zone=>'Continue '+zone,
     map:'Circuit map', abandonRun:'Abandon this run',
     stat:{three:'Shooting',defense:'Defense',rebounding:'Rebounding'},
+    // Six-rating draft players (schema 3), in this fixed order: short label on the card, full label for screen readers.
+    stat6:{three:{short:'Jumper',full:'Jump Shooting'},finishing:{short:'Finish',full:'Finishing'},defense:{short:'Defense',full:'Defense'},
+      rebounding:{short:'Rebound',full:'Rebounding'},speed:{short:'Speed',full:'Speed'},dribbling:{short:'Dribble',full:'Dribbling'}},
+    // Speed + IQ draft players (schema 4), same fixed order and grid.
+    statIQ:{three:{short:'Jumper',full:'Jump Shooting'},finishing:{short:'Finish',full:'Finishing'},defense:{short:'Defense',full:'Defense'},
+      rebounding:{short:'Rebound',full:'Rebounding'},speed:{short:'Speed',full:'Speed'},iq:{short:'IQ',full:'IQ'}},
+    // Circuit draft preview (?procedural=1). Neutral copy: no advice, ranking or suggested pick.
+    draft:{title:(place,n,of)=>place+' · Pick '+n+' of '+of,
+      text:'Choose one player each pick. Your three picks start this run and keep their ratings. Picks save as you go.',
+      team:names=>'Your picks: '+names.join(', '),
+      choose:'Choose a player', pick:name=>'Pick '+name, start:'Start run',
+      blocked:"Your saved run wasn't replaced. Go back to the map to continue it or confirm a new run.",
+      role:{null:'All-around',shooter:'Shooter',stopper:'Stopper',stretch:'Rebounder'},slasher:'Slasher'},
     park:{
+      lead:(player,crew)=>'Scouting lead: '+player+' runs with '+crew+'. Win for a chance to recruit.',
       rules:'Win 3 straight to open The Rec.', leave:'Leave The Park',
       next:'On deck', lockedLabel:'Finish the previous game first.', stage:(n,of)=>'THE PARK · GAME '+n+' OF '+of,
     },
@@ -65,7 +79,7 @@ WGN.circuit={
   },
   colors:{better:'#7bd88f',worse:'#ff8a7a',same:'#d6e0f0'},
   // Device-local legacy unlocks stay compatible; current runs and permanent clears use separate versioned records.
-  progress:{key:'wgn-progress',version:1,places:['rec'],underpassKey:'wgn-underpass-v1',runKey:'wgn-circuit-run-v1',clearKey:'wgn-circuit-clears-v1',saveVersion:1},
+  progress:{key:'wgn-progress',version:1,places:['rec'],underpassKey:'wgn-underpass-v1',runKey:'wgn-circuit-run-v1',clearKey:'wgn-circuit-clears-v1',saveVersion:1,draftKey:'wgn-circuit-draft-v1'},
   opponents:[
     {name:'Rec Center Regulars',scout:'One shooter and a big who can space or rebound',flyer:{mark:'park-hoop',paper:'#f0d7a2',ink:'#33221d',accent:'#8a3a25',tilt:-1.65},players:[
       {displayName:'#22 Pop',name:'Pop',jersey:22,skin:1,look:'bald',role:'stretch',ratings:{three:70,defense:50,rebounding:84}},

@@ -10,22 +10,85 @@
 - Start with what reads most clearly in play: top-speed leg motion and foot planting, then faces and the jersey/shorts silhouette. Compare before and after at the actual gameplay camera and phone size, including a sprint and dribble.
 - Keep the courts, camera and gameplay rules unchanged. Measure any dribbler-versus-defender speed imbalance separately rather than disguising it with animation.
 
+## Earlier six-stat Circuit experiment (2026-12-15, legacy Dribbling saves only)
+
+This section is preserved for compatibility. Use the Speed + IQ section for all fresh draft rules.
+
+For new opt-in draft runs, trial **300 total points per player** across Jump Shooting, Finishing, Defense, Rebounding, Speed and Dribbling. The earlier 150-point, three-stat preview below is the compatibility baseline, not the new budget. Keep existing prospect names, roles, and archetype identities. Old saved runs, unfinished drafts, and Quick Game retain their rules and exact data.
+
+- Jump Shooting rewards jumpers, not layups. Finishing rewards close shots and layups regardless of whether the player is moving; on-ball and AI shot outcomes use the relevant stat, and distance and contest still matter.
+- Speed sets pace without the ball; Dribbling is how much of that player's own pace they retain with the ball and through turns. With-ball pace cannot exceed off-ball pace. Keep starting values conservative; defenders and off-ball teammates must still move smoothly, and neither stat adds steal resistance.
+- Keep Defense and Rebounding on their existing mechanics. Ensure every rating affects play rather than only appearing on a card. Use modest tunable ranges and avoid a single dominant draft rating.
+- Draft cards keep the three options side by side. Show all six in a consistent compact 2 × 3 grid, with clear labels and no extra taps. Recruiting comparisons also show all six. Keep portrait, name and actions readable at narrow phone sizes. No suggested picks or mandatory recruitment.
+- Bosses still use authored identities and comparable total budgets. Try balanced and specialist no-recruit lineups before treating the numbers as final. Desktop controller support is a separate project.
+
+**Review candidate (2026-12-15).**
+- **Data.** Draft schema 3 (`WGN.draft`) and schema 2 (`WGN.draft.legacy`) both load.
+  - Five archetypes: balanced, shooter, stopper, rebounder and slasher. A crew's role-free slot is a slasher when that crew's plan leans on cuts.
+  - Pick 1 offers three of five regulars, Rico included.
+  - A six-rating run saves as checkpoint v4; v1, v2 and v3 saves and unfinished schema-2 drafts load as they are.
+- **Play.** A six-rating Circuit save enables ratings even on the default preset. Outside that run, the old preset rules still apply.
+  - Finishing covers every layup and any shot from `closeFinishDist` (70) or closer, blending into Jump Shooting by `closeBlendDist` (110). It sets the Blue window (`finishWinCurve`) and the space a Red finisher needs (`aiFinishOpenCurve`). Red's range stays on Jump Shooting. A clear rimward drive gathers a layup based on the player's own dribbling pace, so a slower finisher can still use that shot.
+  - Speed scales the stick and every AI movement step (`sixSpeedCurve`), multiplied with the existing on-ball defense speed and clamped by `sixPaceClamp`. Dribbling keeps a share of that pace with the ball (`sixDribbleCurve`, never above 1) and sets how much a change of direction costs (`sixTurnLoss` x `sixTurnCurve`, eased back at `sixTurnRecover`).
+- **Unchanged.** Defense and Rebounding; plan look-ahead estimates; Quick Game and every older player.
+
+## Speed + IQ Circuit draft (2026-12-16, approved; supersedes Playmaking)
+
+Every fresh Circuit draft in the Pages build now uses six ratings: Jump Shooting, Finishing, Defense, Rebounding, Speed and IQ. The planned Playmaking slot (Dribbling extended to with-ball speed and passing) is dropped: there is no pass-speed or passing rating, and ball handling is one shared slowdown on Speed. The Dribbling draft (schema 3, checkpoint v4) stays as a compatibility format: its saved runs and pending drafts load and play exactly as before. Quick Game, authored runs and every older save are unchanged.
+
+- **Budget and shape.** Exactly 300 across six, hard max 75 on any starter rating. 37 profiles: All-Around (every rating 40-65, centered on 45-55), six single specialties (peak 70-75 with a real weakness, never 75 plus five 45s) and 30 ordered primary/secondary pairs (lower peak, a distinct secondary, a trade-off). 22 display labels; a pair and its reverse share one label and the ratings show which leads. All three picks are generated (2026-12-16 adjustment): three independently generated players per pick, chosen by hand each round, nine different labels across the nine cards, distinct names and numbers across the offers and local crews, no fixed first pick, no auto-pick and no advice. Seeded offers and picks survive a reload. The curated regulars (Dre, Kenji, Marcus, Theo, Rico, Sol) are save compatibility only: a draft or v5 run saved when pick 1 offered them loads exactly as stored, and validation accepts them only as that complete, unaltered first pick; each local crew shows three different labels while keeping its authored roles, style and plan; bosses keep authored identity, role and plan. Recruiting stays an optional style choice with no stat growth; a recruit is the actual beaten player.
+- **Labels.** All-Around; Shooter, Slasher, Lockdown, Rebounder, Speedster, Brainiac; Inside-Out Scorer, 3&D, Popper, Movement Shooter, Relocation Shooter, Two-Way Slasher, Putback Finisher, Quick Slasher, Backdoor Cutter, Paint Anchor, Speedy Lockdown, Help Defender, Mobile Rebounder, Box-Out Specialist, Quick Rotator. Labels describe ratings only; no label adds a bespoke play.
+- **Shooting.** Jump Shooting governs every jumper, short pull-ups and fades included. Finishing governs layups and planted shots inside `rimFinishDist`. The player (or the AI's own decision) picks the shot; ratings never change what a press becomes.
+- **Speed.** One pace for chasing, defending, cutting, spacing and the human stick. With the ball everyone keeps the same share (`iqBallShare`), and a Red defender chasing from behind uses the stick’s base sprint pace until back in guarding range, so an equally fast defender closes ground. No Defense bonus to movement in this schema.
+- **Defense.** Contest execution only: at the same gap a 75 contests harder than a 45, but a clearly closer 45 beats a late 75.
+- **IQ.** AI only, Blue teammates and Red alike; never the player the human controls this moment (control switches carry it over). It weights existing reads: when an AI cutter starts a Cut-plan cut (`iqCutRead`), which qualifying outlet cut wins (`iqOutletWeight`; never removes one), Red relocation stickiness, Red help timing and Blue AI help range (`iqHelpCurve`; No Threes still stays home), and how early an AI player moves for a rebound (`iqBoardReact`, `iqBoardSpeed`, `iqBoardNear`). It never decides a grab.
+- **Rebounding.** Decides reachable boards after position for human and AI alike: at comparable spots a 75 wins more often than a 45; a clearly inside 45 beats an outside 75; nobody grabs through another player.
+- **Recruit comparison.** Show the actual head-and-shoulders portraits for all three recruits and all three current players, alongside archetype names and six rating deltas. Keep the actions visible at phone sizes; use text-only cards when 3D is unavailable.
+- **Rules.** A new Speed + IQ run turns its ratings on under the default possession-rules preset for that run only (the existing draft flag); the preset itself is unchanged.
+- **Saves.** Schema 4 drafts save as checkpoint v5. v1-v4 runs and pending schema-2/3 drafts load as they are; nothing is converted or rerolled. Older builds treat v5 as a future save.
+- **Still to prove in play.** Relocation Shooter (relocation reads exist only for Red), Backdoor Cutter and Quick Rotator (IQ only times existing cuts and boards), Help Defender (help timing/range only), and Box-Out Specialist (IQ positions for the board; the box-out itself is the existing body-in-lane rule). Balance numbers are first-pass tunables.
+
+## Next experiment: desktop controls (2026-12-15)
+
+**Desktop and controller playtest (planned, separate slice).** Explore making desktop a first-class way to play Who Got Next, not a replacement for touch. Two comments on Late to Class asked for controller support; use that as motivation to test this, not as evidence that desktop should become the only target. Start in the existing browser build on Windows with a standard controller: left stick to move and aim a pass, face buttons for pass and shoot, D-pad and confirm/back for Home, Circuit map, draft, and recruiting. Button choices are provisional. Check shot press/release timing, stick dead zone, disconnect without a stuck input, and one playable run without a mouse. Keyboard and phone controls should keep working. No native desktop port or separate install committed.
+
 ## Following milestone: Procedural Players & Circuits (2026-12-15)
 
-**Status:** design direction approved; not implemented. Starts after the player visual pass.
+**Status:** The all-generated draft is the default in the Pages playtest build. Boss balance without recruiting still needs hands-on playtesting.
 
-**Goal:** Give each run a different roster and a real recruiting path. Today's starter trio already has a 90 shooter, an 84 defender, and a rebounder around 80. Keep recognizable specialties, but leave room for a good recruit to make the team noticeably better.
+### Starter draft and identity
 
-### First playable version
+- Start a fresh Circuit with a quick three-pick draft. Show candidates' names, portraits, archetypes and full stats for side-by-side comparison. No recommended pick, ranking, arrows, or forced lineup composition.
+- Every pick offers generated prospects (fresh Speed + IQ drafts; see that section). Familiar named first-pick regulars remain only in saves made before that change and in the older draft schemas. Trial three choices per pick. Any retained scouting preference may shape the pool but must never recommend what to pick. Do not reroll on refresh or on going back.
+- Each starter spends exactly the same per-player attribute budget. Use the current 300-point six-rating budget and 75 starter cap in the Speed + IQ section. Keep real tradeoffs between different archetypes.
+- Names, appearance and ratings identify a person and stay attached through selection, recruitment and resume. Generate distinct readable names within a run; retain handcrafted boss identities.
 
-1. **Pick a scouting focus before starting.** Start with Shooting, Defense, or Rebounding. The choice biases one of three generated starters toward that specialty. The player doesn't individually draft the trio or reroll it for free. Starter caps and tradeoffs still apply: a good starter shooter should have a weakness and shouldn't enter with an elite rating. Exact rating bands are playtest tunables, not settled numbers.
-2. **Generate non-boss opponents by court and team identity.** Keep the local team's flyer and strategic identity, but generate the players who fill its roles. Use role-specific attribute weights, caps and tradeoffs so a spacing team and a paint team actually play differently. Named bosses keep their authored rosters, ratings and identities.
-3. **Use scouting to choose who to challenge.** The board highlights a local matchup with a likely recruit who fits the run's focus. That lead points to an actual player on that opponent, not a separate reward roll. The player still earns the existing recruit opportunity by winning and can take a different player or keep the current team. This is how team strength grows during the run.
-4. **Save the draw as part of the run.** Persist the scouting focus, generated starter and opponent rosters, and pending recruit alongside the Circuit checkpoint. Continue and re-entering through the map must restore the same players, ratings, appearance and offers. Reloading must not reshuffle the draw. Older active saves keep their existing rosters and progress.
+### Progression and recruiting
 
-**Keep unchanged:** Current Circuit lengths and qualification rules, loss/restart rules, permanent court clears, Quick Game, and named bosses. No currency, XP, or mid-run focus changes in the first version. A longer mode (for example, ten games) is a separate future design.
+- Generate non-boss opponents around each court and crew's existing style. Increase challenge through lineup composition, team plan and matchup, not automatic increments every round. The drafted players keep their ratings throughout the run.
+- In the first balance pass, use the same total budget for recruits and bosses. A recruit is a sidegrade with a different spread, not a guaranteed upgrade. Keep the existing choice to take someone actually beaten or to keep your team. There must be no hidden scouting lead requirement or mandatory recruit.
+- Bosses are authored, with all three roles working together and a counter the player can exploit. Keep names, appearances, court identities and style. Do not generate the boss roster or inflate ratings just because it is a boss.
+- Use balanced and specialized draft lineups to playtest bosses without recruiting. Both should be able to win in different ways. Same point totals alone do not prove equal value; watch for shooting crowding out defense or rebounding. Treat the 300-point budget and the ratings curves as trial values until balanced.
 
-**Playtest bar:** Each focus produces a recognizable but modest starter advantage. A win can earn a recruit who fills a real roster gap. Local opponents vary between fresh runs without losing their court identity. Saving and returning preserves the exact draw and a pending offer.
+### Save and rollout
+
+- Persist seeded offers, drafted picks, opponent rosters, named appearance and stats, and pending recruit state. Reload or re-enter from the map without reshuffling. Older saves retain exact players and progress.
+- Preserve current circuit length, qualification rules, permanent clears, loss/restart behavior, Quick Game, and controls. No XP, currencies, automatic player growth, or new ten-game mode.
+
+### Earlier three-rating review candidate (2026-12-15, legacy saves only)
+
+- **Draft.** Fresh runs at all three courts open a three-pick draft (`src/config/draft.js`). Pick 1 shows three of four familiar regulars (Dre, Kenji, Marcus, Theo). Picks 2 and 3 show seeded generated players.
+  - Each pick shows three different archetypes (balanced, shooter, stopper, rebounder). Every archetype appears in at least two picks, so doubling up on a specialist is possible.
+  - Candidate order is shuffled, and nothing is marked, ranked or recommended.
+- **Budget.** `WGN.draft.budget = 150` is the only trial value. Every candidate, generated local and preview boss totals it exactly. Spreads are relative templates (balanced 60/45/45, shooter 70/25/55, and so on) with a small seeded jitter. There is no per-stat ceiling beyond 0–100.
+- **Crews and bosses.**
+  - Locals are generated from each authored slot's role, so each crew keeps its name, flyer, plan and scouting line. Recruits are those actual beaten players.
+  - Bosses keep their authored names, looks, numbers, roles and plans, with tuned 150 spreads written as data (`WGN.draft.bosses`). Those spreads apply only to new draft runs.
+- **Saves.**
+  - A pending draft is saved per court under `wgn-circuit-draft-v1`, apart from the run checkpoint. Reloading, going back or leaving never rerolls it.
+  - A confirmed replacement changes the saved run only at the final pick. A started run is checkpoint v3 (`run.draft`).
+  - v1 authored and v2 Park-preview saves load and play without conversion. Older builds treat v3 as a future save and won't overwrite it.
+- **Not yet proven:** a no-recruit trio beating either boss. Equal totals don't prove equal value, so the balanced versus specialized trio check against The Board Room and Deadbolt still needs a human playtest. The 150 spreads, jitter and boss spreads are first guesses.
 
 ## Shipped in the original slice
 

@@ -366,6 +366,28 @@ players:{
   relocateStick:   n(18,  'px',0,100,     'Shooter role: only move to a new spot if it is at least this much more open.'),
   relocateSpeed:   n(70,  'px/s',10,300,  'Shooter role: relocation speed.'),
   popPad:          n(26,  'px',0,80,      'Stretch-big role: his spot sits this far beyond the arc, at the slot on his side (draws his defender out).'),
+  // Six-rating draft players only (ratings with finishing, speed and dribbling; src/config/draft.js schema 3), with playerRatings on.
+  // Everyone else (Quick Game, authored and older saved players) never reads these: their shots and movement are unchanged.
+  closeFinishDist: n(70,  'px',0,169,     'Six-rating: every layup, and any shot (planted, pull-up or fade) from this close to the rim, is a finish: Finishing sets its window / AI make reach.'),
+  closeBlendDist:  n(110, 'px',1,400,     'Six-rating: from closeFinishDist out to this the shot blends from Finishing to Jump Shooting; from here out it is a jumper (Jump Shooting only).'),
+  finishWinCurve:  x([[20,.6],[50,.8],[90,1]],'[finishing rating, x window]',pairList(2),'Six-rating: Blue green-window size on a finish by finishing rating (jumpers keep shootWinCurve on three).'),
+  aiFinishOpenCurve:x([[20,1.2],[50,1],[90,.8]],'[finishing rating, x contestDist]',pairList(2),'Six-rating: space a Red finisher needs at the rim (contestDist x this, against each Blue\'s reach); jumpers keep aiOpenCurve on three.'),
+  sixSpeedCurve:   x([[20,.9],[50,1],[90,1.1]],'[speed rating, x pace]',pairList(2),'Six-rating: the player\'s own pace without the ball (control stick, cuts, spacing, defense, recovery).'),
+  sixDribbleCurve: x([[20,.78],[50,.9],[90,1]],'[dribbling rating, x own pace]',pairList(2),'Six-rating: share of his own off-ball pace kept with the ball. Never above 1: nobody is faster with the ball.'),
+  sixPaceClamp:    x([.85,1.3],'[min, max] x',v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)&&v[0]>0&&v[0]<=1&&v[1]>=1&&v[1]<=2?'':'must be [min <= 1, max >= 1] within (0, 2]','Six-rating: speed x any existing pace factor (on-ball defense speed) is kept inside this, so factors never compound into a runaway.'),
+  sixTurnLoss:     n(.35, 'frac',0,.9,     'Six-rating, with the ball: a full reversal costs up to this share of pace (scaled by sixTurnCurve), recovered smoothly.'),
+  sixTurnCurve:    x([[20,1],[50,.6],[90,.2]],'[dribbling rating, x turn loss]',pairList(2),'Six-rating: how much of sixTurnLoss a handler pays on a change of direction (good handlers keep their pace through turns).'),
+  sixTurnRecover:  n(5,   '1/s',.5,60,    'Six-rating: pace lost to a turn comes back at this rate.'),
+  // Speed + IQ draft players only (ratings with finishing, speed and iq; draft.js schema 4). Nobody else reads these.
+  rimFinishDist:   n(55,  'px',0,169,     'Speed + IQ: a planted shot this close to the rim (and every layup) is a rim finish (Finishing); anything else, short pull-ups included, is a jumper (Jump Shooting). Red: a shot from this close is a finish.'),
+  iqBallShare:     n(.9,  'frac',.5,1,    'Speed + IQ: share of his own Speed pace everyone keeps with the ball (one shared dribble slowdown: an equally fast defender closes ground).'),
+  iqReadCurve:     x([[20,1.6],[50,1],[75,.6]],'[iq rating, x reaction time]',pairList(2),'Speed + IQ, AI only: how long an AI read takes him (cut start, Red help, relocation stickiness, rebound jump). Never the human-controlled player.'),
+  iqCutRead:       n(.3,  's',0,3,        'Speed + IQ, AI only: a cut starts once the handler has held the ball this long x iqReadCurve (legacy players: no wait, as shipped).'),
+  iqOutletWeight:  n(.25, 's',0,2,        'Speed + IQ, AI only: outlet-cut ranking credit in window seconds per IQ point above 50 / 50. Only ranks qualifying cuts: never removes one.'),
+  iqHelpCurve:     x([[20,.8],[50,1],[75,1.15]],'[iq rating, x helpRange]',pairList(2),'Speed + IQ, AI only: how far from the rim a Blue AI defender reads a beaten drive and helps. No Threes still stays home.'),
+  iqBoardReact:    n(.35, 's',0,3,        'Speed + IQ, AI only: after a release he moves for the board this long x iqReadCurve later (positioning; the grab is still decided by rebounding position + Rebounding).'),
+  iqBoardSpeed:    n(110, 'px/s',0,400,   'Speed + IQ, AI only: his move for the board while the shot is up (x his Speed pace).'),
+  iqBoardNear:     n(22,  'px',0,120,     'Speed + IQ, AI only: he stops this far short of where the miss will come off, on his side of it.'),
 },
 // ---------------------------------------------------------------- app (not gameplay)
 app:{
@@ -390,6 +412,9 @@ WGN.tuningRules=[
   ['cutAlongMin must be < cutAlongMax', c=>c.cutAlongMin<c.cutAlongMax],
   ['laneFlipAt must be < laneFlipEvery', c=>c.laneFlipAt<c.laneFlipEvery],
   ['attackTime must be < aiShotTime', c=>c.attackTime<c.aiShotTime],
+  ['need closeFinishDist < closeBlendDist', c=>c.closeFinishDist<c.closeBlendDist],
+  ['iqReadCurve values must be > 0', c=>c.iqReadCurve.every(p=>p[1]>0)],
+  ['sixDribbleCurve values must be in (0, 1]: with-ball pace never exceeds off-ball pace', c=>c.sixDribbleCurve.every(p=>p[1]>0&&p[1]<=1)],
   ['winScore, winBy, laneFlipEvery, laneFlipAt must be whole numbers', c=>Number.isInteger(c.laneFlipEvery)&&Number.isInteger(c.laneFlipAt)&&Number.isInteger(c.winScore)&&Number.isInteger(c.winBy)],
 ];
 })();

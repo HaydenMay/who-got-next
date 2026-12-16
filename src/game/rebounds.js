@@ -20,6 +20,13 @@ function rebPick(ranked){const lead=ranked[0],rl=rebRating(lead.i),log={lead:lea
     const p=Math.min(CFG.rebUpsetMax,edge*CFG.rebUpsetPerPoint)*(1-gap/CFG.rebContestWindow),roll=rebRandom();log.tries.push({i:o.i,gap:+gap.toFixed(2),edge,p:+p.toFixed(3),roll:+roll.toFixed(3)});
     if(roll<p){log.winner=o.i;break;}}
   rebLog=log;return log.winner;}
+// Speed + IQ, AI only: while a shot is up, each AI Speed + IQ player moves for the board after a reaction that IQ sets (iqBoardReact x
+// iqReadCurve), at his Speed pace, to a spot iqBoardNear short of where a miss comes off the rim, on his side of it. Everyone else holds,
+// as shipped (the human-controlled Blue moves by the stick). This is positioning only: rebPick still decides the grab from position, box-outs
+// and Rebounding.
+function iqBoardTick(f,dt){if(f.kind!=='shot')return;let L=null;
+  for(let i=0;i<6;i++){const p=g.p[i];if(p.off||!iqAI(i)||f.elapsed<CFG.iqBoardReact*iqRead(i))continue;L=L||rebLanding(f);
+    const d=dist(p,L);if(d<=CFG.iqBoardNear)continue;stepTo(p,L.x+(p.x-L.x)*CFG.iqBoardNear/d,L.y+(p.y-L.y)*CFG.iqBoardNear/d,sixPaced(i,CFG.iqBoardSpeed)*dt);}}
 // Rimless miss (airball now; a future block uses the same path): a loose ball, not a rebound. Nearest player to where it came down gets it
 // (ties: defense, then index); no rebound rating, no box-out. Recovered by the other team = live turnover: no clear (CFG.rimClearOnly).
 // Recovered by the shooting team: they keep it and the shot clock keeps running (nothing hit the rim).

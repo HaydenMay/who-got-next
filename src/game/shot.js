@@ -7,7 +7,7 @@ function contestOf(p){const L=dist(p,h)||1,ux=(h.x-p.x)/L,uy=(h.y-p.y)/L;let bes
 function pressureBy(p,o){if(!o||o.off||o.team===p.team)return 0;const L=dist(p,h)||1,ux=(h.x-p.x)/L,uy=(h.y-p.y)/L,rx=o.x-p.x,ry=o.y-p.y,d=Math.hypot(rx,ry)||1e-6,prox=clamp((CFG.contestRange-d)/(CFG.contestRange-CFG.contestFullDist),0,1),cs=(rx*ux+ry*uy)/d;const v=prox*(cs>=0?CFG.contestSide+(1-CFG.contestSide)*cs**1.5:CFG.contestSide*(1+cs));return prOn()?Math.min(1,v*defPressure(g.p.indexOf(o))):v;}
 function windowFor(p,cls){let nearest=Math.min(...g.p.filter(o=>o.team!==p.team&&!o.off).map(o=>dist(o,p))),range=dist(p,h);const pressure=contestOf(p),far=range>CFG.shotMaxRange,cutoff=!far&&g.possession===0&&g.pickedUp&&p===g.p[g.carry]&&pressureBy(p,g.p[g.carry+3])>=CFG.cutContestPressure;
   const moving=cls==='pull'||cls==='fade',tier=far?'heave':cutoff?'cutoff':pressure>=CFG.contestedPressure?'contested':'open',trim=cls==='layup'?1:1-CFG.openJumperTrim*Math.max(0,1-pressure/CFG.openTrimFade);const floor=cls==='planted'&&!far&&!cutoff?CFG.shotWinMin+(CFG.deepContestFloor-CFG.shotWinMin)*clamp((pressure-CFG.deepContestKnee)/(1-CFG.deepContestKnee),0,1):CFG.shotWinMin;   // deep contest (planted jumpers)
-  return {center:CFG.shotCenter,moving,width:Math.max(floor,trim*shotBand(range)*shootScale(g.p.indexOf(p))*(1-(prOn()?CFG.contestShrinkRated:CFG.contestShrink)*pressure)*(moving?(1-CFG.movingJumperPenalty)*(1-CFG.moveContestStack*pressure):1)*(cutoff?CFG.cutoffMult:1)),nearest,range,pressure,far,cutoff,tier,label:TEXT.tier[tier],band:TEXT.band[range<=CFG.shotNearDist?'close':range<arc?'mid':'deep']};}
+  return {center:CFG.shotCenter,moving,width:Math.max(floor,trim*shotBand(range)*shotScale(g.p.indexOf(p),cls,range)*(1-(prOn()?CFG.contestShrinkRated:CFG.contestShrink)*pressure)*(moving?(1-CFG.movingJumperPenalty)*(1-CFG.moveContestStack*pressure):1)*(cutoff?CFG.cutoffMult:1)),nearest,range,pressure,far,cutoff,tier,label:TEXT.tier[tier],band:TEXT.band[range<=CFG.shotNearDist?'close':range<arc?'mid':'deep']};}
 const qText=q=>q.cutoff||q.far?q.label:q.label+TEXT.sep+q.band;
 const qCol=q=>q.far||q.cutoff?COLORS.cues.qCut:q.tier==='contested'?COLORS.cues.qCont:COLORS.cues.qOpen;
 // Shot timing on the SIM clock with sub-frame precision: hold = sim time accumulated since the press, minus the part of the first step before the press,
@@ -16,9 +16,11 @@ const evTS=ts=>typeof ts==='number'&&simTS.t!=null&&Math.abs(ts-simTS.t)<CFG.tim
 const subFrame=ts=>{const v=evTS(ts);return v==null?0:clamp((v-simTS.t)/1000*simTS.scale,0,CFG.maxStep);};
 function holdTime(s,ts){return Math.max(0,s.time-(s.pressOff||0)+subFrame(ts));}
 function beginShot(ts){if(sb.disabled||g.shot)return;const a=g.p[g.carry],v=g.cv||{x:0,y:0},sp=Math.hypot(v.x,v.y),dx=h.x-a.x,dy=h.y-a.y,d=Math.hypot(dx,dy)||1,dot=sp?(v.x*dx+v.y*dy)/(sp*d):0;
-  const moving=!g.pickedUp&&sp>=CFG.gatherMinSpeed,cls=!moving?'planted':dot>=CFG.forwardDot?(d<=CFG.layupRange&&sp>=CFG.layupMinSpeed?'layup':'pull'):'fade';
+  // A slower ball handler can still gather a layup from the same fraction of his own running pace.
+  const ratedDrive=(sixOn(g.carry)||iqOn(g.carry))&&d<=CFG.layupRange&&dot>=CFG.forwardDot,pace=ratedDrive?sixPaced(g.carry,1,1,true):1;
+  const moving=!g.pickedUp&&sp>=CFG.gatherMinSpeed*pace,cls=!moving?'planted':dot>=CFG.forwardDot?(d<=CFG.layupRange&&sp>=CFG.layupMinSpeed*pace?'layup':'pull'):'fade';
   g.shot={time:0,cls,mv:moving?{x:v.x*CFG.gatherCarry,y:v.y*CFG.gatherCarry}:null,drift:0,pressOff:subFrame(ts),press:{x:a.x,y:a.y,sp:+sp.toFixed(1),dot:+dot.toFixed(2),d:+d.toFixed(1),picked:!!g.pickedUp}};g.target=null;g.boost=null;}
-function recovCap(){const r=g.recov,L=CFG.landTime,v1=Math.max(r.v,CFG.landCap);if(r.t<L)return r.v+(v1-r.v)*(r.t/L);const k=clamp((r.t-L)/CFG.recoverTime,0,1);return v1+(CFG.stickMaxSpeed-v1)*k*k*(3-2*k);}
+function recovCap(top=CFG.stickMaxSpeed){const r=g.recov,L=CFG.landTime,v1=Math.max(r.v,CFG.landCap);if(r.t<L)return r.v+(v1-r.v)*(r.t/L);const k=clamp((r.t-L)/CFG.recoverTime,0,1);return v1+(top-v1)*k*k*(3-2*k);}   // top: a six-rating shooter recovers to his own pace
 const clsText=c=>TEXT.cls[c]||'';
 // Miss classification (CFG.airballs). Make/miss is decided first and is never changed here. A rimless miss comes down airballShort
 // before the rim on the shooter's line and is recovered as a loose ball (game/rebounds.js looseBall). A future block sets f.miss='block'.

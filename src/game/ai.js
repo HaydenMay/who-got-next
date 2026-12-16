@@ -75,7 +75,7 @@ const decDef=T=>[0,1,2].map(k=>(1-T)*3+k),decAtk=T=>[0,1,2].map(k=>T*3+k);
 function decLane(T,a,p){return Math.min(...decDef(T).filter(j=>!g.p[j].off).map(j=>segDist(g.p[j],a,p,CFG.laneSkip)));}
 function decOpp(T,i){const p=g.p[i],r=aiShotRead(i),room=Math.min(CFG.redRoomCap,...decDef(T).filter(j=>!g.p[j].off).map(j=>dist(g.p[j],p)));return {room,clean:r.open&&r.inRange,inRange:r.inRange,v:room+(r.open&&r.inRange?CFG.redOpenBonus:0)};}
 // The same read at a spot he is moving to (aiShotRead's own curves, for player i standing at s)
-function decSpot(T,i,s){const rs=prOn()?curveAt(CFG.aiRangeCurve,PR(i,'three')):1,os=prOn()?curveAt(CFG.aiOpenCurve,PR(i,'three')):1,reach=CFG.contestDist*os;let room=CFG.redRoomCap,open=true;
+function decSpot(T,i,s){const {rs,os}=aiShotScales(i,dist(s,h)),reach=CFG.contestDist*os;let room=CFG.redRoomCap,open=true;
   for(const j of decDef(T)){const o=g.p[j];if(o.off)continue;const d=dist(o,s);room=Math.min(room,d);if(d<=reach*defPressure(j))open=false;}const clean=open&&dist(s,h)<CFG.aiMakeRange*rs;return {room,clean,v:room+(clean?CFG.redOpenBonus:0)};}
 function decDriveRoom(T,a,to){const L=dist(a,to)||1,ux=(to.x-a.x)/L,uy=(to.y-a.y)/L;let m=CFG.redRoomCap;for(const j of decDef(T)){const p=g.p[j];if(p.off||(p.x-a.x)*ux+(p.y-a.y)*uy<0)continue;m=Math.min(m,segDist(p,a,to));}return m;}
 // Ball options. o: {canPass, from, kick (index allowed by its corner rule), outlet (index allowed by the shipped bestOutlet rule), driveTo, beat, allowReset, shotAlways}
@@ -120,13 +120,13 @@ function redDecidePlay(dt,a,l,wi,beat){const R=g.rr||(g.rr={swings:0,resets:0,fr
     if(!R.ev.cut){R.ev.cut=true;if(redDecideAct('cutoff',{outlet:o===null?undefined:o,wi})){g.pickedUp=false;return;}}   // the read: safe passes, the open outlet, a clean shot
     if(o!==null){g.pickedUp=false;if(o===wi)g.kicked=true;redPass(o,TEXT.msg.redOutlet,false);return;}   // shipped bounded wait: an outlet that opens is kicked,
     if(clean||g.cutT>=CFG.cutReact+CFG.redCutHold){g.pickedUp=false;startWindup(false,clean?TEXT.msg.redOpenLook:TEXT.msg.redForced);}return;}   // a clean look is taken, else the legal shot after redCutHold
-  if(R.reset){R.reset.t+=dt;stepTo(a,R.reset.x,R.reset.y,CFG.redDriveSpeed*dt);if(redDecideClean(clean,{}))return;
+  if(R.reset){R.reset.t+=dt;stepBall(a,g.carry,R.reset.x,R.reset.y,CFG.redDriveSpeed,dt);if(redDecideClean(clean,{}))return;
     if(dist(a,R.reset)<2||R.reset.t>=CFG.redResetTime){R.reset=null;R.stall=0;R.lastD=null;g.think=0;R.cleanSeen=false;R.side=redRedriveSide(a,beat,R.side||l);if(!low)redDecideAct('reset',{driveTo:redDriveTo(R.side,beat),beat});}return;}
   if(R.hold){if(redDecideClean(clean,{}))return;R.hold+=dt;const c=g.rp&&g.rp.pc;if(c&&c.ask&&!c.arrived&&R.hold<CFG.redAngleWait&&!low)return;R.hold=0;
     if(low){const s=redSwing(false,true);if(s!==null)redPass(s,TEXT.msg.redSwing);else startWindup(false,TEXT.msg.redLateClock);return;}redDecideAct('hold',{shotAlways:true});return;}
   const side=R.side||l,tgt=redDriveTo(side,beat);
   if(cutCheck(a,tgt,dt)){const c=g.p[g.control];g.pickedUp=true;g.cutT=0;R.ev.cut=false;g.cutHold=0;g.drill.cuts++;g.goFlash=0;g.cutFx={x:(a.x+c.x)/2,y:Math.min(a.y,c.y)-LAYOUT.cutFx.rise,t:CFG.cutFx};g.msg=TEXT.msg.redCutOff;renderHud();return;}
-  stepTo(a,tgt.x,tgt.y,CFG.redDriveSpeed*dt);const d=dist(a,tgt);if(R.lastD!==null&&(R.lastD-d)<CFG.redStallSpeed*dt||d<4)R.stall+=dt;else R.stall=0;R.lastD=d;
+  stepBall(a,g.carry,tgt.x,tgt.y,CFG.redDriveSpeed,dt);const d=dist(a,tgt);if(R.lastD!==null&&(R.lastD-d)<CFG.redStallSpeed*dt||d<4)R.stall+=dt;else R.stall=0;R.lastD=d;
   if(beat&&dist(a,h)<CFG.finishRange&&!R.ev.finish){   // the drive's own finish
     if(clean||low||!redCanPass()){startWindup(false,TEXT.msg.redBeat);return;}
     // the contested putback: past the bound it is withheld while the reset is still available; with the reset used it is the legal
@@ -152,13 +152,13 @@ function redOffense(dt,a,l,wi,beat){if(decOn())return redDecidePlay(dt,a,l,wi,be
     if(o!==null){if(o===wi)g.kicked=true;g.pickedUp=false;redPass(o,TEXT.msg.redOutlet,false);return;}   // human left his man: the kick stays
     const s=low?null:redSwing(true,false);if(s!==null){g.pickedUp=false;redPass(s,TEXT.msg.redSwing);return;}
     if(clean||low||g.cutT>=CFG.cutReact+CFG.redCutHold){g.pickedUp=false;startWindup(false,clean?TEXT.msg.redOpenLook:low?TEXT.msg.redLateClock:TEXT.msg.redForced);}return;}
-  if(R.reset){R.reset.t+=dt;stepTo(a,R.reset.x,R.reset.y,CFG.redDriveSpeed*dt);if(clean&&g.think>=CFG.redMinLook){R.reset=null;startWindup(false,TEXT.msg.redOpenLook);return;}
+  if(R.reset){R.reset.t+=dt;stepBall(a,g.carry,R.reset.x,R.reset.y,CFG.redDriveSpeed,dt);if(clean&&g.think>=CFG.redMinLook){R.reset=null;startWindup(false,TEXT.msg.redOpenLook);return;}
     if(dist(a,R.reset)<2||R.reset.t>=CFG.redResetTime){R.reset=null;R.stall=0;R.lastD=null;g.think=0;
       if(rp&&!low){R.looked=true;const c=g.rp&&g.rp.pc;if(!(c&&c.ask&&!c.arrived)&&redPlanRead(null)==='pass')return;R.side=redRedriveSide(a,beat,R.side||l);}}return;}   // plan: read from the perimeter, then pick the drive
   if(rp&&R.hold){if(clean&&g.think>=CFG.redMinLook){R.hold=0;startWindup(false,TEXT.msg.redOpenLook);return;}R.hold+=dt;const c=g.rp&&g.rp.pc;if(c&&c.ask&&!c.arrived&&R.hold<CFG.redAngleWait&&!low)return;R.hold=0;if(!low&&redPlanRead(null)==='pass')return;}   // holding for the asked angle, then read once
   const side=rp&&R.side?R.side:l,tgt=redDriveTo(side,beat);
   if(cutCheck(a,tgt,dt)){const c=g.p[g.control];g.pickedUp=true;g.cutT=0;g.cutHold=0;g.drill.cuts++;g.goFlash=0;g.cutFx={x:(a.x+c.x)/2,y:Math.min(a.y,c.y)-LAYOUT.cutFx.rise,t:CFG.cutFx};g.msg=TEXT.msg.redCutOff;renderHud();return;}
-  stepTo(a,tgt.x,tgt.y,CFG.redDriveSpeed*dt);const d=dist(a,tgt);if(R.lastD!==null&&(R.lastD-d)<CFG.redStallSpeed*dt||d<4)R.stall+=dt;else R.stall=0;R.lastD=d;
+  stepBall(a,g.carry,tgt.x,tgt.y,CFG.redDriveSpeed,dt);const d=dist(a,tgt);if(R.lastD!==null&&(R.lastD-d)<CFG.redStallSpeed*dt||d<4)R.stall+=dt;else R.stall=0;R.lastD=d;
   const cr=cornerRead();if(redCanPass()&&g.think>=CFG.attackTime&&dist(a,h)<CFG.attackRange&&cr.open){g.kicked=true;redPass(wi,TEXT.msg.redKick,false);return;}
   if(beat&&dist(a,h)<CFG.finishRange){startWindup(false,TEXT.msg.redBeat);return;}
   if(g.think<CFG.redMinLook)return;
@@ -187,8 +187,8 @@ function redHelpTick(dt){const a=g.p[g.carry],H=g.rh||(g.rh={helper:-1,arm:0,los
   const time=shooting?Math.max(0,CFG.shotAutoFire-g.shot.time):driving?Math.max(0,L-gap)/toward:CFG.redHelpHold;
   const spotFor=p=>{const t=driving?clamp((p.x-a.x)*ux+(p.y-a.y)*uy,gap,Math.max(gap,L-6)):gap;return {x:a.x+ux*t,y:a.y+uy*t};};
   if(H.helper>=0){if(threat)H.lost=0;else H.lost+=dt;if(H.lost>=CFG.redHelpLose){H.helper=-1;H.cool=CFG.redHelpCool;return;}const q=spotFor(g.p[H.helper]);H.tx=q.x;H.ty=q.y;return;}
-  if(H.cool>0||g.pickedUp||!threat){H.arm=0;return;}H.arm+=dt;if(H.arm<CFG.redHelpReact)return;
-  let best=-1,be=1e9;for(const j of [3,4,5]){if(j===g.carry+3||g.p[j].off||(CFG.gamePlans&&planStay(g.p[j-3])))continue;const p=g.p[j],e=Math.max(0,dist(p,spotFor(p))-CFG.redHelpNear)/CFG.denySpeed;   // close enough to contest = redHelpNear
+  if(H.cool>0||g.pickedUp||!threat){H.arm=0;return;}H.arm+=dt;if(H.arm<CFG.redHelpReact*Math.min(iqRead(3),iqRead(4),iqRead(5)))return;   // IQ: each defender's own read time
+  let best=-1,be=1e9,later=false;for(const j of [3,4,5]){if(j===g.carry+3||g.p[j].off||(CFG.gamePlans&&planStay(g.p[j-3])))continue;if(H.arm<CFG.redHelpReact*iqRead(j)){later=true;continue;}const p=g.p[j],e=Math.max(0,dist(p,spotFor(p))-CFG.redHelpNear)/sixPaced(j,CFG.denySpeed);   // close enough to contest = redHelpNear
     if(e<=time+CFG.redHelpSlack&&e<be){be=e;best=j;}}
-  if(best<0){H.arm=0;return;}H.helper=best;H.lost=0;H.arm=0;const q=spotFor(g.p[best]);H.tx=q.x;H.ty=q.y;
+  if(best<0){if(!later)H.arm=0;return;}H.helper=best;H.lost=0;H.arm=0;const q=spotFor(g.p[best]);H.tx=q.x;H.ty=q.y;
 }

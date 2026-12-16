@@ -67,10 +67,14 @@ function beginZone(zone,trigger){
   const saved=CIRCUIT.savedRun();
   if(saved.available&&saved.where===zone){continueCircuit();return;}
   if(saved.available){askRunConfirm('replace',zone,()=>{
-    if(!CIRCUIT.start(zone,{replaceSaved:true,expectedId:saved.id,expectedRevision:saved.revision})){syncHome();return;}
+    const replace={replaceSaved:true,expectedId:saved.id,expectedRevision:saved.revision};
+    // Draft preview: the saved run is replaced only by the final pick.
+    if(proceduralOn()){mapScreen.classList.add('hide');showDraft(zone,replace);return;}
+    if(!CIRCUIT.start(zone,replace)){syncHome();return;}
     mapScreen.classList.add('hide');if(zone==='park')parkNext();else showScout(zone);
   },trigger);return;}
-  mapScreen.classList.add('hide');if(zone==='park')parkNext();else showScout(zone);
+  mapScreen.classList.add('hide');if(proceduralOn()&&showDraft(zone))return;
+  if(zone==='park')parkNext();else showScout(zone);
 }
 function continueCircuit(){
   if(!CIRCUIT.run.active&&!CIRCUIT.resume()){syncHome();return;}

@@ -1,7 +1,7 @@
 // Zero-dependency build: inlines index.html's stylesheet and scripts into ONE standalone HTML file (for phones / sharing).
 //   node tools/build.mjs                      -> dist/who-got-next.html (active preset, see src/config/presets.js)
 //   node tools/build.mjs --preset tight-deep  -> dist/who-got-next-tight-deep.html (that preset baked in)
-//   node tools/build.mjs --preset player-roles --playtest -> Pages build with stick-aim controls enabled
+//   node tools/build.mjs --preset player-roles --playtest -> Pages build with stick-aim controls and the Circuit draft enabled
 // Every preset is validated first; the build fails with the full error list if any is invalid.
 import fs from 'node:fs';import path from 'node:path';import {ROOT,loadConfig} from './config-node.mjs';
 const arg=process.argv.indexOf('--preset'),preset=arg>0?process.argv[arg+1]:null;
@@ -18,8 +18,9 @@ html=html.replace(/<link rel=stylesheet href="([^"]+)">/,(_,f)=>'<style>\n'+read
 const block=(name,prefix='')=>{html=html.replace(new RegExp(`<!-- build:${name}[\\s\\S]*?-->([\\s\\S]*?)<!-- /build:${name} -->`),(_,body)=>{
   const files=[...body.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m=>m[1]);
   return '<script>\n'+prefix+files.map(f=>`// ---- ${f} ----\n`+read(f).replace(/<\/script/gi,'<\\/script')).join('\n')+'</script>';});};
-block('game',preset?`var WGN_PRESET=${JSON.stringify(preset)};\n`:'');block('gfx');
-if(process.argv.includes('--playtest')){
+const playtest=process.argv.includes('--playtest');
+block('game',(preset?`var WGN_PRESET=${JSON.stringify(preset)};\n`:'')+(playtest?'var WGN_PROCEDURAL=true;\n':''));block('gfx');
+if(playtest){
   const passDefault='const passReviewDefault=null;';
   if(html.split(passDefault).length!==2)throw new Error('Expected one pass-mode default in the playtest build');
   html=html.replace(passDefault,"const passReviewDefault='aim';");

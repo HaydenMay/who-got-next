@@ -303,35 +303,68 @@ function makeGL(){
     ball.position.copy(ballPos);halo.visible=ball.visible;halo.position.copy(ballPos);halo.quaternion.copy(playCam.quaternion);ball.rotation.x+=dt*6;bshadow.position.set(ballPos.x,.2,ballPos.z);bshadow.scale.setScalar(Math.max(.45,1-ballPos.y/120));
     renderer.render(scene,playCam);
   }
-  // Render the same modular players into six small pregame portraits.
-  function matchupPortraits(){
-    renderPortraits(players.map((player,i)=>({actor:HYBRID?cloneHybridPlayer(T,player.root):player.root.clone(true),i,target:document.getElementById('matchupPortrait'+i)})));
-  }
-  function scoutPortraits(roster,targets){
-    renderPortraits(roster.map((ro,n)=>({actor:buildPlayer(n+3,ro,true).root,i:n+3,target:targets[n]})));
-  }
-  function renderPortraits(entries){
-    if(!entries.some(({target})=>target))return;
-    let portraitRenderer;
+  // Matchup, scouting, and recruiting share one short-lived view per appearance,
+  // one renderer, and a bounded image cache. The on-court actors are never edited.
+  let portraitKit=null,portraitOff=false;
+  const portraitCache=new Map();
+  function portraitGL(){
+    if(portraitKit||portraitOff)return portraitKit;
     try{
-      portraitRenderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
-      portraitRenderer.setPixelRatio(1);portraitRenderer.setSize(128,128);
-      const portraitScene=new T.Scene();
-      portraitScene.add(new T.HemisphereLight(C.sky,C.ground,1.05));
-      const light=new T.DirectionalLight(C.light,1.15);light.position.set(-80,120,100);portraitScene.add(light);
-      const portraitCam=new T.OrthographicCamera(-17,17,17,-17,1,400);
-      portraitCam.position.set(0,54,150);portraitCam.lookAt(0,54,0);
-      entries.forEach(({actor,i,target})=>{
-        if(!target)return;
-        actor.position.set(0,0,0);actor.rotation.set(0,0,0);
-        const original=M(i<3?C.blue:C.red),teamMaterial=M(matchupData.teams[Math.floor(i/3)].color);
-        actor.traverse(part=>{if(part.userData.matchupNumber)part.visible=false;if(part.material===original)part.material=teamMaterial;});
-        portraitScene.add(actor);portraitRenderer.render(portraitScene,portraitCam);
-        target.getContext('2d').drawImage(portraitRenderer.domElement,0,0);
-        portraitScene.remove(actor);
-      });
-    }catch(error){console.warn('Matchup portraits unavailable',error);}
-    finally{if(portraitRenderer)portraitRenderer.dispose();}
+      const r=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
+      r.setPixelRatio(1);r.setSize(128,128);
+      const scene=new T.Scene();
+      scene.add(new T.HemisphereLight(C.sky,C.ground,1.05));
+      const light=new T.DirectionalLight(C.light,1.15);light.position.set(-80,120,100);scene.add(light);
+      r.domElement.addEventListener('webglcontextlost',()=>{portraitKit=null;portraitOff=true;});
+      portraitKit={r,scene,cam:new T.OrthographicCamera(-17,17,17,-17,1,400)};
+    }catch(error){portraitOff=true;console.warn('Player portraits unavailable',error);}
+    return portraitKit;
+  }
+  function makePortrait(ro,i,color){
+    const kit=portraitGL();if(!kit)return null;
+    const {r,scene,cam:lens}=kit,{root:actor,head,spine}=buildPlayer(i,ro,true);
+    actor.rotation.y=.42;
+    const original=M(i<3?C.blue:C.red),teamMaterial=M(color);
+    actor.traverse(part=>{if(part.userData.matchupNumber)part.visible=false;if(part.material===original)part.material=teamMaterial;});
+    actor.updateMatrixWorld(true);
+    const hp=head.getWorldPosition(new T.Vector3()),scale=head.getWorldScale(new T.Vector3()).y;
+    const hairTop=new T.Box3().setFromObject(head).max.y;
+    const hi=Math.max(hairTop,hp.y+5*scale)+1.4*scale;
+    const half=Math.max((hi-(hp.y-13*scale))/2,11*scale),cy=hi-half;
+    lens.left=lens.bottom=-half;lens.right=lens.top=half;lens.position.set(hp.x,cy,150);lens.lookAt(hp.x,cy,0);lens.updateProjectionMatrix();
+    scene.add(actor);
+    try{
+      r.render(scene,lens);
+      const out=document.createElement('canvas');out.width=out.height=128;
+      out.getContext('2d').drawImage(r.domElement,0,0);
+      return out;
+    }finally{
+      scene.remove(actor);
+      // The hidden legacy parts and visible mesh assets share resources; only the
+      // v2 jersey number texture/plane/material was allocated for this actor.
+      const owned=spine.children.find(x=>x.userData.bodyV2==='number');
+      if(owned){owned.geometry.dispose();owned.material.map.dispose();owned.material.dispose();}
+    }
+  }
+  function paintPortrait(ro,i,target){
+    if(!target||!target.getContext)return;
+    try{
+      const color=matchupData.teams[Math.floor(i/3)].color;
+      const key=JSON.stringify([i,color,ro.skin,ro.hair,ro.look,ro.hasHeadband,ro.hasLeftArmband,ro.hasRightArmband]);
+      let image=portraitCache.get(key);
+      if(!image){image=makePortrait(ro,i,color);if(!image)return;portraitCache.set(key,image);
+        if(portraitCache.size>48)portraitCache.delete(portraitCache.keys().next().value);}
+      const ctx=target.getContext('2d');if(!ctx)return;
+      ctx.clearRect(0,0,target.width,target.height);ctx.drawImage(image,0,0,target.width,target.height);
+      return true;
+    }catch(error){console.warn('Player portrait unavailable',error);}
+  }
+  function matchupPortraits(){
+    ROSTER.forEach((ro,i)=>paintPortrait(ro,i,document.getElementById('matchupPortrait'+i)));
+  }
+  function scoutPortraits(roster,targets,side=1){
+    const base=side===0?0:3;
+    return roster.map((ro,n)=>paintPortrait(ro,n+base,targets[n]));
   }
   // The warm-up camera sees the same arena in the same scene. Only the
   // temporary actors and their lights live on layer 3. No second gym.

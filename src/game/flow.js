@@ -30,7 +30,7 @@ function outletPlan(opt={}){const r=g.p[g.carry],mates=[0,1,2].filter(i=>i!==g.c
     const c={x:g.p[m].x,y:g.p[m].y},q={x:gd.x,y:gd.y};let win=0;
     for(let t=0;t<CFG.outletTime+CFG.outletHold;t+=dt){stepTo(c,s.x,s.y,CFG.outletSpeed*dt);const d=dist(c,h)||1;stepTo(q,c.x+(h.x-c.x)*CFG.denyGap/d,c.y+(h.y-c.y)*CFG.denyGap/d,CFG.denySpeed*dt);
       if(segDist(q,r,c,skip)>=CFG.outletLaneMin&&(!opt.all||[3,4,5].every(j=>j===m+3||g.p[j].off||segDist(g.p[j],r,c,skip)>=CFG.outletLaneMin)))win+=dt;}
-    const v=win-CFG.outletDistCost*len/100;if(win>=(opt.minWin??CFG.outletMinWindow)&&v>bs){bs=v;best={i:m,x:s.x,y:s.y,win};}}}
+    const v=win-CFG.outletDistCost*len/100+CFG.iqOutletWeight*iqEdge(m);if(win>=(opt.minWin??CFG.outletMinWindow)&&v>bs){bs=v;best={i:m,x:s.x,y:s.y,win};}}}   // IQ ranks qualifying cuts only
   return best;}
 function startOutlet(){const o=outletPlan();g.outlet=o?{i:o.i,x:o.x,y:o.y,t:0,arrived:false}:null;}
 // Trap outlet (CFG.trapOutlet): the human-controlled Blue rebounder is cut off (picked up: pass or shoot) and no teammate has a safe lane
