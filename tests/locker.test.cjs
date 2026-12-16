@@ -203,3 +203,17 @@ test('?showcase=1: all 30 preview, nothing equips, nothing is written (not even 
   G.run("lockerSel='away_game'");assert.equal(G.run('equipSelected()'),false,'even an earned kit');assert.equal(lk(s),before,'locker storage untouched');
   const bad={[LOCK]:'{oops',[OUTBOX]:JSON.stringify({v:1,items:[{kind:'match',k:'q:0',match:{k:'q:0',s:[7,0],rec:0,crew:true}}]})},B=game(bad,'?showcase=1'),b0=lk(bad);B.run('showLocker()');
   assert.equal(lk(bad),b0,'no drain, no move-aside in showcase');});
+
+test('Locker preview always shows all three bands without changing roster or draft picks',()=>{
+  const G=game({}), flags=ro=>[ro.hasHeadband,ro.hasRightArmband,ro.hasLeftArmband];
+  const check=(expr)=>{
+    const original=J(G,expr);
+    assert.deepEqual(flags(J(G,'lockerFigure()')),[true,true,true]);
+    assert.deepEqual(J(G,expr),original);
+    assert.equal(G.run('lockerFigure()===('+expr+')'),false);
+  };
+  check('ROSTER[0]');
+  draftAtPark(G);
+  G.run('for (const k of ["hasHeadband","hasRightArmband","hasLeftArmband"]) CIRCUIT.run.team[0][k]=false');
+  check('CIRCUIT.run.team[0]');
+});

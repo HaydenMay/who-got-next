@@ -11,7 +11,11 @@ let lockerSel=null,lockerStage=null,lockerReturn=null;
 const lockerAll=()=>[WGN.locker.defaultKit,...WGN.locker.kits];
 const lockerReduced=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(_){return false;}};
 function lockerStopStage(){if(lockerStage){lockerStage.stop();lockerStage=null;}}
-function lockerFigure(){const r=CIRCUIT.run;return (r.active&&r.team&&r.team[0])||ROSTER[0];}
+function lockerFigure(){
+  const r=CIRCUIT.run,ro=(r.active&&r.team&&r.team[0])||ROSTER[0];
+  // Display the full kit without changing the player's equipped accessories.
+  return {...ro,hasHeadband:true,hasLeftArmband:true,hasRightArmband:true};
+}
 function renderLockerPreview(kit){lockerStopStage();const cv=byId('lockerPreview'),fb=byId('lockerSwatchFallback');
   lockerStage=typeof GL!=='undefined'&&GL&&GL.kitPreview?GL.kitPreview(cv,lockerFigure(),{primary:kit.primary,secondary:kit.secondary},
     {animate:!lockerReduced(),visible:()=>!!lockerScreen&&!lockerScreen.classList.contains('hide')}):null;
