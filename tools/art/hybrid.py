@@ -158,6 +158,51 @@ def collar(edge, below, mid, ridge, bottom, centre_y):
     return rows
 
 
+# Exposed lower leg, knee space (knee pivot at 0, ankle at -11). Key sections: (y, half width, shin front, calf back, lateral
+# shift). The knee rings (1.14, .32) and the in-sock ankle rings (-8, -10.9) are the earlier ones; between them the shin runs
+# nearly straight while the calf belly swells behind it (widest near -3.3) and tapers into the sock top at -6.71.
+CALF_KEYS = [(1.14,1.12,1.53,-1.07,0),(.32,1.55,2.10,-1.46,0),(-1.22,1.55,1.68,-1.64,0),(-2.5,1.80,1.69,-2.26,.06),
+             (-3.4,1.96,1.68,-2.55,.1),(-4.5,1.90,1.60,-2.48,.08),(-5.7,1.68,1.46,-2.12,.03),(-6.71,1.45,1.31,-1.84,0),
+             (-8,1.23,1.17,-1.65,0),(-10.9,1.01,.98,-1.22,0)]
+CALF_SIDES = 12
+SMOOTH_SKIN = ('thigh', 'calf')
+KNEE_SKIN = .03     # the thigh's knee ring stands this far outside the calf's
+# Sections sampled closely where the leg is bare (smooth light, no stacked bands) and sparsely inside the sock.
+CALF_Y = [1.14,.32,-.6,-1.5,-2.4,-3.3,-4.2,-5.1,-6.0,-6.71,-8,-10.9]
+
+
+def smooth(keys, ys):
+    """Monotone cubic (Fritsch-Carlson) through (x, value...) keys, sampled at xs: round profiles without overshoot."""
+    k = sorted(keys)
+    xs = [r[0] for r in k]
+    out = [[] for _ in ys]
+    for c in range(1, len(k[0])):
+        v = [r[c] for r in k]
+        d = [(v[i+1]-v[i])/(xs[i+1]-xs[i]) for i in range(len(v)-1)]
+        m = [d[0]]+[0 if d[i-1]*d[i] <= 0 else (d[i-1]+d[i])/2 for i in range(1, len(d))]+[d[-1]]
+        for i in range(len(d)):
+            if d[i] == 0:
+                m[i] = m[i+1] = 0
+            else:
+                a, b = m[i]/d[i], m[i+1]/d[i]
+                if a*a+b*b > 9:
+                    t = 3/(a*a+b*b)**.5
+                    m[i], m[i+1] = t*a*d[i], t*b*d[i]
+        for j, y in enumerate(ys):
+            i = max(0, min(len(xs)-2, next((q for q in range(len(xs)-1) if xs[q] <= y <= xs[q+1]), 0)))
+            h = xs[i+1]-xs[i]; t = (y-xs[i])/h
+            h00, h10, h01, h11 = 2*t**3-3*t*t+1, t**3-2*t*t+t, -2*t**3+3*t*t, t**3-t*t
+            out[j].append(h00*v[i]+h10*h*m[i]+h01*v[i+1]+h11*h*m[i+1])
+    return out
+
+
+def calf_rings():
+    rows = []
+    for y,(w,front,back,shift) in zip(CALF_Y, smooth(CALF_KEYS, CALF_Y)):
+        rows.append((y, w, (front-back)/2, (front+back)/2, shift))
+    return rows
+
+
 def uniform():
     # Half patterns from front or rear centre to side. The side insert tracks
     # the armhole binding down to the vent in the hem.
@@ -228,11 +273,13 @@ def body():
         v,f=leg[slot]
         leg[slot]=([(x,y,z*(1+.18*max(0,min(1,(y+4)/3))*max(0,min(1,-x/2.7))))
                     for x,y,z in v],f)
+    # Same sides and phase as the calf, and at the knee (hip -10.7 = knee .3) a hair outside the calf's knee ring, so the two
+    # meet on one clean line instead of a saw-tooth where differently faceted surfaces cross at a grazing angle.
+    kr = calf_rings()[1]
     thigh = rings([(-3.6,2.29,2.66,0,-.21),(-7.6,2.08,2.38,.13,-.05),
-                   (-9.24,1.69,1.89,.24),(-10.7,1.55,1.74,.22),(-11.85,1.36,1.39,.16)],caps=(False,True))
-    calf = rings([(1.14,1.12,1.3,.23),(.32,1.55,1.78,.32),(-1.22,1.55,1.66,.02),
-                  (-3.62,2.05,2.19,-.43,.12),(-5.04,1.94,2.05,-.48,.09),(-8,1.23,1.41,-.24),
-                  (-10.9,1.01,1.1,-.12)],caps=(True,True))
+                   (-9.24,1.69,1.89,.24),(-10.7,kr[1]+KNEE_SKIN,kr[2]+KNEE_SKIN,kr[3]),(-11.85,1.36,1.39,.16)],
+                  CALF_SIDES,caps=(False,True))
+    calf = rings(calf_rings(),CALF_SIDES,caps=(True,True))
     sock = rings([(-6.71,1.6,1.76,-.29),(-7.14,1.61,1.75,-.29),(-7.4,1.52,1.66,-.25),
                   (-10.08,1.26,1.32,-.04),(-11.64,1.3,1.38,.05)],10,'sock',caps=(True,True))
     return {
@@ -495,7 +542,8 @@ def hand_start(mesh):
 def export():
     parts = body()
     face = clean(head())
-    data = {'parts':{name:{'group':group,'mirror':mirror,'slots':enc(clean(mesh))}
+    # Bare legs are lit with smooth normals (see hybrid.js): no stacked bands down the shin and calf.
+    data = {'parts':{name:{'group':group,'mirror':mirror,'slots':enc(clean(mesh)),**({'smooth':True} if name in SMOOTH_SKIN else {})}
                      for name,(group,mirror,mesh) in parts.items()},
             'elbowY':RIG['elbow'][1],'bendSpan':BEND_SPAN,'handStart':3*hand_start(parts['arm'][2]),
             'face':enc(face),'taper':enc(clean(taper()))['hair'],'curls':enc(clean(curls()))['hair'],'hairScale':HAIR_SCALE,

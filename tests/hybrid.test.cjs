@@ -43,8 +43,9 @@ test('bounded, indexed geometry in existing bind spaces with a single expression
       triangles+=idx.length/3*(mirror?2:1);
     }
   }
-  // 4150 before the rounded collar (2026-12-16): its scoop and single trim add about 270 mirrored triangles.
-  assert.deepEqual(groups,expected);assert.ok(triangles<4400);
+  // 4150 before the rounded collar (2026-12-16): its scoop and single trim add about 270 mirrored triangles; the rounded bare
+  // legs (12-sided, closely ringed calf and thigh) add 332 more (4372 -> 4704).
+  assert.deepEqual(groups,expected);assert.ok(triangles<4800);
   assert.ok(Object.values(D.face).reduce((n,mesh)=>n+decode(mesh).idx.length/3,0)<1500);
   for(const slot of ['skin','skin_shade','brow','mouth','lip','sclera','iris','eye','glint'])assert.ok(D.face[slot],slot);
   assert.ok(!D.face.hair);
@@ -243,9 +244,10 @@ test('uniform hem curves above the split cuffs, without a flat slab silhouette',
 
 test('uniform pass preserves authored arms, face, hair, and every other rig mesh',()=>{
   const unchanged={...D,parts:{...D.parts}};
-  for(const key of ['jersey','shorts','pelvis'])delete unchanged.parts[key];
+  // the bare thigh and calf were rounded on purpose (2026-12-16); arms, face, hair, socks, shoes and the rest stay pinned
+  for(const key of ['jersey','shorts','pelvis','thigh','calf'])delete unchanged.parts[key];
   const sha=require('node:crypto').createHash('sha256').update(JSON.stringify(unchanged)).digest('hex');
-  assert.equal(sha,'4966027e16d89f1a11addb79d15536866b7cb00bed76866ef47c767732bd9301');
+  assert.equal(sha,'eea908d50914ba972da3181d208cdd361ec78effd4d31d1986be2af79697231e');
 });
 test('shorts seat keeps the front panel upright and rolls the closure underneath',()=>{
   const {points}=decode(D.parts.pelvis.slots.primary);
@@ -282,4 +284,41 @@ test('rounded collar: one thin secondary trim loop around the neck, clear of the
   for(const [x,y,z] of pts){const k=NECK.findIndex((r,i)=>i<NECK.length-1&&r[0]<=y&&y<=NECK[i+1][0]);if(k<0)continue;
     const [y0,rx0,rz0,c0]=NECK[k],[y1,rx1,rz1,c1]=NECK[k+1],t=(y-y0)/(y1-y0),rx=rx0+t*(rx1-rx0),rz=rz0+t*(rz1-rz0),cz=c0+t*(c1-c0);
     if(Math.abs(x)>=rx)continue;const skin=Math.sign(z||1)*cz+rz*Math.sqrt(1-(x/rx)**2);assert.ok(Math.abs(z)-skin>=.29,`${x},${y},${z}`);}
+});
+
+// Bare lower legs: rounded, smoothly lit, a calf belly that tapers into the sock, clean knee, nothing poking through the sock.
+const ringsOf=(mesh,n)=>{const {points}=decode(mesh),by=new Map();for(const p of points){const y=p[1];(by.get(y)||by.set(y,[]).get(y)).push(p);}
+  // a capped ring also holds its cap's centre point: drop it
+  for(const [y,v] of by)if(v.length===n+1){const c=[0,2].map(k=>v.reduce((s,p)=>s+p[k],0)/v.length);
+    v.splice(v.reduce((b,p,i)=>Math.hypot(p[0]-c[0],p[2]-c[1])<Math.hypot(v[b][0]-c[0],v[b][2]-c[1])?i:b,0),1);}
+  return [...by.entries()].filter(([,v])=>v.length===n).sort((a,b)=>b[0]-a[0]).map(([y,v])=>({y,v,front:Math.max(...v.map(p=>p[2])),back:Math.min(...v.map(p=>p[2])),
+    w:(Math.max(...v.map(p=>p[0]))-Math.min(...v.map(p=>p[0])))/2}));};
+test('bare legs: smooth-lit, rounded rings, calf belly behind a straight shin, tapering into the sock',()=>{
+  const P=D.parts;assert.equal(P.calf.smooth,true);assert.equal(P.thigh.smooth,true);
+  for(const k of ['jersey','torso','pelvis','shorts','sock','shoe','arm'])assert.ok(!P[k].smooth,k);
+  const calf=ringsOf(P.calf.slots.skin,12),bare=calf.filter(r=>r.y<=.32&&r.y>=-6.71);
+  assert.ok(calf.length>=10&&bare.length>=8,'closely ringed where the leg is bare');
+  for(const [a,b] of bare.slice(0,-1).map((r,i)=>[r,bare[i+1]]))assert.ok(a.y-b.y<=1,'no ring gap over 1 unit: '+a.y+' to '+b.y);
+  const at=y=>bare.reduce((p,r)=>Math.abs(r.y-y)<Math.abs(p.y-y)?r:p),belly=bare.reduce((p,r)=>r.back<p.back?r:p);
+  assert.ok(belly.y<=-2.4&&belly.y>=-4.6,'calf belly sits high on the calf: '+belly.y);
+  assert.ok(at(-6.71).back>belly.back+.6&&at(-6.71).w<belly.w-.35,'and tapers toward the ankle');
+  for(const r of bare.filter(r=>r.y<-1.22))assert.ok(r.front<=at(-1.22).front+.05,'the shin stays straight below the knee');
+  // the profile bends gently from ring to ring (slope changes stay small): no stacked steps
+  const slope=(k,i)=>(bare[i][k]-bare[i-1][k])/(bare[i-1].y-bare[i].y);
+  for(let i=2;i<bare.length;i++)for(const k of ['back','front','w'])assert.ok(Math.abs(slope(k,i)-slope(k,i-1))<=.5,`${k} kinks at ${bare[i-1].y}`);
+});
+test('bare legs: clean knee without ballooning, calf inside the sock everywhere the sock covers it',()=>{
+  const P=D.parts,calf=ringsOf(P.calf.slots.skin,12),thigh=ringsOf(P.thigh.slots.skin,12);
+  const knee=calf.find(r=>r.y===.32),ring=thigh.find(r=>Math.abs(r.y+10.7)<1e-9);
+  assert.ok(knee&&ring,'the thigh is 12-sided like the calf');
+  assert.ok(ring.front-knee.front>=0&&ring.front-knee.front<=.06&&knee.back-ring.back>=0&&knee.back-ring.back<=.06&&ring.w-knee.w<=.06,
+    'the thigh knee ring wraps the calf knee ring by a hair, no bulge');
+  assert.ok(knee.front<=2.15&&knee.w<=1.6,'knee no wider than before');
+  // the sock is a 10-sided loft: test each calf ring at and below the sock top against the sock section at that height
+  const sock=ringsOf(P.sock.slots.sock,10),inside=(q,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,,zi]=poly[i],[xj,,zj]=poly[j];
+    if((zi>q[2])!==(zj>q[2])&&q[0]<(xj-xi)*(q[2]-zi)/(zj-zi)+xi)c=!c;}return c;};
+  const sockAt=y=>{const i=sock.findIndex((r,k)=>k<sock.length-1&&r.y>=y&&sock[k+1].y<=y);if(i<0)return null;const a=sock[i],b=sock[i+1],t=(a.y-y)/(a.y-b.y);
+    return a.v.map((p,k)=>[p[0]+t*(b.v[k][0]-p[0]),y,p[2]+t*(b.v[k][2]-p[2])]);};
+  const covered=calf.filter(r=>r.y<=sock[0].y);assert.ok(covered.length>=2);
+  for(const r of covered){const poly=sockAt(r.y);if(!poly)continue;for(const p of r.v)assert.ok(inside(p,poly),`calf ${p} pokes through the sock`);}
 });

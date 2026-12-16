@@ -8,7 +8,8 @@ function hybridGeometry(T,decode){
   for(const [part,p] of Object.entries(d.parts)){
     const entry=parts[p.group]??={group:p.group,mirror:p.mirror,slots:{}};
     // Keep distinct sources even when they use the same color at one joint.
-    for(const [slot,encoded] of Object.entries(p.slots)){const g=decode(encoded);g.userData.fabric=['jersey','shorts','pelvis'].includes(part)?part:null;(entry.slots[slot]??=[]).push(g);}
+    for(const [slot,encoded] of Object.entries(p.slots)){const g=decode(encoded);g.userData.fabric=['jersey','shorts','pelvis'].includes(part)?part:null;
+      g.userData.smooth=p.smooth===true;(entry.slots[slot]??=[]).push(g);}   // bare legs: smooth normals like the cloth
   }
   const face=Object.fromEntries(Object.entries(d.face).map(([slot,mesh])=>[slot,[decode(mesh)]]));
   const heads={bald:{face}},taper=decode(d.taper);
@@ -56,10 +57,10 @@ function hybridBatch(T,slots,colors,arm=false){
       const first=pos.length/3,corner=indices.length;
       for(const x of g.attributes.position.array)pos.push(x);
       for(const i of g.index.array)indices.push(i+first);
-      if(g.userData.fabric){
+      if(g.userData.fabric||g.userData.smooth){
         for(let i=first;i<pos.length/3;i++){
           fabricVertices.push(i);
-          if(g.userData.fabric!=='jersey')shortFront.push([i,g.userData.fabric==='pelvis']);
+          if(g.userData.fabric&&g.userData.fabric!=='jersey')shortFront.push([i,g.userData.fabric==='pelvis']);
         }
         fabricFaces.push([corner,indices.length]);
       }
@@ -255,7 +256,7 @@ function addHybrid(T,parent,slots,colors,mirror,M){
     m.scale.set(...WGN.hybridData.hairScale);m.userData.bodyV2='hair';parent.add(m);return;
   }
   const geo=hybridBatch(T,slots.face||slots,colors);
-  const mat=M(0xffffff,{vertexColors:true,flatShading:!(slots.face||Object.values(slots).flat().some(g=>g.userData.fabric)),shininess:3,specular:0x070607});
+  const mat=M(0xffffff,{vertexColors:true,flatShading:!(slots.face||Object.values(slots).flat().some(g=>g.userData.fabric||g.userData.smooth)),shininess:3,specular:0x070607});
   const mesh=new T.Mesh(geo,mat);
   if(mirror)mesh.scale.x=-1;
   mesh.userData.bodyV2=slots.face?'face':'hybrid';parent.add(mesh);
