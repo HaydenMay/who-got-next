@@ -2,7 +2,35 @@
 
 **Scope:** The original Rec campaign design and the next Circuit milestone. Earlier sections below describe the original slice.
 
-## Next milestone: Player Visual Pass (2026-12-15)
+## Next Circuit design and roadmap (2026-12-16)
+
+**Status:** Agreed design direction, not implemented. The live build still drafts separately for each area. The rules below supersede the earlier proposals for a separate Career mode, a court-entry retry, and growth only on court clears.
+
+### Design: one Circuit run, one crew
+
+- Keep the name **Circuit**. A fresh run starts at The Park with the existing three-pick draft (300 total rating points, 75 maximum per starting rating). Carry those exact players and any earned recruits into The Rec and The Underpass. No redraft between courts. Keep Quick Game separate.
+- Wins still offer optional recruitment where the matchup allows it: pick from the team you actually beat or keep your crew. Later courts should make higher-tier recruits available, with stronger specialties and meaningful weaknesses. They should not make recruiting compulsory. The original trio with ordinary growth rolls should have a real chance at the final boss.
+- A loss anywhere ends the **entire** Circuit run. A new run starts at The Park with a fresh draft; no players, recruits, or rating gains carry over. Leaving between matches is not a loss: Continue restores the current run. Preserve existing Classic Circuit drafts, saves and old clears without converting them or letting them skip a new run's progression. Existing court clear history is separate from the active run.
+- Keep the existing three courts, matchup count, and qualification structure for the first test. Each flyer remains one match; no three-game flyer series. The Underpass boss is the finish of this slice.
+
+### Design: growth after each matchup win
+
+Every player on the winning active trio (original starter or current recruit) gets growth rolls after each won matchup, **not** only after a court clear.
+
+| Player profile | Ratings that roll +0, +1, or +2 | All other ratings |
+| --- | --- | --- |
+| Single or dual specialist | Their one or two specialties every matchup. For 3&D: Jump Shooting and Defense. | Each rolls +0 or +1. |
+| All-Around | Three distinct ratings randomly selected for that player at the start of every matchup. The next matchup selects a fresh set; a rating can recur. | Each of the other three rolls +0 or +1, not an automatic zero. |
+
+Pick All-Around eligibility once at matchup start. Apply and save the result once after a win; reload and resume must not grant a second reward or reroll the selection. Rolls can grant zero. Specialization determines *where* stronger growth is likely; All-Around growth moves around. A lost run gets no growth that carries forward. The 75 maximum is a draft restriction, not necessarily a ceiling on earned progression. Keep roll weights, any in-run ceiling, and later recruit/boss tier values tunable. Do not treat the earlier suggested +4-per-clear or +8-per-run budget as approved.
+
+### Roadmap: test before replacing the live flow
+
+1. Prototype draft-once, crew carryover, full-run loss, and between-match saves. Preserve in-flight Classic saves, pending drafts/offers, and permanent clear history. Test that a reload does not change the crew, growth selection, or awarded gains.
+2. Playtest win-by-win growth and higher-tier recruits on the existing courts. Compare an original trio and a targeted recruit against The Board Room and Deadbolt. Neither recruitment nor lucky +2 rolls should be required to compete; specialists should still have exploitable weaknesses, and All-Arounders should not quietly become the best profile.
+3. Retest the right-corner route and verify at least two existing opponents create and convert different looks. If every crew can be beaten the same way, fix the matchup behavior before judging progression. After the slice plays well, make the new run the default **Circuit** and keep **Continue Classic Circuit** for in-flight legacy saves.
+
+## Historical milestone: Player Visual Pass (2026-12-15)
 
 **Status:** next after the Circuit map navigation update. Polish the existing players before generating more of them.
 
