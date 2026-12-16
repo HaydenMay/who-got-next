@@ -43,7 +43,8 @@ test('bounded, indexed geometry in existing bind spaces with a single expression
       triangles+=idx.length/3*(mirror?2:1);
     }
   }
-  assert.deepEqual(groups,expected);assert.ok(triangles<4150);
+  // 4150 before the rounded collar (2026-12-16): its scoop and single trim add about 270 mirrored triangles.
+  assert.deepEqual(groups,expected);assert.ok(triangles<4400);
   assert.ok(Object.values(D.face).reduce((n,mesh)=>n+decode(mesh).idx.length/3,0)<1500);
   for(const slot of ['skin','skin_shade','brow','mouth','lip','sclera','iris','eye','glint'])assert.ok(D.face[slot],slot);
   assert.ok(!D.face.hair);
@@ -261,4 +262,24 @@ test('blend is confined to the overlapping front cloth above the cuffs',()=>{
   assert.equal(blend(0,-1,-2.4,true),0);
   assert.equal(blend(2,0,2.4,false),0);
   assert.equal(blend(-2,-7,2.4,false),0);
+});
+test('rounded collar: one thin secondary trim loop around the neck, clear of the neck skin, with no corner notch',()=>{
+  const {points,idx}=decode(D.parts.jersey.slots.secondary),key=p=>p.join(',');
+  // the collar trim: secondary cloth inside the straps (the armhole binding and side stripes sit further out)
+  const tris=[];for(let i=0;i<idx.length;i+=3){const t=[idx[i],idx[i+1],idx[i+2]].map(k=>points[k]);if(t.every(p=>Math.abs(p[0])<3&&p[1]>14.5))tris.push(t);}
+  assert.ok(tris.length>=60,'a finely sampled band, not a few blocks');
+  const parent=new Map(),find=k=>{while(parent.get(k)!==k)k=parent.get(k);return k;},join=(a,b)=>parent.set(find(a),find(b));
+  for(const t of tris)for(const p of t)if(!parent.has(key(p)))parent.set(key(p),key(p));
+  for(const t of tris){join(key(t[0]),key(t[1]));join(key(t[1]),key(t[2]));}
+  assert.equal(new Set([...parent.keys()].map(find)).size,1,'one continuous loop: front, over both shoulders, back');
+  const pts=tris.flat();assert.ok(pts.some(p=>p[2]>2.9)&&pts.some(p=>p[2]<-2.6),'front and back');
+  assert.ok(pts.some(p=>p[0]<-2.4)&&pts.some(p=>p[0]>2.4),'both shoulders');
+  // thin: no trim vertex lies more than ~0.5 below the neckline it binds (the old centre band was 0.76 tall with notched corners)
+  const front=pts.filter(p=>p[2]>0&&Math.abs(p[0])<.05).map(p=>p[1]);assert.ok(Math.max(...front)-Math.min(...front)<=.5);
+  // clear of the smooth neck skin everywhere (the faceted skin lies inside it); where the collar reuses the old cloth depth
+  // the clearance is at least COLLAR_FLOOR (0.3)
+  const NECK=[[11,5.13,2.7,0],[14,5.42,2.85,0],[15.36,6.62,2.71,-.08],[16.5,6.42,2.47,-.14],[17.4,4.81,2.32,-.13],[18.4,2.77,2.02,-.1],[19.1,1.98,1.88,-.06]];
+  for(const [x,y,z] of pts){const k=NECK.findIndex((r,i)=>i<NECK.length-1&&r[0]<=y&&y<=NECK[i+1][0]);if(k<0)continue;
+    const [y0,rx0,rz0,c0]=NECK[k],[y1,rx1,rz1,c1]=NECK[k+1],t=(y-y0)/(y1-y0),rx=rx0+t*(rx1-rx0),rz=rz0+t*(rz1-rz0),cz=c0+t*(c1-c0);
+    if(Math.abs(x)>=rx)continue;const skin=Math.sign(z||1)*cz+rz*Math.sqrt(1-(x/rx)**2);assert.ok(Math.abs(z)-skin>=.29,`${x},${y},${z}`);}
 });

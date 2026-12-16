@@ -36,6 +36,128 @@ def strip(rows, material, reverse=False):
     return _split(sum(rows, []), faces, orient=False)
 
 
+# Neck rings of body() (y, rx, rz, cz): the skin the collar sits over. Kept in step with body().
+NECK = [(11,5.13,2.7,0),(14,5.42,2.85,0),(15.36,6.62,2.71,-.08),(16.5,6.42,2.47,-.14),(17.4,4.81,2.32,-.13),
+        (18.4,2.77,2.02,-.1),(19.1,1.98,1.88,-.06),(19.76,1.93,1.86,-.13),(21.8,1.84,1.85,-.18)]
+COLLAR_CLEAR = .45    # cloth stands this far off the smooth neck skin (the faceted skin lies inside it)
+COLLAR_FLOOR = .3    # least clearance where the collar keeps the old cloth depth
+COLLAR_TRIM = .42     # width of the one secondary binding around the neck, across the surface
+COLLAR_SAMPLES = 9    # neckline points from centre to the shoulder ridge
+
+
+def skin_depth(x, y, face):
+    """Front (face 1) or back (face -1) depth of the smooth neck/upper-chest skin at (x, y), or None off the skin."""
+    for (y0,rx0,rz0,c0),(y1,rx1,rz1,c1) in zip(NECK,NECK[1:]):
+        if y0 <= y <= y1:
+            t=(y-y0)/(y1-y0);rx,rz,cz=rx0+t*(rx1-rx0),rz0+t*(rz1-rz0),c0+t*(c1-c0)
+            if abs(x) >= rx:
+                return None
+            return face*cz+rz*(1-(x/rx)**2)**.5
+    return None
+
+
+def collar(edge, below, mid, ridge, bottom, centre_y):
+    """Neck side of one jersey face (+x half, depth positive outward): a rounded scoop from the centre seam over the shoulder
+    to the ridge, bound by one thin trim strip, filling the cloth between the chest row and the unchanged strap column.
+    Returns grid rows (bottom to neckline) whose outer column is exactly the strap column it meets."""
+    face = 1 if edge[0][1] < 17 else -1     # the back neckline sits higher
+    neck, top = ridge[0], ridge[1]
+    def over_shoulder(x, y):
+        # The existing strap: depth 1.38 a strap's 0.52 below the ridge, falling to 0 on the ridge itself.
+        pts = ridge
+        for (x0,y0,_),(x1,y1,_) in zip(pts, pts[1:]):
+            if x0 <= x <= x1 or (x < x0 and (x0,y0) == pts[0][:2]):
+                ry = y0+(y1-y0)*min(1., max(0., (x-x0)/(x1-x0)))
+                return max(0., min(1.38, 1.38*(ry-y)/.52)) if y > ry-.52 else None
+        return None
+    # The previous neck-side cloth (centre to the strap column, chest row to the ridge) as a depth field over (x, y):
+    # wherever it already covered, the new cloth keeps its exact depth, so the silhouette only changes at the neckline.
+    old_rows = [list(bottom[:4]), list(below[:4]), list(edge[:4])]
+    quads = []
+    for a,b in zip(old_rows[:2], old_rows[1:3]):
+        quads += [(a[i],a[i+1],b[i+1],b[i]) for i in range(3)]
+    quads += [(edge[2],edge[3],mid[1],mid[0]),(mid[0],mid[1],ridge[1],ridge[0])]
+    def old_depth(x, y):
+        for q in quads:
+            for t in ((q[0],q[1],q[2]),(q[0],q[2],q[3])):
+                (x1,y1,z1),(x2,y2,z2),(x3,y3,z3) = t
+                det = (y2-y3)*(x1-x3)+(x3-x2)*(y1-y3)
+                if abs(det) < 1e-9:
+                    continue
+                l1 = ((y2-y3)*(x-x3)+(x3-x2)*(y-y3))/det
+                l2 = ((y3-y1)*(x-x3)+(x1-x3)*(y-y3))/det
+                l3 = 1-l1-l2
+                if min(l1,l2,l3) >= -1e-6:
+                    return l1*z1+l2*z2+l3*z3
+        return None
+    def on_cloth(x, y, floor=0.):
+        o, d, s = old_depth(x, y), skin_depth(x, y, face), over_shoulder(x, y)
+        if o is not None:
+            # the old strap quads were flat chords over a rounded shoulder; never let a new vertex sit that close to skin
+            return max(o, 0. if d is None else d+COLLAR_FLOOR)
+        return max(floor, 0. if d is None else d+COLLAR_CLEAR, 0. if s is None else s)
+    # Quarter ellipse: flat across the centre, upright where it climbs over the shoulder to the ridge.
+    n = COLLAR_SAMPLES
+    line = []
+    for k in range(n):
+        a = pi/2*k/(n-1)
+        x, y = neck[0]*sin(a), centre_y+(neck[1]-centre_y)*(1-cos(a))
+        line.append((x, y, on_cloth(x, y)) if k < n-1 else neck)
+    # The trim's inner edge: the same curve moved COLLAR_TRIM away from the neck, across the surface. At the ridge it runs
+    # along the shoulder seam, so the front and back bindings meet there edge to edge.
+    inner = []
+    for k,(x,y,z) in enumerate(line[:-1]):
+        a = pi/2*k/(n-1)
+        dx, dy = neck[0]*cos(a), (neck[1]-centre_y)*sin(a)
+        ln = (dx*dx+dy*dy)**.5
+        nx, ny = (dy/ln, -dx/ln) if ln else (0., -1.)
+        px, py = x+COLLAR_TRIM*nx, y+COLLAR_TRIM*ny
+        inner.append((max(0., px), py, on_cloth(px, py)))
+    run = [b-a for a,b in zip(neck, top)];run_len = sum(c*c for c in run)**.5
+    inner.append(tuple(a+COLLAR_TRIM*c/run_len for a,c in zip(neck, run)))
+    inner.append(top)
+    line = line+[top]
+    # Coons patch between the chest row (bottom), the trim edge (top), the centre seam and the strap column.
+    cols = len(line)
+    right = [bottom[3], below[3], edge[3], mid[1], top]
+    levels = [0, .3, .58, .82, 1]
+    left_top, left_bot = inner[0], bottom[0]
+    # The chest row keeps its own four vertices (shared with the panels below, so no T-junctions); the rows above blend from
+    # the same edge as a continuous curve, so the columns spread evenly instead of fanning into those four points.
+    snapped = [bottom[min(3, round(3*i/(cols-1)))] for i in range(cols)]
+    seg = [sum((q-p)**2 for p,q in zip(a,b))**.5 for a,b in zip(bottom[:3], bottom[1:4])]
+    def along(u):
+        d = u*sum(seg)
+        for k,l in enumerate(seg):
+            if d <= l or k == 2:
+                t = min(1., d/l)
+                return tuple(p+(q-p)*t for p,q in zip(bottom[k], bottom[k+1]))
+            d -= l
+    base = [along(i/(cols-1)) for i in range(cols)]
+    rows = []
+    for r,sv in enumerate(levels):
+        row = []
+        for i in range(cols):
+            u = i/(cols-1)
+            lerp = lambda a,b,t: tuple(p+(q-p)*t for p,q in zip(a,b))
+            L = lerp(left_bot, left_top, sv)
+            B, T, R = base[i], inner[i], right[r]
+            p = tuple((1-sv)*b+sv*t+(1-u)*l+u*rr-((1-u)*(1-sv)*b0+u*(1-sv)*b1+(1-u)*sv*t0+u*sv*t1)
+                      for b,t,l,rr,b0,b1,t0,t1 in zip(B,T,L,R,base[0],base[-1],inner[0],inner[-1]))
+            if r == 0:
+                p = snapped[i]
+            elif i == cols-1:
+                p = R
+            elif i == 0:
+                p = (0., p[1], p[2])
+            if 0 < r < len(levels)-1 and i < cols-1:
+                p = (p[0], p[1], on_cloth(p[0], p[1]))
+            row.append(p)
+        rows.append(row)
+    rows.append(line)
+    return rows
+
+
 def uniform():
     # Half patterns from front or rear centre to side. The side insert tracks
     # the armhole binding down to the vent in the hem.
@@ -70,11 +192,14 @@ def uniform():
             below = [(x,y-.76,z+.29) for x,y,z in edge[:2]]+[
                 (2.73,edge[2][1]-.86,edge[2][2]+.45),(3.37,edge[3][1]-1.3,edge[3][2]+.36),
                 (4.47,13.87,2.79),(5.25,12.84,2.06),(5.75,12.05,0)]
-            # Last column at the side terminates at a single underarm point.
-            band([panels[-1],below,edge],lambda i,j:'secondary' if i==4 or (j==1 and i<2) else 'primary')
+            # Last column at the side terminates at a single underarm point. The strap and armhole columns are unchanged;
+            # the neck side is the rounded collar below.
+            band([panels[-1][3:],below[3:],edge[3:]],lambda i,j:'secondary' if i==1 else 'primary')
             ridge = [(2.5,18.86,0),(3.26,18.43,0),(4.61,17.9,0),(5.42,17.46,0)]
-            band([edge[2:6],[(x,y-.52,1.38) for x,y,z in ridge],ridge],
-                 lambda i,j:'primary' if i==1 else 'secondary')
+            mid = [(x,y-.52,1.38) for x,y,z in ridge]
+            band([edge[3:6],mid[1:],ridge[1:]],lambda i,j:'primary' if i==0 else 'secondary')
+            rows = collar(edge,below,mid,ridge,panels[-1],15.6 if front else 17.82)
+            band(rows,lambda i,j:'secondary' if j==len(rows)-2 else 'primary')
     return merge(*pieces)
 
 
