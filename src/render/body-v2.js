@@ -40,7 +40,13 @@ function registerHairCollection(T,heads,decode,taper){
   }
 }
 const bodyV2Shade=(hex,k)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(hex.slice(i,i+2),16)*k))).toString(16).padStart(2,'0')).join('');
-function bodyV2Palette(team){const B=WGN.bodyV2;return B.palettes[B.teams[team]]||B.palettes[B.teams[0]];}
+// Crew Locker: inside a Circuit run the Blue side wears the equipped kit and Red keeps its colors unless they clash (src/core/locker.js).
+// bodyV2Kit.preview: a one-off kit for the Locker's preview figure (Blue slot only), set only while that figure is built.
+const bodyV2Kit={preview:null};
+function bodyV2Palette(team){const B=WGN.bodyV2,base=B.palettes[B.teams[team]]||B.palettes[B.teams[0]];
+  if(bodyV2Kit.preview)return team===0?bodyV2Kit.preview:base;
+  const blue=typeof circuitKit==='function'?circuitKit():null;if(!blue)return base;
+  return team===0?blue:lockerRedColors(blue,base);}
 // P: the player object from buildPlayer. o: {M, team, skin, ro, look}
 function dressBodyV2(T,P,o){
   const B=WGN.bodyV2,G=bodyV2Geometry(T),pal=bodyV2Palette(o.team),hair=o.look==='bald'?null:(B.hairColors[o.look]||B.hairColors.brown);

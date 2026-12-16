@@ -431,3 +431,47 @@ button.rec-boss-play:focus-visible{outline:3px solid #fff4d0;outline-offset:2px}
 .circuit-underpass .rec-stage{background:#211d31}
 .circuit-underpass .rec-boss-play{background:#9ef3da;color:#1d1b30}
 .circuit-underpass .circuit-actions .secondary{background:#38364c;color:#fff}
+/* ---- Crew Locker (src/ui/locker.js): fixed full-screen, never scrolls. Portrait: figure, kit info, swatch grid stacked.
+   Short landscape: figure + info left, grid right. Swatches are the kit's two colors split on the diagonal. */
+.home-locker{min-height:44px!important;font-size:18px!important}
+#lockerScreen{position:fixed;inset:0;z-index:40;overflow:hidden;background:radial-gradient(ellipse at 50% 28%,#3a3550 0%,#1d1b2c 55%,#11121c 100%);color:#f4efe6;
+  padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#lockerScreen.hide{display:none}
+.locker-inner{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px;min-height:0}
+.locker-head{display:flex;align-items:center;gap:12px}.locker-head button{min-height:44px;padding:6px 14px;background:#ece4d6;color:#16151f}
+.locker-heading h2{font:900 22px system-ui;letter-spacing:.01em;margin:0}.locker-count{margin:0;font:600 13px system-ui;color:#c9c1d6}
+.locker-banner{margin:0;padding:6px 10px;border-radius:8px;background:#2c2840;border:1px solid #5d567a;font:600 13px system-ui;color:#e9e2f5}
+.locker-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px}
+.locker-stage{position:relative;flex:1 1 auto;min-height:120px;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 70%,#4a4560 0%,#2a2739 60%,#1f1d2b 100%)}
+.locker-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.locker-fallback{position:absolute;left:50%;top:50%;width:42%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:18px}
+.locker-stage .hide,.locker-info .hide{display:none}
+.locker-info{display:grid;gap:3px}
+.locker-info h3{margin:0;font:900 20px system-ui}
+.locker-req{margin:0;font:600 14px/1.3 system-ui;color:#e2dbea;min-height:2.6em}
+.locker-act{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.locker-state{font:800 13px system-ui;letter-spacing:.06em;text-transform:uppercase;color:#bdb5cc}.locker-state[data-state=wearing]{color:#9ef3da}
+#lockerEquip{min-height:44px;padding:6px 18px;background:#ffbb0a;color:#12172c;font-size:16px}
+.locker-note{margin:0;font:600 12px system-ui;color:#ffb3a8;min-height:0}.locker-note:empty{display:none}
+.locker-grid{flex:0 0 auto;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.locker-swatch{position:relative;aspect-ratio:1;min-height:0;padding:0;border-radius:10px;background:linear-gradient(135deg,var(--kit-a) 0 58%,var(--kit-b) 58% 100%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),0 1px 3px rgba(0,0,0,.45);touch-action:manipulation}
+.locker-swatch[aria-checked=true]{outline:3px solid #fff;outline-offset:2px}
+.locker-swatch.worn::before{content:"";position:absolute;left:50%;bottom:-6px;width:40%;height:3px;transform:translateX(-50%);border-radius:2px;background:#9ef3da}
+/* locked: dimmed by an overlay (not a filter, so the selection ring keeps its color); the showcase shows every kit at full color */
+.locker-swatch.locked{background:linear-gradient(rgba(14,13,22,.5),rgba(14,13,22,.5)),linear-gradient(135deg,var(--kit-a) 0 58%,var(--kit-b) 58% 100%)}
+#lockerScreen.showcase .locker-swatch.locked{background:linear-gradient(135deg,var(--kit-a) 0 58%,var(--kit-b) 58% 100%)}
+.locker-lock{display:none}
+.locker-swatch.locked .locker-lock{display:block;position:absolute;right:4px;top:4px;width:9px;height:7px;border-radius:2px;background:#f4efe6}
+.locker-swatch.locked .locker-lock::before{content:"";position:absolute;left:1.5px;top:-5px;width:4px;height:5px;border:1.5px solid #f4efe6;border-bottom:0;border-radius:4px 4px 0 0}
+.locker-swatch:focus-visible{outline:3px solid #ffbb0a;outline-offset:2px}
+@media (max-height:600px){.locker-heading h2{font-size:19px}.locker-info h3{font-size:17px}.locker-req{font-size:13px}.locker-grid{gap:5px}}
+@media (orientation:landscape) and (max-height:520px){
+  .locker-inner{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-rows:auto auto 1fr;column-gap:16px;row-gap:6px}
+  .locker-head,.locker-banner{grid-column:1/-1}.locker-body{grid-column:1;grid-row:3;min-height:0}
+  .locker-grid{grid-column:2;grid-row:3;align-self:center;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+  .locker-req{min-height:0}}
+@media (prefers-reduced-motion:reduce){.locker-swatch{transition:none}}
+/* Crew Locker unlock line on the result screens. On the packed recruit-compare view it sits beside the map button, out of the flow. */
+.circuit-kit-note{margin:4px 0;padding:6px 9px;border-radius:7px;background:#14302c;color:#9ef3da;font:700 12px/1.25 system-ui}
+.circuit-recruit-compare .circuit-kit-note{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;margin:0;max-width:calc(100% - 175px);min-height:44px;display:flex;align-items:center;box-sizing:border-box}

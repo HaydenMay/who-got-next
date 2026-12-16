@@ -350,7 +350,7 @@ function makeGL(){
     if(!target||!target.getContext)return;
     try{
       const color=matchupData.teams[Math.floor(i/3)].color;
-      const key=JSON.stringify([i,color,ro.skin,ro.hair,ro.look,ro.hasHeadband,ro.hasLeftArmband,ro.hasRightArmband]);
+      const key=JSON.stringify([i,color,typeof bodyV2Palette==='function'?bodyV2Palette(i<3?0:1):null,ro.skin,ro.hair,ro.look,ro.hasHeadband,ro.hasLeftArmband,ro.hasRightArmband]);
       let image=portraitCache.get(key);
       if(!image){image=makePortrait(ro,i,color);if(!image)return;portraitCache.set(key,image);
         if(portraitCache.size>48)portraitCache.delete(portraitCache.keys().next().value);}
@@ -409,10 +409,33 @@ function makeGL(){
       if(typeof document==='undefined'||document.visibilityState!=='hidden')draw((performance.now()-t0)/1000);raf=requestAnimationFrame(loop);};
     raf=requestAnimationFrame(loop);return {stop,animated:true};
   }
+  // Crew Locker preview: one player in the given kit, on a plain studio floor, turned to show front and side.
+  function kitPreview(target,ro,colors,opt={}){
+    if(!target||!target.getContext||!ro||!colors)return null;let r2=null;
+    try{r2=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}catch(_){return null;}
+    const S=new T.Scene(),KP=WGN.locker.preview;
+    S.add(new T.HemisphereLight(KP.sky,KP.ground,KP.hemi));const key=new T.DirectionalLight(0xffffff,KP.key);key.position.set(...KP.keyPos);S.add(key);
+    const rim=new T.DirectionalLight(0xffffff,KP.rim);rim.position.set(...KP.rimPos);S.add(rim);
+    bodyV2Kit.preview=colors;let P;try{P=buildPlayer(0,ro,true);}catch(e){bodyV2Kit.preview=null;try{r2.dispose();}catch(_){}console.warn('Kit preview unavailable',e);return null;}
+    bodyV2Kit.preview=null;
+    P.root.traverse(x=>{if(x.userData&&x.userData.matchupNumber)x.visible=false;});S.add(P.root);
+    const floor=new T.Mesh(new T.CircleGeometry(KP.floorR,40),new T.MeshBasicMaterial({color:KP.floor,map:contact,transparent:true,opacity:KP.floorOpacity,depthWrite:false}));floor.rotation.x=-Math.PI/2;floor.position.y=.1;S.add(floor);
+    const cam2=new T.PerspectiveCamera(KP.fov,1,1,2000);cam2.position.set(...KP.cam);cam2.lookAt(...KP.look);
+    const size=()=>{const w=Math.max(1,Math.round(target.clientWidth||200)),hh=Math.max(1,Math.round(target.clientHeight||260)),pr=Math.min(2,(typeof devicePixelRatio==='number'&&devicePixelRatio)||1);
+      r2.setPixelRatio(pr);r2.setSize(w,hh,false);if(target.width!==w*pr)target.width=w*pr;if(target.height!==hh*pr)target.height=hh*pr;cam2.aspect=w/hh;cam2.updateProjectionMatrix();};
+    const ctx2=target.getContext('2d');let alive=true,raf=0;const t0=performance.now();
+    const draw=t=>{P.root.rotation.y=KP.yaw+KP.sway*Math.sin(t*KP.swayHz*Math.PI*2);r2.render(S,cam2);ctx2.clearRect(0,0,target.width,target.height);ctx2.drawImage(r2.domElement,0,0,target.width,target.height);};
+    const stop=()=>{if(!alive)return;alive=false;if(raf)cancelAnimationFrame(raf);try{r2.dispose();r2.forceContextLoss();}catch(_){}};
+    try{size();draw(0);}catch(e){console.warn('Kit preview unavailable',e);stop();return null;}
+    if(!opt.animate){stop();return {stop,animated:false};}
+    const loop=()=>{if(!alive)return;if(!target.isConnected||(opt.visible&&!opt.visible())){stop();return;}
+      if(typeof document==='undefined'||document.visibilityState!=='hidden')draw((performance.now()-t0)/1000);raf=requestAnimationFrame(loop);};
+    raf=requestAnimationFrame(loop);return {stop,animated:true};
+  }
   const fit=()=>{const r=canvas.getBoundingClientRect();if(r.width&&r.height){renderer.setSize(r.width,r.height,false);floorCam.aspect=r.width/r.height;floorCam.updateProjectionMatrix();}};fit();new ResizeObserver(fit).observe(st);
   // test/diagnostic helpers (read-only): project a world point to CSS px inside the court canvas
   const toCss=w3=>{const p=w3.clone().project(playCam),r=canvas.getBoundingClientRect();return [(p.x+1)/2*r.width,(1-p.y)/2*r.height];};
-  return {frame,renderer,scene,get cam(){return playCam;},get floorView(){return playCam===floorCam;},projectGround,get groundScale(){return groundScale;},matchupPortraits,scoutPortraits,bossStage,refreshRoster,identity:i=>({...players[i].root.userData.identity}),version:'three r'+T.REVISION,
+  return {frame,renderer,scene,get cam(){return playCam;},get floorView(){return playCam===floorCam;},projectGround,get groundScale(){return groundScale;},matchupPortraits,scoutPortraits,bossStage,kitPreview,refreshRoster,identity:i=>({...players[i].root.userData.identity}),version:'three r'+T.REVISION,
     feetCss:i=>toCss(new T.Vector3(g.p[i].x,0,g.p[i].y/sinP)),rimCss:()=>toCss(rimC),rimWorld:()=>rimC.clone(),ballCss:()=>toCss(ball.position),ballWorld:()=>ball.position.clone(),
     torsoCss:i=>toCss(players[i].spine.localToWorld(new T.Vector3(0,9,0))),visibleBalls:()=>scene.children.filter(o=>o===ball&&o.visible).length,
     markerCss:()=>ctrlRing.visible?toCss(ctrlRing.position):null,targetCss:()=>tgtRing.visible?toCss(tgtRing.position):null,

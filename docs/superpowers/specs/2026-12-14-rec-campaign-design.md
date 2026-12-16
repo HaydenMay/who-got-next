@@ -4,7 +4,7 @@
 
 ## Next Circuit design and roadmap (2026-12-16)
 
-**Status:** Roadmap step 1 implemented for review on branch `circuit-carry-crew` (not on main or live Pages; see *Implementation for review* below). Steps 2 and 3 are not started. The live build still drafts separately for each area. The rules below supersede the earlier proposals for a separate Career mode, a court-entry retry, and growth only on court clears.
+**Status:** Roadmap step 1 implemented for review on branch `circuit-carry-crew`; the Crew Locker (step 0 below) is implemented for review on `review/circuit-locker`, which carries step 1 with it (not on main or live Pages; see *Implementation for review* below). Steps 2 and 3 are not started. The live build still drafts separately for each area. The rules below supersede the earlier proposals for a separate Career mode, a court-entry retry, and growth only on court clears.
 
 ### Design: one Circuit run, one crew
 
@@ -50,6 +50,7 @@ Where it applies: draft builds only (the Pages `--playtest` build and `?procedur
 
 ### Roadmap: test before replacing the live flow
 
+0. **Crew Locker v1.4 (cosmetic rewards):** implemented for review on branch `review/circuit-locker` (art main `f337b67` + carry-crew `5b5355d`); not on main or live Pages. Design: `docs/superpowers/specs/2026-12-16-crew-locker-design.md`; plan and verification: `docs/superpowers/plans/2026-12-16-crew-locker.md`. Run history and favorites are not part of this pass.
 1. Prototype draft-once, crew carryover, full-run loss, and between-match saves. Preserve in-flight Classic saves, pending drafts/offers, and permanent clear history. Test that a reload does not change the crew, growth selection, or awarded gains.
 2. Playtest win-by-win growth and higher-tier recruits on the existing courts. Compare an original trio and a targeted recruit against The Board Room and Deadbolt. Neither recruitment nor lucky +2 rolls should be required to compete; specialists should still have exploitable weaknesses, and All-Arounders should not quietly become the best profile.
 3. Retest the right-corner route and verify at least two existing opponents create and convert different looks. If every crew can be beaten the same way, fix the matchup behavior before judging progression. After the slice plays well, make the new run the default **Circuit** and keep **Continue Classic Circuit** for in-flight legacy saves.

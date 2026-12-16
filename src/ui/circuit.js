@@ -71,17 +71,19 @@ const PROGRESS=(()=>{
       (zone==='park'&&old.has('rec'))||(zone==='rec'&&under.ok&&under.value==='1');
     return {saved,clearWrite,unlock};
   }
+  // Rewards could not be saved yet, so the durable clear waits; this page still treats the court as cleared (as for a failed clear write).
+  function sessionOnly(zone){sessionCleared.add(zone);const next=zone==='park'?'rec':zone==='rec'?'underpass':null;if(next)sessionOpen.add(next);return {saved:false,clearWrite:false,unlock:next?'failed':'already'};}
   const unlockZone=unlock;
   const unlocked=id=>id==='park'||state().open.has(id);
   const cleared=id=>state().done.has(id);
-  return {unlocked,cleared,unlock,complete};})();
+  return {unlocked,cleared,unlock,complete,sessionOnly};})();
 const challengeZone=w=>w==='rec'||w==='underpass';
 const proceduralOn=()=>WGN.procedural.enabled(typeof location==='undefined'?'':location.search);
 const CIRCUIT=(()=>{
   const D=WGN.circuit,N=D.opponents.length,clone=p=>({...p,ratings:p.ratings?{...p.ratings}:null});
   // Places share the flow and rules; each has N trios. 'park' is always open; others need PROGRESS.
   const places={park:{name:D.text.place.park,opponents:D.opponents},rec:D.rec,underpass:D.underpass};
-  const run={active:false,where:'park',game:0,wins:0,over:null,team:[],offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null,selected:false,completionSaved:null,proc:null,draft:null,crew:null,moved:null};
+  const run={active:false,where:'park',game:0,wins:0,over:null,team:[],offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null,selected:false,completionSaved:null,proc:null,draft:null,crew:null,moved:null,wl:[],newKits:[],rewardPending:null};
   // Crew run (checkpoint v6): run.draft is the one Park draft; run.crew = {v:1, seed, courts:{rec,underpass} (locals and bosses made
   // when the run starts), cleared:[courts finished this run], log:[{m,zone,grow:{name:{rating:+n}}}] (one entry per won matchup,
   // in order), focus:{m,picks:{name:[ratings]}}|null (this matchup's signature ratings, fixed at matchup start)}.
@@ -200,7 +202,8 @@ const CIRCUIT=(()=>{
     return {id:runId,where:run.where,game:run.game,wins:run.wins,team:run.team.map(savePlayer),cleared:[...run.cleared],
       pick:run.pick,offer:run.offer?{after:run.offer.after,used:run.offer.used,from:run.offer.from}:null,
       selected:run.selected,last:run.last?{s0:run.last.s0,s1:run.last.s1,opp:run.last.opp,game:run.last.game,won:run.last.won}:null,proc:run.proc?JSON.parse(JSON.stringify(run.proc)):undefined,
-      draft:run.draft?JSON.parse(JSON.stringify(run.draft)):undefined,crew:run.crew?JSON.parse(JSON.stringify(run.crew)):undefined};
+      draft:run.draft?JSON.parse(JSON.stringify(run.draft)):undefined,crew:run.crew?JSON.parse(JSON.stringify(run.crew)):undefined,
+      wl:!run.crew&&run.wl.length?JSON.parse(JSON.stringify(run.wl)):undefined};
   }
   function checkpoint(){
     if(!run.active||!runId)return false;
@@ -255,31 +258,60 @@ const CIRCUIT=(()=>{
     // A crew run: a finished Speed + IQ Park draft, carried through every court. Its later courts are made now, once.
     let crew=null;if(options.crew){if(where!=='park'||!draft||draft.v!==WGN.draft.schema)return false;crew=makeCrew(draft);if(!crew)return false;}
     runId=makeRunId();saveRevision=current.revision;saveState=current.status==='error'?'failed':'none';
-    Object.assign(run,{active:true,where,game:0,wins:0,over:null,offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null,selected:false,completionSaved:null,proc:null,draft,crew,moved:null,
+    Object.assign(run,{active:true,where,game:0,wins:0,over:null,offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null,selected:false,completionSaved:null,proc:null,draft,crew,moved:null,wl:[],newKits:[],rewardPending:null,
       team:draft?WGN.draft.picked(draft).map(clone):base.slice(0,3).map(clone)});
     apply();checkpoint();return true;
   }   // always the original trio
   function quit(){
     if(!run.active)return false;clearCheckpoint('quit');draftSixRatingsActive=false;
     if(base)base.forEach((p,k)=>ROSTER[k]=clone(p));if(baseName!==null)matchupData.teams[1].name=baseName;
-    Object.assign(run,{active:false,where:'park',game:0,wins:0,over:null,offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null,selected:false,completionSaved:null,team:[],proc:null,draft:null,crew:null,moved:null});
+    Object.assign(run,{active:false,where:'park',game:0,wins:0,over:null,offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null,selected:false,completionSaved:null,team:[],proc:null,draft:null,crew:null,moved:null,wl:[],newKits:[],rewardPending:null});
     runId=null;saveRevision=0;replaceSavedId=null;refresh();return true;
   }
+  // ---- Crew Locker credits. Evidence lives in the checkpoint (crew log entries / classic win list); it is credited only while this
+  // tab owns the saved run, keyed by run id + match index, so callbacks, resumes and stale tabs never double count.
+  // Stale = another tab (or a newer save) owns the checkpoint. With no readable save at all this tab is not proven stale.
+  function stale(){const c=readAttempt();return c.status==='valid'&&(c.run.id!==runId||c.revision!==saveRevision)||c.status==='future';}
+  const starters=()=>new Set((run.draft?WGN.draft.picked(run.draft):run.proc?run.proc.starters:(base||ROSTER).slice(0,3)).map(p=>p.name));
+  function matchRecord(score){const camp=isCampaign(),boss=camp?(run.pick==='boss'?(run.where==='rec'?'board':'deadbolt'):null):run.where==='park'&&run.game===N-1?'kings':null;
+    const own=starters(),ev=typeof LED!=='undefined'&&LED?LED.evidence():null;
+    return {k:runId+':'+(run.crew?run.crew.log.length:run.where+'.'+run.wins),zone:run.where,opp:camp?run.pick:run.game,boss,s:[score[0],score[1]],
+      rec:run.team.filter(p=>!own.has(p.name)).length,crew:!!run.crew,ev};}
+  const crewMatches=()=>run.crew.log.filter(e=>e.k).map(e=>({k:e.k,zone:e.zone,opp:e.opp,boss:e.boss??null,s:e.s,rec:e.rec,crew:true,ev:e.ev}));
+  function finalCredit(){const c=run.crew,last=c.log[c.log.length-1],picks=new Set(WGN.draft.picked(run.draft).map(p=>p.name)),
+      from=z=>new Set(c.courts[z].opponents.flat().map(p=>p.name)),park=new Set(run.draft.opponents.flat().map(p=>p.name)),rec=from('rec'),und=from('underpass'),
+      prof=new Map(crewPeople(run).map(p=>[p.name,p.profile])),kind=p=>p==='all'?'all':String(p).includes('+')?'pair':'single';
+    const final=run.team.map(p=>({name:p.name,origin:picks.has(p.name)?'draft':park.has(p.name)?'park':rec.has(p.name)?'rec':und.has(p.name)?'underpass':'other',
+      kind:kind(prof.get(p.name)),ratings:Object.fromEntries(Object.entries(p.ratings).map(([k,v])=>[k,v-((last.grow[p.name]||{})[k]||0)]))}));
+    const beat=z=>c.log.filter(e=>e.zone===z&&Number.isInteger(e.opp)).map(e=>e.opp);
+    return {kind:'run',k:runId,run:{k:runId,final,matches:crewMatches(),locals:{rec:beat('rec'),underpass:beat('underpass')},
+      localCount:{rec:c.courts.rec.opponents.length,underpass:c.courts.underpass.opponents.length}}};}
+  function lockerSync(extra=[]){if(typeof LOCKER==='undefined')return {status:'saved',newly:[]};
+    const ms=run.crew?crewMatches():run.wl;const r=LOCKER.credit([...ms.map(m=>({kind:'match',k:m.k,match:m})),...extra]);
+    if(r.newly.length)run.newKits=[...new Set([...run.newKits,...r.newly])];return r;}
+  // A Circuit is finished: the rewards must be saved (or safely queued) before the clear retires the run.
+  function finishClear(zone){if(stale()){saveState='conflict';run.rewardPending=zone;return false;}
+    const r=lockerSync(run.crew&&zone==='underpass'?[finalCredit()]:[]);
+    if(r.status==='failed'){const s=PROGRESS.sessionOnly(zone);run.completionSaved=false;run.unlock=s.unlock;saveState='rewardFailed';run.rewardPending=zone;return false;}
+    run.rewardPending=null;recordCompletion(zone);return true;}
+  function retryRewards(){const z=run.rewardPending;return z?finishClear(z):false;}
   function recordCompletion(zone){
     const result=PROGRESS.complete(zone,runId);run.completionSaved=result.saved;run.unlock=result.saved?'saved':result.unlock;
     if(result.saved)clearCheckpoint('clear');
     else saveState='clearFailed'; // Keep the pre-boss checkpoint so a failed clear write can be retried.
   }
   // A finished game. Only counts once, and only for a game that was actually started from the circuit pregame.
-  function gameOver(score){if(!run.active||!run.inGame)return false;run.inGame=false;const won=score[0]>score[1];
+  function gameOver(score){if(!run.active||!run.inGame)return false;run.inGame=false;const won=score[0]>score[1];run.newKits=[];
+    const record=won?matchRecord(score):null;
     run.last={s0:score[0],s1:score[1],opp:opp().name,game:run.game+1,won};
-    if(run.crew){crewGameOver(won);return true;}
+    if(run.crew){crewGameOver(won,record);return true;}
+    if(record)run.wl.push(record);
     if(isCampaign())campaignGameOver(won);
     else if(!won){run.over='lost';run.offer=null;run.selected=false;}
     else{run.wins++;run.selected=false;if(run.wins>=N){run.over='cleared';run.offer=null;}else run.offer={after:run.wins,used:false,from:run.game};}
-    if(run.over==='lost')clearCheckpoint('loss');
-    else if(run.over==='cleared')recordCompletion(run.where);
-    else checkpoint();
+    if(run.over==='lost'){if(!stale())lockerSync();clearCheckpoint('loss');}
+    else if(run.over==='cleared')finishClear(run.where);
+    else if(checkpoint())lockerSync();
     return true;}
   // Defeat discards recruits and qualification only. A boss win never offers a recruit.
   function campaignGameOver(won){const picked=run.pick;run.game++;
@@ -299,26 +331,27 @@ const CIRCUIT=(()=>{
   function crewFocus(){const c=run.crew,m=c.log.length;
     if(!c.focus||c.focus.m!==m)c.focus={m,picks:Object.fromEntries(run.team.map(p=>[p.name,WGN.draft.growthFocus(c.seed,m,p)]))};return c.focus.picks;}
   // One growth award per won matchup, to the trio that played it; recorded as applied (after the ceiling) in the run's log.
-  function crewGrow(){const c=run.crew,m=c.log.length,picks=crewFocus(),ceiling=WGN.draft.growth.ceiling,entry={m,zone:run.where,grow:{}};
+  function crewGrow(record){const c=run.crew,m=c.log.length,picks=crewFocus(),ceiling=WGN.draft.growth.ceiling,entry={m,zone:run.where,grow:{}};
+    if(record)Object.assign(entry,{k:record.k,opp:record.opp,boss:record.boss,s:record.s,rec:record.rec,ev:record.ev});
     for(const p of run.team){const f=picks[p.name]||WGN.draft.growthFocus(c.seed,m,p),roll=WGN.draft.growthRoll(c.seed,m,p,f),d={};
       for(const k of WGN.draft.keys){const v=Math.max(0,Math.min(roll[k],ceiling-p.ratings[k]));d[k]=v;p.ratings[k]+=v;}entry.grow[p.name]=d;}
     c.log.push(entry);c.focus=null;}
   // Permanent clears for courts this run finished. Written after the checkpoint that moved on, and retried until they stick.
   function crewClears(){if(!run.crew)return;for(const z of run.crew.cleared){const c=readCircuitClears();if(c.status==='valid'&&c.lastRun[z]===runId)continue;
     const r=PROGRESS.complete(z,runId);if(!r.saved)run.unlock='failed';}}
-  function crewGameOver(won){
-    if(!won){Object.assign(run,{over:'lost',offer:null,selected:false});run.crew.focus=null;clearCheckpoint('loss');return;}
-    crewGrow();const picked=run.pick;run.selected=false;
+  function crewGameOver(won,record){
+    if(!won){Object.assign(run,{over:'lost',offer:null,selected:false});run.crew.focus=null;if(!stale())lockerSync();clearCheckpoint('loss');return;}
+    crewGrow(record);const picked=run.pick;run.selected=false;
     if(isCampaign()){run.game++;run.wins++;
-      if(picked==='boss'){if(run.where==='underpass'){Object.assign(run,{over:'cleared',offer:null});apply();recordCompletion('underpass');return;}crewAdvance();return;}
+      if(picked==='boss'){if(run.where==='underpass'){Object.assign(run,{over:'cleared',offer:null});apply();finishClear('underpass');return;}crewAdvance();return;}
       if(!run.cleared.includes(picked)){run.cleared.push(picked);run.offer={after:run.wins,used:false,from:picked};}
-      apply();checkpoint();return;}
+      apply();if(checkpoint())lockerSync();return;}
     run.wins++;if(run.wins>=N){crewAdvance();return;}
-    run.offer={after:run.wins,used:false,from:run.game};apply();checkpoint();}
+    run.offer={after:run.wins,used:false,from:run.game};apply();if(checkpoint())lockerSync();}
   // A court is finished: the same crew moves to the next court's board. Save first, then write the permanent clear.
   function crewAdvance(){const from=run.where,to=CIRCUIT_ZONES[CIRCUIT_ZONES.indexOf(from)+1];run.crew.cleared.push(from);
     run.moved={from,to,last:run.last};Object.assign(run,{where:to,game:0,wins:0,offer:null,cleared:[],pick:null,selected:false,last:null,unlock:null});
-    apply();checkpoint();crewClears();}
+    apply();if(checkpoint())lockerSync();crewClears();}
   const recQualified=()=>run.cleared.length>=campaign().qualify;
   // Pick the next Rec game: a local not yet beaten in this attempt, or the boss once qualified. Any recruit offer is resolved first.
   function choose(id){if(!isCampaign()||run.over||run.inGame||(run.offer&&!run.offer.used))return false;
@@ -390,8 +423,9 @@ const CIRCUIT=(()=>{
     const team=data.team.map(p=>{const out=clone(p);if(profiles)out.profile=profiles.get(p.name);return out;});
     Object.assign(run,{active:true,where:data.where,game:data.game,wins:data.wins,over:null,team,offer:data.offer?{...data.offer}:null,
       inGame:false,last:data.last?{...data.last}:null,unlock:null,cleared:[...data.cleared],pick:data.pick,selected:data.selected,completionSaved:null,proc:data.proc?JSON.parse(JSON.stringify(data.proc)):null,
-      draft:data.draft?JSON.parse(JSON.stringify(data.draft)):null,crew:data.crew?JSON.parse(JSON.stringify(data.crew)):null,moved:null});
-    apply();crewClears();return true;
+      draft:data.draft?JSON.parse(JSON.stringify(data.draft)):null,crew:data.crew?JSON.parse(JSON.stringify(data.crew)):null,moved:null,
+      wl:!data.crew&&Array.isArray(data.wl)?JSON.parse(JSON.stringify(data.wl.slice(0,12))):[],newKits:[],rewardPending:null});
+    apply();lockerSync();crewClears();return true;
   }
   function saveMessage(){
     if(saveState==='conflict')return D.text.saveConflict;
@@ -399,13 +433,16 @@ const CIRCUIT=(()=>{
     if(saveState==='invalid')return D.text.saveInvalid;
     if(saveState==='failed')return D.text.saveFailed;
     if(saveState==='lossClearFailed')return D.text.lossClearFailed;
+    if(saveState==='rewardFailed')return WGN.locker.text.rewardFailed;
     if(saveState==='clearFailed'||run.completionSaved===false)return D.text.clearFailed;
     return '';
   }
   function clearState(){const c=readCircuitClears();return c.status==='valid'?{...c,cleared:[...c.cleared]}:{status:c.status,revision:c.revision,cleared:[],lastRun:{}};}
   return {run,start,quit,gameOver,keep,swap,canSwap,beaten,lead,opp,choose,recState,openDraft,pendingDraft,draftPick,finishDraft,final:w=>list(w)[N-1],place:w=>places[w||run.where],games:N,clone,
-    markSelected,savedRun,resume,saveStatus:()=>saveState,saveMessage,clearState,lastGrowth:()=>run.crew&&run.crew.log.length?run.crew.log[run.crew.log.length-1]:null};
+    markSelected,savedRun,resume,retryRewards,saveStatus:()=>saveState,saveMessage,clearState,lastGrowth:()=>run.crew&&run.crew.log.length?run.crew.log[run.crew.log.length-1]:null};
 })();
+// The Blue side's kit colors: the equipped Crew Locker kit during a Circuit run, else null (Quick Game keeps the default look).
+function circuitKit(){return CIRCUIT.run.active&&typeof lockerKitColors==='function'?lockerKitColors():null;}
 // The current Circuit opponent's hidden tendency (The Rec), or null (Quick Game, The Park, no active game). Read by plan.js.
 function circuitTendency(){const r=CIRCUIT.run,o=r.active&&!r.over?CIRCUIT.opp():null;return o?o.tendency||null:null;}
 
@@ -425,6 +462,9 @@ function showCircuit(view,pick){circuitSwitched();circuitView=view;circuitPick=p
   // A synchronous warm-up render can take longer than the ghost-click window. Start the guard again once the new controls exist.
   circuitSwitched();}
 // The clear screen's progression line: saved, or an honest note that this device could not save it.
+// Kits this result unlocked, for the result screens ('' when none).
+function circuitKitNote(){const kits=CIRCUIT.run.newKits||[];if(!kits.length)return '';
+  return WGN.locker.text.unlocked(kits.length)+(kits.length===1?': ':' · ')+kits.map(id=>LOCKER.kit(id).name).join(', ');}
 function circuitUnlockNote(){const {unlock:u,where}=CIRCUIT.run;if(where==='underpass')return '';const T=where==='rec'?CT.underpass:CT;return u==='saved'?T.unlocked:u==='failed'?T.unlockFailed:'';}
 // The Rec has no separate intro: entering starts (or resumes) the attempt at its board, so the boss stays unrevealed.
 function showScout(place){circuitPlace=place||'park';if(challengeZone(circuitPlace)){
@@ -660,6 +700,9 @@ function renderCircuit(){
   circuitEl.classList.toggle('circuit-recruit-compare',comparing);
   if(comparing)add(cBtn(CT.map,circuitReturnToMap,'secondary recruit-map-back'));
   const saveMessage=CIRCUIT.saveMessage();if(saveMessage)add(cEl('p','circuit-save-note',saveMessage));
+  if(['offer','court-cleared','lost','cleared'].includes(circuitView)){
+    const note=circuitKitNote();if(note)add(cEl('p','circuit-kit-note',note));
+    if(CIRCUIT.saveStatus()==='rewardFailed')row(cBtn(WGN.locker.text.retry,()=>{CIRCUIT.retryRewards();renderCircuit();},'secondary'));}
   const last=r.last;
   circuitEl.classList.toggle('circuit-offer-view',circuitView==='offer'||circuitView==='confirm-keep');
   circuitEl.classList.toggle('circuit-rec',circuitView==='rec-pick');   // Rec board: the gym-wall scene styling, scoped to this view
