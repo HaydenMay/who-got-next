@@ -1,9 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('path'),{load}=require('./harness.cjs');
 const file=path.join(__dirname,'../dist/who-got-next.html');
 test('pregame reads real roster values and changes with lineup; blank names and missing ratings are honest',()=>{const G=load(file,{preset:'player-roles'});const read=js=>JSON.parse(G.run(`JSON.stringify(${js})`));
- assert.deepEqual(read('rosterStats(matchupRoster[0])').map(x=>x.value),[60,55,50]);assert.deepEqual(read('rosterStats(matchupRoster[1])').map(x=>x.value),[90,45,45]);assert.deepEqual(read('rosterStats(matchupRoster[4])').map(x=>x.value),[65,55,80]);
+ // six rows in fixed order (Jump Shooting, Finishing, Defense, Rebounding, Speed, IQ); this three-rating roster has no Finishing/Speed/IQ
+ assert.deepEqual(read('rosterStats(matchupRoster[0])').map(x=>x.value),[60,null,55,50,null,null]);assert.deepEqual(read('rosterStats(matchupRoster[1])').map(x=>x.value),[90,null,45,45,null,null]);assert.deepEqual(read('rosterStats(matchupRoster[4])').map(x=>x.value),[65,null,55,80,null,null]);
  assert.equal(G.run('rosterLabel(matchupRoster[0])'),'#5');G.run("matchupRoster[0].displayName='  May  '");assert.equal(G.run('rosterLabel(matchupRoster[0])'),'May');G.run("matchupRoster[0].displayName='  '");assert.equal(G.run('rosterLabel(matchupRoster[0])'),'#5');
- assert.deepEqual(read('rosterStats({ratings:null})').map(x=>x.value),[null,null,null]);G.run("applyLineups('bigs')");assert.deepEqual(read('rosterStats(matchupRoster[3])').map(x=>x.value),[65,55,80]);
+ assert.deepEqual(read('rosterStats({ratings:null})').map(x=>x.value),[null,null,null,null,null,null]);G.run("applyLineups('bigs')");assert.deepEqual(read('rosterStats(matchupRoster[3])').map(x=>x.value),[65,null,55,80,null,null]);
 });
 test('one-shot pregame sequence waits 2.8 seconds per team and cancels cleanly',()=>{const G=load(file,{preset:'player-roles'});
  const run=js=>JSON.parse(G.run(`JSON.stringify((()=>{${js}})())`));

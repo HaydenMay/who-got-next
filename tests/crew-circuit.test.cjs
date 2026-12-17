@@ -105,7 +105,7 @@ test('classic saves written by main keep classic rules: a v5 Rec offer, a v5 Par
   const s={'wgn-progress':'{"v":1,"unlocked":["rec"]}','wgn-underpass-v1':'1',[RUN]:CLASSIC.v5RecOffer},G=game(s);
   assert.equal(G.run('CIRCUIT.resume()'),true);assert.equal(G.run('CIRCUIT.run.crew'),null);assert.equal(s[RUN],CLASSIC.v5RecOffer,'resume writes nothing');
   keep(G);assert.equal(saved(s).v,5);recGame(G,0,false);assert.equal(s[RUN],undefined);assert.equal(G.run('circuitView'),'lost');
-  const p={[RUN]:CLASSIC.v5ParkSelected},P=game(p);P.el['#homeContinueCircuit'].onclick();P.el['#mapPlay'].onclick();assert.equal(P.run('circuitView'),null,'straight to its selected pregame');
+  const p={[RUN]:CLASSIC.v5ParkSelected},P=game(p);P.el['#homeContinueCircuit'].onclick();assert.equal(P.run('circuitView'),null,'straight to its selected pregame');
   result(P,true);assert.equal(saved(p).v,5);assert.equal(P.run('CIRCUIT.run.crew'),null);
   // pending: a classic Underpass draft finishes as a classic Underpass run; a pending Park draft becomes this run's crew draft, offers verbatim
   const q={'wgn-progress':'{"v":1,"unlocked":["rec"]}','wgn-underpass-v1':'1',[DRAFT]:CLASSIC.pendingDrafts},Q=game(q),pend=JSON.parse(CLASSIC.pendingDrafts).drafts;

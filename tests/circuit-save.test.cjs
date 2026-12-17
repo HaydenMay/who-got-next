@@ -31,9 +31,10 @@ test('leaving the Rec local board for the map or Home preserves the attempt and 
   assert.equal(G.run('mapScreen.classList.contains("hide")'),false);
   assert.equal(G.run('CIRCUIT.run.active'),true);assert.equal(G.run('CIRCUIT.savedRun().available'),true);
   assert.equal(JSON.parse(storage[RUN]).run.where,'rec');
-  tap(G,'mapBack');assert.equal(G.run('homeScreen.classList.contains("hide")'),false);
-  assert.equal(G.run('CIRCUIT.savedRun().available'),true,'Home keeps Continue available');
-  tap(G,'homeContinueCircuit');assert.equal(G.run('mapScreen.classList.contains("hide")'),false);tap(G,'mapPlay');assert.equal(G.run('CIRCUIT.run.active'),true);
+  // Court Map Back returns to the Play picker, which offers Continue; Continue resumes the run directly (no map detour).
+  tap(G,'mapBack');assert.equal(G.run('modeScreen.classList.contains("hide")'),false);assert.equal(G.el['#homeContinueCircuit'].classList.contains('hide'),false);
+  assert.equal(G.run('CIRCUIT.savedRun().available'),true,'the picker keeps Continue available');
+  tap(G,'homeContinueCircuit');assert.equal(G.run('modeScreen.classList.contains("hide")'),true);assert.equal(G.run('CIRCUIT.run.active'),true);
   assert.equal(G.run('CIRCUIT.run.where'),'rec');assert.equal(G.run('CIRCUIT.run.wins'),1);
   assert.deepEqual(Array.from(G.run('CIRCUIT.run.cleared')),[0]);assert.equal(G.run('circuitView'),'rec-pick');
 });
@@ -55,7 +56,7 @@ test('a pending Rec recruit offer survives a non-destructive map and Home detour
   G.run("CIRCUIT.start('rec');CIRCUIT.choose(0)");finish(G,true);
   assert.equal(G.run('circuitView'),'offer');assert.equal(G.run('CIRCUIT.canSwap()'),true);
   G.run('circuitReturnToMap()');assert.equal(G.run('CIRCUIT.run.active'),true);
-  tap(G,'mapBack');tap(G,'homeContinueCircuit');assert.equal(G.run('mapScreen.classList.contains("hide")'),false);tap(G,'mapPlay');
+  tap(G,'mapBack');tap(G,'homeContinueCircuit');assert.equal(G.run('mapScreen.classList.contains("hide")'),true,'Continue goes straight back to the run');
   assert.equal(G.run('circuitView'),'offer');assert.equal(G.run('CIRCUIT.canSwap()'),true);
   assert.equal(G.run('CIRCUIT.run.offer.used'),false);assert.equal(G.run('CIRCUIT.run.wins'),1);
 });
@@ -66,8 +67,9 @@ test('a selected matchup saves a pregame checkpoint and Continue restarts it wit
   const raw=JSON.parse(storage[RUN]);assert.equal(raw.v,1);assert.equal(raw.run.where,'park');assert.equal(raw.run.selected,true);
   assert.equal(raw.run.team.length,3);assert.ok(raw.run.team[0].ratings);assert.ok(raw.run.team[0].look);
   const B=game(storage);assert.equal(B.run('CIRCUIT.run.active'),false,'cold launch waits on Home');assert.equal(B.run('g.active'),false);
-  B.el['#homeContinueCircuit'].onclick();assert.equal(B.run('mapScreen.classList.contains("hide")'),false);B.el['#mapPlay'].onclick();
+  B.el['#homeContinueCircuit'].onclick();assert.equal(B.run('mapScreen.classList.contains("hide")'),true,'no map detour');
   assert.equal(B.run('homeScreen.classList.contains("hide")'),true,'Continue dismisses Home before showing the matchup');
+  assert.equal(B.run('modeScreen.classList.contains("hide")'),true);assert.equal(B.run('matchupScreen.classList.contains("hide")'),false);
   assert.equal(B.run('CIRCUIT.run.active'),true);assert.equal(B.run('CIRCUIT.run.where'),'park');
   assert.equal(B.run('CIRCUIT.run.inGame'),false);assert.equal(B.run('g.score[0]'),0);assert.notEqual(B.run('g.p[0].x'),73);
   assert.equal(B.run('matchupView'),'your');

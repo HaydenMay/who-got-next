@@ -27,6 +27,11 @@ const TEXT={
     redShootsOpen:'Red lets it fly, open', redShootsContested:'Red shoots, contested', openCornerTag:'Open corner · ',
     blueSteal:'Blue steals it!', redSteal:'Red jumped the pass', redCatch:'Red caught it', blueCatch:'Catch. Your move.', cornerCatch:'Corner catch… close out!',
     scores:(tag,t,pts)=>tag+TEXT.team[t]+' scores +'+pts, misses:(why,t)=>why+' · '+TEXT.team[t]+' misses'},
+  // Routine play-by-play the live note no longer shows (the sim still sets it; tests and AI read g.msg unchanged). The note keeps shot
+  // feedback (Red's shot open/contested, makes, misses, rebounds, steals), the check / pass-first / clear / shot-clock prompts, the
+  // pass-confirm and cut-off instructions, and the result. Score and clock live in the HUD.
+  quietMsg:['redKick','redBeat','redPullUp','redSwing','redReset','redOpenLook','redLateClock','redStopperPass','redOutlet','redForced','redCutOff',
+    'passBlue','passRed','blueCatch','redCatch','cornerCatch','redFirstPass','clearedRed'],
   hud:{gameScore:(b,r)=>'<span class=blue>'+TEXT.teamCaps[0]+' '+b+'</span> : <span class=red>'+r+' '+TEXT.teamCaps[1]+'</span>',
     drillScore:(s,k)=>'<span class=blue>STOPS '+s+'</span> · <span class=red>'+k+' BUCKETS</span>',
     rulesGame:()=>'FIRST TO '+CFG.winScore+winRule(' · ','WIN BY '), rulesDrill:'DEFENSE DRILL · 1V1', ballClock:(t,s)=>TEXT.teamCaps[t]+' BALL · '+s+'s'},

@@ -263,11 +263,14 @@ const CIRCUIT=(()=>{
     apply();checkpoint();return true;
   }   // always the original trio
   function quit(){
-    if(!run.active)return false;clearCheckpoint('quit');draftSixRatingsActive=false;
+    if(!run.active)return false;clearCheckpoint('quit');drop();return true;
+  }
+  // Put this tab's run down without touching its checkpoint (Start New Run: the saved run stays until the new draft's last pick).
+  function release(){if(!run.active||run.inGame)return false;drop();return true;}
+  function drop(){draftSixRatingsActive=false;
     if(base)base.forEach((p,k)=>ROSTER[k]=clone(p));if(baseName!==null)matchupData.teams[1].name=baseName;
     Object.assign(run,{active:false,where:'park',game:0,wins:0,over:null,offer:null,inGame:false,last:null,unlock:null,cleared:[],pick:null,selected:false,completionSaved:null,team:[],proc:null,draft:null,crew:null,moved:null,wl:[],newKits:[],rewardPending:null});
-    runId=null;saveRevision=0;replaceSavedId=null;refresh();return true;
-  }
+    runId=null;saveRevision=0;replaceSavedId=null;refresh();}
   // ---- Crew Locker credits. Evidence lives in the checkpoint (crew log entries / classic win list); it is credited only while this
   // tab owns the saved run, keyed by run id + match index, so callbacks, resumes and stale tabs never double count.
   // Stale = another tab (or a newer save) owns the checkpoint. With no readable save at all this tab is not proven stale.
@@ -394,6 +397,8 @@ const CIRCUIT=(()=>{
     const S=schema===WGN.draft.legacy.schema?WGN.draft.legacy:schema===WGN.draft.dribble.schema?WGN.draft.dribble:WGN.draft;
     const d=S.generate(Number.isInteger(seed)?seed>>>0:freshSeed(),zone);writeDraft(zone,d);return d;
   }
+  // Start New Run: a pending Park draft is thrown away so the next openDraft deals a fresh one. Never touches the saved run.
+  function discardDraft(zone){if(!pendingDraft(zone))return true;return writeDraft(zone,null)!==false;}
   function draftPick(zone,index){const d=pendingDraft(zone);
     if(!d||d.picks.length>=WGN.draft.picks||!(Number.isInteger(index)&&index>=0&&index<d.offers[d.picks.length].length))return false;
     writeDraft(zone,{...d,picks:[...d.picks,index]});return true;}
@@ -438,7 +443,7 @@ const CIRCUIT=(()=>{
     return '';
   }
   function clearState(){const c=readCircuitClears();return c.status==='valid'?{...c,cleared:[...c.cleared]}:{status:c.status,revision:c.revision,cleared:[],lastRun:{}};}
-  return {run,start,quit,gameOver,keep,swap,canSwap,beaten,lead,opp,choose,recState,openDraft,pendingDraft,draftPick,finishDraft,final:w=>list(w)[N-1],place:w=>places[w||run.where],games:N,clone,
+  return {run,start,quit,release,discardDraft,gameOver,keep,swap,canSwap,beaten,lead,opp,choose,recState,openDraft,pendingDraft,draftPick,finishDraft,final:w=>list(w)[N-1],place:w=>places[w||run.where],games:N,clone,
     markSelected,savedRun,resume,retryRewards,saveStatus:()=>saveState,saveMessage,clearState,lastGrowth:()=>run.crew&&run.crew.log.length?run.crew.log[run.crew.log.length-1]:null};
 })();
 // The Blue side's kit colors: the equipped Crew Locker kit during a Circuit run, else null (Quick Game keeps the default look).
@@ -480,7 +485,7 @@ function circuitPregame(){hideCircuit();circuitSwitched();menu.classList.add('hi
   if(matchupSub)matchupSub.textContent=recSub||parkSub||matchupSubText;
   // The Rec: one scouting line for the chosen team, and a Rec-scoped pregame accent (The Park and Quick Game unchanged).
   const scoutLine=document.getElementById('matchupScout'),ro=recSub||parkSub?CIRCUIT.opp():null;
-  if(scoutLine){scoutLine.textContent=ro&&ro.scout||'';scoutLine.classList.toggle('hide',!(ro&&ro.scout));}
+  const scout=crewCopy(ro);if(scoutLine){scoutLine.textContent=scout;scoutLine.classList.toggle('hide',!scout);}
   matchupScreen.classList.toggle('rec-pregame',!!recSub);matchupScreen.classList.toggle('park-pregame',!!parkSub);
   syncCircuitButtons();matchupView='your';renderMatchup();matchupScreen.classList.remove('hide');
   if(typeof window==='undefined'||typeof setTimeout!=='function')return;
@@ -537,7 +542,7 @@ function ratingRows(card,rows,withDelta){const host=rows.some(r=>r.full)?cEl('sp
   rows.forEach(r=>host.appendChild(ratingCell(r,withDelta)));if(host!==card)card.appendChild(host);}
 const validRecruitIndex=i=>Number.isInteger(i)&&i>=0&&i<3;
 function recruitGrid(players,key,pick,offer){
-  const grid=cEl('div','recruit-grid');const chosen=key==='slot'&&validRecruitIndex(pick.recruit)?CIRCUIT.beaten().players[pick.recruit]:null;
+  const grid=cEl('div','recruit-grid'+(players.some(iqRated)?' aligned':''));const chosen=key==='slot'&&validRecruitIndex(pick.recruit)?CIRCUIT.beaten().players[pick.recruit]:null;
   const faces=[],withFaces=typeof GL?.scoutPortraits==='function';
   players.forEach((player,i)=>{
     const card=cEl('button','recruit-card');card.type='button';card.dataset.selection=key+i;card.setAttribute('aria-pressed',String(pick[key]===i));
@@ -574,15 +579,22 @@ const REC_ART={
   lock:'<svg viewBox="0 0 64 64"><path d="M20 28v-7a12 12 0 0 1 24 0v7" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><rect x="13" y="28" width="38" height="28" rx="5" fill="currentColor"/><circle cx="32" cy="40" r="4" fill="var(--paper,#222)"/><path d="M32 42v7" stroke="var(--paper,#222)" stroke-width="4" stroke-linecap="round"/></svg>',
   check:'<svg viewBox="0 0 64 64"><path d="M14 34 27 47 51 17" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
+// The line a flyer and the pregame print under a crew's name. A crew with a hidden plan (The Rec / The Underpass locals and both
+// bosses) keeps its authored scouting line: it describes how that plan plays, which a draft never changes. A Park crew's authored line
+// describes its authored players, so a crew of generated players (draft runs) shows its real lineup instead, by the same archetype
+// labels its cards use. Names and ids never change.
+function crewCopy(o){if(!o)return '';const P=o.players;
+  if(!o.tendency&&Array.isArray(P)&&P.length&&P.every(p=>typeof p.profile==='string'))return CT.lineup(P.map(p=>WGN.draft.labelOf(p.profile)));
+  return o.scout||o.blurb||'';}
 function recArt(name,cls){const s=cEl('span',cls);s.setAttribute('aria-hidden','true');s.innerHTML=REC_ART[name]||'';return s;}
 const recReduced=()=>{try{return typeof window!=='undefined'&&!!window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(_){return false;}};
 let recLaunch=0,recSeq=0,recStageRun=null;   // recLaunch: the one pending launch for this board render (quick taps cannot launch twice)
 function recFlyer(o,id,state,quiet,launch=recPick){const T=CT.rec,f=o.flyer||{},b=cEl('button','rec-flyer rec-flyer-'+(f.mark||'plain')+(quiet?' rec-flyer-quiet':'')+(state==='beaten'?' rec-flyer-beaten':''));
   b.type='button';b.setAttribute('data-challenge',String(id));b.disabled=state!=='next';
   if(b.style&&b.style.setProperty){b.style.setProperty('--paper',f.paper);b.style.setProperty('--ink',f.ink);b.style.setProperty('--accent',f.accent);b.style.setProperty('--tilt',(f.tilt||0)+'deg');}
-  b.setAttribute('aria-label',T.flyerLabel(o.name,o.scout)+(state==='beaten'?' '+T.beatenLabel+'.':state==='locked'?' '+CT.park.lockedLabel:''));
+  const copy=crewCopy(o);b.setAttribute('aria-label',T.flyerLabel(o.name,copy)+(state==='beaten'?' '+T.beatenLabel+'.':state==='locked'?' '+CT.park.lockedLabel:''));
   b.appendChild(cEl('span','rec-tape'));b.appendChild(recArt(f.mark,'rec-flyer-art'));
-  b.appendChild(cEl('strong','rec-flyer-name',o.name));b.appendChild(cEl('span','rec-flyer-hook',o.scout||o.blurb));
+  b.appendChild(cEl('strong','rec-flyer-name',o.name));b.appendChild(cEl('span','rec-flyer-hook',copy));
   if(state==='locked')b.appendChild(recArt('lock','park-flyer-lock'));else b.appendChild(cEl('span','rec-flyer-cta',state==='beaten'?T.stamp:T.callNext));
   if(state==='beaten'){const st=cEl('span','rec-stamp');st.setAttribute('aria-hidden','true');st.appendChild(recArt('check','rec-stamp-art'));st.appendChild(cEl('span','',T.stamp));b.appendChild(st);}
   if(state==='next')bindTap(b,()=>launch(id));return b;}

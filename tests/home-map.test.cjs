@@ -33,14 +33,15 @@ test('locked locations are inert; cleared locations expose their saved state',()
   assert.equal(G.el['#mapParkState'].textContent,'Cleared');assert.equal(G.el['#mapLocationPark'].getAttribute('data-state'),'cleared');
 });
 
-test('Home Continue routes to the selected saved venue on the map; only shared Play resumes the pending offer',()=>{
+test('Play > Continue resumes the saved venue directly (pending offer intact); the Court Map still routes to it',()=>{
   const storage={'wgn-progress':'{"v":1,"unlocked":["rec"]}'};const saved=recOffer(storage);const G=game(storage);
-  tap(G,'homeContinueCircuit');
-  assert.equal(G.run('mapScreen.classList.contains("hide")'),false,'Continue is a route to the map');
-  assert.equal(G.run('homeScreen.classList.contains("hide")'),true);
-  assert.equal(G.run('CIRCUIT.run.active'),false,'the saved attempt remains un-restored until Play');assert.equal(storage[RUN],saved);
-  assert.equal(G.el['#mapLocationRec'].getAttribute('aria-pressed'),'true');assert.equal(G.el['#mapPlay'].textContent,'Continue The Rec');
-  tap(G,'mapPlay');assert.equal(G.run('CIRCUIT.run.active'),true);assert.equal(G.run('CIRCUIT.canSwap()'),true);assert.equal(G.run('circuitView'),'offer');
+  tap(G,'homePlay');assert.equal(G.run('modeScreen.classList.contains("hide")'),false);
+  assert.equal(G.el['#homeContinueLabel'].textContent,'Continue The Rec');assert.equal(G.el['#homeContinueDetail'].textContent,'Recruit offer waiting');
+  assert.equal(G.run('CIRCUIT.run.active'),false,'opening the picker restores nothing');assert.equal(storage[RUN],saved);
+  tap(G,'homeContinueCircuit');assert.equal(G.run('mapScreen.classList.contains("hide")'),true,'no map detour');
+  assert.equal(G.run('CIRCUIT.run.active'),true);assert.equal(G.run('CIRCUIT.canSwap()'),true);assert.equal(G.run('circuitView'),'offer');
+  const M=game(storage);tap(M,'homeCircuit');assert.equal(M.el['#mapLocationRec'].getAttribute('aria-pressed'),'true');assert.equal(M.el['#mapPlay'].textContent,'Continue The Rec');
+  tap(M,'mapPlay');assert.equal(M.run('circuitView'),'offer');
 });
 
 test('choosing another unlocked venue does not replace a saved run until shared Play is confirmed',()=>{

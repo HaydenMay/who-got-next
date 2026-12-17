@@ -46,7 +46,12 @@ function createPregameSequence({schedule,cancel,isAvailable,isReduced,onView,onS
 function cancelMatchupAuto(){if(autoPregame)autoPregame.stop();}
 
 const rosterLabel=p=>typeof p.displayName==='string'&&p.displayName.trim()?p.displayName.trim():'#'+p.jersey;
-const rosterStats=p=>[['Shooting',p.ratings&&p.ratings.three],['Defense',p.ratings&&p.ratings.defense],['Rebounding',p.ratings&&p.ratings.rebounding]].map(([name,value])=>({name,value:Number.isFinite(value)?value:null}));
+// Pregame stats: always the six ratings, full names, fixed order. A player without one (Quick Play's authored three-rating roster)
+// shows a dash and an empty bar for it rather than hiding the row, so every card has the same six rows.
+const PREGAME_STATS=WGN.circuit.text.statIQ;
+const rosterStats=p=>Object.entries(PREGAME_STATS).map(([key,label])=>{const value=p.ratings&&p.ratings[key];return {key,name:label.full,value:Number.isFinite(value)?value:null};});
+// The archetype line: the player's real draft profile / archetype (the same label his draft card used), else the authored role name.
+const rosterRole=p=>(typeof p.profile==='string'||typeof p.archetype==='string')&&typeof draftRole==='function'?draftRole(p):CFG.playerRatings?(TEXT.roleName[p.role]||'—'):'';
 const matchTabs=[['your','#viewYour'],['opponent','#viewOpponent'],['faceoff','#viewFaceoff']];
 matchTabs.forEach(([view,selector])=>{const b=document.querySelector(selector);if(b)bindTap(b,()=>{cancelMatchupAuto();matchupView=view;renderMatchup();});});
 function renderMatchup(){
@@ -64,11 +69,12 @@ function renderMatchup(){
       const portrait=document.createElement('canvas');portrait.width=128;portrait.height=128;portrait.id='matchupPortrait'+(side*3+slot);portrait.setAttribute('aria-hidden','true');card.appendChild(portrait);
       const details=document.createElement('div');details.className='roster-details';
       const heading=document.createElement('div');heading.className='roster-name';heading.textContent=rosterLabel(player);details.appendChild(heading);
-      const role=document.createElement('div');role.className='roster-role';role.textContent=CFG.playerRatings?(TEXT.roleName[player.role]||'—'):'—';details.appendChild(role);
-      rosterStats(player).forEach(({name,value})=>{const line=document.createElement('div');line.className='rating-line';
+      const role=document.createElement('div');role.className='roster-role';role.textContent=rosterRole(player)||'—';details.appendChild(role);
+      const stats=document.createElement('div');stats.className='roster-stats';details.appendChild(stats);
+      rosterStats(player).forEach(({name,value})=>{const line=document.createElement('div');line.className='rating-line';line.setAttribute('aria-label',name+' '+(value===null?'not rated':value));
         const lab=document.createElement('span');lab.textContent=name;line.appendChild(lab);
         const track=document.createElement('span');track.className='rating-track';track.setAttribute('aria-hidden','true');const fill=document.createElement('i');fill.className='rating-fill';fill.style.setProperty('--rating',String(value===null?0:Math.max(0,Math.min(100,value))/100));track.appendChild(fill);line.appendChild(track);
-        const num=document.createElement('strong');num.textContent=value===null?'—':String(value);line.appendChild(num);details.appendChild(line);});
+        const num=document.createElement('strong');num.textContent=value===null?'—':String(value);line.appendChild(num);stats.appendChild(line);});
       card.appendChild(details);section.appendChild(card);
     });matchupRows.appendChild(section);
   }else matchupData.teams.forEach((team,side)=>{
@@ -80,7 +86,7 @@ function renderMatchup(){
       const tile=document.createElement('div');tile.className='matchup-player';
       const portrait=document.createElement('canvas');portrait.width=128;portrait.height=128;portrait.id='matchupPortrait'+(side*3+slot);portrait.setAttribute('aria-hidden','true');tile.appendChild(portrait);
       const label=document.createElement('span');label.textContent=rosterLabel(player);tile.appendChild(label);
-      if(CFG.playerRatings){const rl=document.createElement('small');rl.className='matchup-role';rl.textContent=TEXT.roleName[player.role];tile.appendChild(rl);}   // experimental roles playtest
+      const roleText=rosterRole(player);if(roleText){const rl=document.createElement('small');rl.className='matchup-role';rl.textContent=roleText;tile.appendChild(rl);}
       grid.appendChild(tile);
     });row.appendChild(grid);matchupRows.appendChild(row);
   });

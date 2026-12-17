@@ -42,6 +42,20 @@ WGN.circuit={
     abandonConfirm:'Quit Run',
     cancel:'Cancel',
     continueRun:zone=>'Continue '+zone,
+    // A generated crew's real lineup, by its cards' archetype labels: 'Popper, 3&D and Inside-Out Scorer'.
+    lineup:labels=>labels.length<2?labels.join(''):labels.slice(0,-1).join(', ')+' and '+labels[labels.length-1],
+    // Home > Play: the mode picker. Continue resumes; Start New Run always begins at The Park (draft builds: a fresh draft);
+    // Court Map keeps direct court entry (continue a court, Classic replays, a Classic draft pending there).
+    modes:{playDetail:'Circuit or Quick Play',playSaved:place=>'Saved run at '+place,
+      circuitSub:{draft:'Draft at The Park. Carry your crew through every court.',classic:'Win games. Recruit players.'},
+      continueDetail:s=>(s.offer?'Recruit offer waiting':s.selected?'Matchup selected':'Game '+(s.game+1)+' · '+s.wins+(s.wins===1?' win':' wins')),
+      continueDraft:'Continue draft',draftDetail:(n,of)=>'The Park · '+n+' of '+of+' picks made',
+      newRun:'Start New Run',newRunDetail:{draft:'Fresh draft at The Park',classic:'New run from The Park'},
+      map:'Court Map',mapDetail:'Pick a court: continue or replay',quick:'Quick Play',quickDetail:'One game. Nothing is saved.',quickBlocked:'Finish or leave your Circuit run first.',
+      confirmTitle:'Start a new run?',confirmYes:'Start new run',
+      confirmSaved:{draft:place=>'Your saved run at '+place+' stays until you make your third pick. Finishing the new draft replaces it. Cleared courts stay open.',
+        classic:place=>'A new run at The Park replaces your saved run at '+place+'. Cleared courts stay open.'},
+      confirmDraft:'This throws away your unfinished draft at The Park and deals a new one.'},
     // Crew run (draft builds): one Park draft carried through every court; one loss ends the whole run.
     crew:{startsAtPark:'New runs start at The Park',again:'New Circuit run',
       courtCleared:place=>place+' cleared',beat:(opp,s0,s1)=>'You beat '+opp+' '+s0+'–'+s1+'.',
