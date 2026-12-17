@@ -538,3 +538,24 @@ button.rec-boss-play:focus-visible{outline:3px solid #fff4d0;outline-offset:2px}
   .circuit-offer-view .recruit-card{padding:4px 5px;gap:2px}.circuit-offer-view .recruit-grid.aligned>.recruit-card{row-gap:2px}
   .circuit-offer-view .draft-role{font-size:9.5px;line-height:1.05}.circuit-offer-view .recruit-portrait{width:28px;height:28px}}
 #matchup.faceoff-view .matchup-header h1{font-size:clamp(16px,5.2vw,20px)}
+/* ---- Full-height court prototype (?overlay=1, src/ui/overlay.js). The page never scrolls: main is the visible viewport (--vvh,
+   from visualViewport; Safari's bars stay). The stage fills it; the court band is positioned by overlay.js; header, note and the
+   pass / Shoot buttons float over the stage inside the safe areas, letting touches through everywhere else. */
+main.proto-overlay{position:fixed;inset:0;height:var(--vvh,100dvh);min-height:0;padding:0;display:block;overflow:hidden}
+main.proto-overlay #stage{position:absolute;inset:0;width:100%;height:100%;max-width:none;border-radius:0;background:var(--courtBg)}
+main.proto-overlay #court{position:absolute;width:auto;height:auto}
+main.proto-overlay>header{position:absolute;z-index:6;left:0;right:0;top:0;width:auto;margin:0;pointer-events:none;
+  padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 14px max(10px,env(safe-area-inset-left));background:linear-gradient(#0a0f1ee0,#0a0f1e00)}
+main.proto-overlay>header button,main.proto-overlay>header a{pointer-events:auto}
+main.proto-overlay #note{position:absolute;z-index:6;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(max(6px,env(safe-area-inset-top)) + 54px);
+  margin:0;pointer-events:none;text-shadow:0 1px 3px #000,0 0 8px #000a}
+main.proto-overlay>footer{position:absolute;z-index:6;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));left:auto;
+  width:auto;max-width:60%;margin:0;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:8px;pointer-events:none}
+main.proto-overlay>footer>*{pointer-events:auto}
+main.proto-overlay>footer #passButtons{justify-content:flex-end}
+main.proto-overlay #shoot{min-height:58px;width:min(150px,38vw);box-shadow:0 6px 16px #0008}
+main.proto-overlay #tip,main.proto-overlay #gfxRow{display:none}
+@media (orientation:landscape) and (max-height:520px){main.proto-overlay #note{top:calc(max(4px,env(safe-area-inset-top)) + 44px)}main.proto-overlay>footer{max-width:30%}}
+/* Narrow phones: the overlay header keeps score, rules and pause on one row (the game name gives way), so the note never collides. */
+@media (max-width:380px){main.proto-overlay #gameName{display:none}main.proto-overlay>header h1 small{font-size:10px;white-space:nowrap}}
+main.proto-overlay>header{align-items:center}

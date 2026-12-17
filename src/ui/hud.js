@@ -15,7 +15,8 @@ function renderCarrierId(){const e=document.querySelector('#carrierId');if(!e)re
   if(!g.active||g.win||g.wait||g.ready||g.possession!==0||g.carry!==i||g.flight||!p||p.off){e.hidden=true;return;}
   const player=matchupRoster[i];if(!player){e.hidden=true;return;}e.textContent=typeof player.displayName==='string'&&player.displayName.trim()?player.displayName.trim():'#'+player.jersey;e.hidden=false;
   const r=canvas.getBoundingClientRect();if(!r.width||!r.height){e.hidden=true;return;}const point=GL&&GL.markerCss?GL.markerCss():[p.x/W*r.width,(p.y+LAYOUT.player.ringDy)/H*r.height];if(!point){e.hidden=true;return;}
-  const half=(e.offsetWidth||35)/2;e.style.left=clamp(point[0],half+3,r.width-half-3)+'px';
+  const ox=canvas.offsetLeft||0,oy=canvas.offsetTop||0;   // the court band's place in the stage (0 unless the full-height prototype moved it)
+  const half=(e.offsetWidth||35)/2;e.style.left=(ox+clamp(point[0],half+3,r.width-half-3))+'px';
   let top=clamp(point[1]+22,10,r.height-10);
   if(g.shot){
     const M=LAYOUT.meter,[,y]=shotMeterPosition(p),scale=r.height/H,halfH=(e.offsetHeight||20)/2,gap=4;
@@ -24,4 +25,4 @@ function renderCarrierId(){const e=document.querySelector('#carrierId');if(!e)re
     const above=(y+M.labelDy-12)*scale-gap-halfH;
     top=below+halfH<=r.height?clamp(top,below,r.height-halfH):Math.max(halfH,above);
   }
-  e.style.top=top+'px';}
+  e.style.top=(oy+top)+'px';}

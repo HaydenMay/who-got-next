@@ -26,6 +26,7 @@ const TEXT={
     redKick:'Help left the corner · Red kicks out', redBeat:'Red beat his man · going up', redPullUp:'Red pulls up',redSwing:'Red swings it',redReset:'Red resets',redOpenLook:'Red has an open look',redLateClock:'Clock running down · Red shoots',redStopperPass:'Stopper kicks it to a shooter',
     redShootsOpen:'Red lets it fly, open', redShootsContested:'Red shoots, contested', openCornerTag:'Open corner · ',
     blueSteal:'Blue steals it!', redSteal:'Red jumped the pass', redCatch:'Red caught it', blueCatch:'Catch. Your move.', cornerCatch:'Corner catch… close out!',
+    pumpFake:'Pump fake · pass or shoot',
     scores:(tag,t,pts)=>tag+TEXT.team[t]+' scores +'+pts, misses:(why,t)=>why+' · '+TEXT.team[t]+' misses'},
   // Routine play-by-play the live note no longer shows (the sim still sets it; tests and AI read g.msg unchanged). The note keeps shot
   // feedback (Red's shot open/contested, makes, misses, rebounds, steals), the check / pass-first / clear / shot-clock prompts, the

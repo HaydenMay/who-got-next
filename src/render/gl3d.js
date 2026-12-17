@@ -78,6 +78,12 @@ function makeGL(){
     floorCam.updateMatrixWorld(true);
   }
   let groundScale=1,playCam=cam;
+  // Draw the play view. With the full-height court the camera renders a window larger than its own frustum (a view offset): the court
+  // band shows exactly the shipped framing and the stage around it shows more venue. Projections for taps / overlays never see the
+  // offset (it is cleared right after the draw), so they stay in band coordinates.
+  function renderPlay(){const O=typeof OVERLAY!=='undefined'&&OVERLAY&&OVERLAY.box.w&&OVERLAY.box.h?OVERLAY.box:null;
+    if(!O){renderer.render(scene,playCam);return;}
+    playCam.setViewOffset(O.w,O.h,-O.x,-O.y,O.W,O.H);renderer.render(scene,playCam);playCam.clearViewOffset();}
   function projectGround(x,y){
     const p=new T.Vector3(x,.35,y/sinP).project(playCam);
     return [(p.x+1)*W/2,(1-p.y)*H/2];
@@ -233,6 +239,7 @@ function makeGL(){
     else if(checker){tgtIf(bc.x,bc.y);}else if(handler){tgtIf(mate.x,mate.y);}             // check: face each other
     else if(catching&&f){tgtIf(f.x,f.y);}
     else if(def){if(P.sp>110)tgtIf(p.x+P.vx,p.y+P.vy);else if(!mate.off)tgtIf(mate.x,mate.y);else tgtIf(bc.x,bc.y);}
+    else if(carrier&&g.faked&&g.pivot){tgtIf(p.x+g.pivot.x*40,p.y+g.pivot.y*40);}   // pump-fake pivot
     else if(carrier){if(shooting||follow||finish||P.sp<14)tgtIf(h.x,h.y);else tgtIf(p.x+P.vx,p.y+P.vy);}
     else if(offBall&&P.sp>=VIS.offBallDrift)tgtIf(p.x+P.vx,p.y+P.vy);
     else if(ballLive&&!ownBall)tgtIf(bgx,bgy);
@@ -273,7 +280,7 @@ function makeGL(){
       const studio=document.getElementById('cameraStudio'),visible=playCam===floorCam&&g.active&&!g.win&&!paused;
       if(studio.hidden===visible)studio.hidden=!visible;
     }
-    if(paused){renderer.render(scene,playCam);return;}   // menu open: frozen frame
+    if(paused){renderPlay();return;}   // menu open: frozen frame
     // layup selector: decided when the gather starts (Blue holds Shoot / Red winds up) from the shooter's recent visual motion
     const holder=(g.shot||g.windup)&&!g.wait?g.carry:-1;
     if(holder>=0&&lay.i!==holder){const P=players[holder],p=g.p[holder],dx=h.x-p.x,dy=h.y-p.y,d=Math.hypot(dx,dy)||1,sp=Math.hypot(P.vx,P.vy),dot=sp?(P.vx*dx+P.vy*dy)/(sp*d):0;
@@ -298,10 +305,10 @@ function makeGL(){
     else if(checkPhase()){fl=null;const ck=checkPhase(),A=handOf(ck.checker,0).lerp(handOf(ck.checker,1),.5),Bh=handOf(ck.handler,1);
       if(!ck.toss)ballPos.copy(A);else{ballPos.copy(A).lerp(Bh,ck.k);ballPos.y+=10*Math.sin(Math.PI*ck.k);}}
     else{fl=null;const P=players[g.carry],p=g.p[g.carry];
-      if(g.pickedUp||g.shot||g.windup||g.passFirst||!g.active){const a=handOf(g.carry,0),b=handOf(g.carry,1);ballPos.copy(a).lerp(b,.5);v.set(Math.sin(P.yaw),0,Math.cos(P.yaw)).multiplyScalar(3);ballPos.add(v);if(g.shot||g.windup)ballPos.y+=4;}
+      if(g.pickedUp||g.faked||g.shot||g.windup||g.passFirst||!g.active){const a=handOf(g.carry,0),b=handOf(g.carry,1);ballPos.copy(a).lerp(b,.5);v.set(Math.sin(P.yaw),0,Math.cos(P.yaw)).multiplyScalar(3);ballPos.add(v);if(g.shot||g.windup)ballPos.y+=4;}
       else{const hd=handOf(g.carry,1);v.set(Math.sin(P.yaw),0,Math.cos(P.yaw)).multiplyScalar(4);ballPos.set(hd.x+v.x,0,hd.z+v.z);const db=5.6+(Math.max(6,hd.y-4)-5.6)*Math.abs(Math.cos(P.dp/2)),bl=g.goFlash>0?g.goFlash/CFG.goFlash:0;ballPos.y=db;if(bl>0){ballPos.lerp(hd,bl);}if(bl>0)P.dp=0;}}
     ball.position.copy(ballPos);halo.visible=ball.visible;halo.position.copy(ballPos);halo.quaternion.copy(playCam.quaternion);ball.rotation.x+=dt*6;bshadow.position.set(ballPos.x,.2,ballPos.z);bshadow.scale.setScalar(Math.max(.45,1-ballPos.y/120));
-    renderer.render(scene,playCam);
+    renderPlay();
   }
   // Matchup, scouting, and recruiting share one short-lived view per appearance,
   // one renderer, and a bounded image cache. The on-court actors are never edited.
@@ -432,7 +439,9 @@ function makeGL(){
       if(typeof document==='undefined'||document.visibilityState!=='hidden')draw((performance.now()-t0)/1000);raf=requestAnimationFrame(loop);};
     raf=requestAnimationFrame(loop);return {stop,animated:true};
   }
-  const fit=()=>{const r=canvas.getBoundingClientRect();if(r.width&&r.height){renderer.setSize(r.width,r.height,false);floorCam.aspect=r.width/r.height;floorCam.updateProjectionMatrix();}};fit();new ResizeObserver(fit).observe(st);
+  // Full-height court prototype (src/ui/overlay.js): the renderer fills the stage; the cameras keep the court band's aspect.
+  const overlayBox=()=>typeof OVERLAY!=='undefined'&&OVERLAY&&OVERLAY.box.w&&OVERLAY.box.h?OVERLAY.box:null;
+  const fit=()=>{if(typeof OVERLAY!=='undefined'&&OVERLAY)OVERLAY.layout();const r=canvas.getBoundingClientRect();if(r.width&&r.height){const O=overlayBox();renderer.setSize(O?O.W:r.width,O?O.H:r.height,false);floorCam.aspect=r.width/r.height;floorCam.updateProjectionMatrix();}};fit();new ResizeObserver(fit).observe(st);
   // test/diagnostic helpers (read-only): project a world point to CSS px inside the court canvas
   const toCss=w3=>{const p=w3.clone().project(playCam),r=canvas.getBoundingClientRect();return [(p.x+1)/2*r.width,(1-p.y)/2*r.height];};
   return {frame,renderer,scene,get cam(){return playCam;},get floorView(){return playCam===floorCam;},projectGround,get groundScale(){return groundScale;},matchupPortraits,scoutPortraits,bossStage,kitPreview,refreshRoster,identity:i=>({...players[i].root.userData.identity}),version:'three r'+T.REVISION,

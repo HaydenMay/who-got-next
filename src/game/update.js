@@ -8,7 +8,8 @@ g.clock-=dt;if(g.clock<=0&&!g.flight&&(!g.windup||(CFG.redReads&&g.possession===
 const a=g.p[g.carry];
 if(g.recov){if(g.recov.i!==g.control||g.recov.t>CFG.landTime+CFG.recoverTime)g.recov=null;else g.recov.t+=dt;}
 if(g.catchRamp&&(g.possession!==0||g.catchRamp.i!==g.control||g.catchRamp.t>=CFG.catchRampTime))g.catchRamp=null;   // aim preview: catch ease-in ends
-{g.drv=null;const sv=ptr&&!ptr.dead&&g.stick?g.stick:keyVec();if(sv&&!(g.possession===0&&(g.shot||g.pickedUp||g.passFirst))){const {dx,dy}=sv,d=Math.hypot(dx,dy);if(d>CFG.stickDead){if(g.possession===0)g.drv={ux:dx/d,uy:dy/d}; // same stick model on offense and defense
+{g.drv=null;const sv=ptr&&!ptr.dead&&g.stick?g.stick:keyVec();if(g.faked&&sv&&g.possession===0&&g.control===g.carry){const d=Math.hypot(sv.dx,sv.dy);if(d>CFG.stickDead)g.pivot={x:sv.dx/d,y:sv.dy/d};}   // pump-fake pivot: turn, never move
+if(sv&&!(g.possession===0&&(g.shot||g.pickedUp||g.passFirst||(g.faked&&g.control===g.carry)))){const {dx,dy}=sv,d=Math.hypot(dx,dy);if(d>CFG.stickDead){if(g.possession===0)g.drv={ux:dx/d,uy:dy/d}; // same stick model on offense and defense
   const m=clamp((d-CFG.stickDead)/(CFG.stickRadius-CFG.stickDead),0,1)**CFG.stickCurve,ramp=g.catchRamp?CFG.catchRampStart+(1-CFG.catchRampStart)*g.catchRamp.t/CFG.catchRampTime:1;
   // six-rating: his own pace (Speed), with the ball a share of it through turns (Dribbling); everyone else exactly as shipped
   const six=sixOn(g.control)||iqOn(g.control),ball=six&&g.possession===0&&g.control===g.carry&&!g.flight,top=six?sixPaced(g.control,CFG.stickMaxSpeed,1,ball,ball?sixTurn(g.control,dx/d,dy/d,dt):1):CFG.stickMaxSpeed,

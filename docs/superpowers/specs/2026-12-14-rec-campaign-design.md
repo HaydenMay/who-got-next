@@ -4,7 +4,7 @@
 
 ## Next Circuit design and roadmap (2026-12-16)
 
-**Status:** Roadmap step 1 implemented for review on branch `circuit-carry-crew`; the Crew Locker (step 0 below) is implemented for review on `review/circuit-locker`, which carries step 1 with it (not on main or live Pages; see *Implementation for review* below). Steps 2 and 3 are not started. The live build still drafts separately for each area. The rules below supersede the earlier proposals for a separate Career mode, a court-entry retry, and growth only on court clears.
+**Status (2026-12-16, late):** Roadmap step 1 (the carry-your-crew run) and the Crew Locker (step 0) are on main as of `308d673`. Hayden's iPhone playtest fixes are implemented for review on `review/iphone-playtest-polish` (not on main or live Pages): see *iPhone playtest polish* below. Earlier status, kept for history: roadmap step 1 was implemented for review on branch `circuit-carry-crew`; the Crew Locker (step 0 below) was implemented for review on `review/circuit-locker`, which carried step 1 with it (not on main or live Pages; see *Implementation for review* below). Steps 2 and 3 are not started. The live build still drafts separately for each area. The rules below supersede the earlier proposals for a separate Career mode, a court-entry retry, and growth only on court clears.
 
 ### Design: one Circuit run, one crew
 
@@ -47,6 +47,30 @@ Where it applies: draft builds only (the Pages `--playtest` build and `?procedur
 - **Open for playtest (roadmap 2):** growth weights and ceiling, tier values, and boss strength against a grown crew.
   - With equal weights, an All-Around player gains about 4.5 rating points per win, against 4 for a dual specialist and 3.5 for a single specialist. Check that All-Around doesn't quietly become the best profile.
   - Reloading mid-game returns to the pregame, as in the classic Circuit, so a game in progress can be abandoned without counting as a loss.
+
+### iPhone playtest polish (2026-12-16): review status
+
+Implemented for review on `review/iphone-playtest-polish` from main `308d673`. It is not on main or live Pages. The plan, decisions and verification record are in `docs/superpowers/plans/2026-12-16-iphone-playtest-polish.md`.
+
+- **Home and Circuit entry (shipped in the branch).**
+  - Home has one primary **Play**, plus the Crew Locker.
+  - Play opens a picker with four entries:
+    - **Continue** resumes saved progress directly: the run, or an unfinished Park draft.
+    - **Start New Run** always starts at The Park. Draft builds deal a fresh draft. It asks for confirmation before replacing a saved run, a live run or an unfinished draft. The saved run is replaced only by the new draft's third pick.
+    - **Court Map** keeps direct court entry and Classic play.
+    - **Quick Play**.
+- **Cards and pregame (shipped in the branch).**
+  - Draft and recruit cards align their sections across a row. Each card has six one-line rating rows.
+  - The pregame tabs show all six ratings with full names and the player's real archetype label.
+  - Back is a compact top-left control, and Play stays pinned and reachable.
+- **Copy (shipped in the branch).** A generated Park crew's flyer and pregame line now list its real lineup. Crews with a hidden plan, and both bosses, keep their authored line. Names, ids, bosses and generation are unchanged.
+- **Boss wins.** Beating The Kings, The Board Room or Deadbolt never opens a recruit offer. A boss win advances the run, or at Deadbolt clears it, before any offer is made. This is reported only; behavior is unchanged.
+- **Live note (shipped in the branch).** Routine play-by-play is gone from the note: Red resets, drives, catches, swings and passes. Shot feedback stays, and so do the check, pass-first, clear and shot-clock prompts.
+- **Prototypes (off by default, independently opt-in).**
+  - `?pumpfake=1`: a very short Shoot tap is a pump fake. The player then picks up the dribble until a fresh catch or possession.
+  - `?overlay=1`: a full-height court with the controls overlaid on it, using the same camera.
+  - Hosts that drop query strings take `#pumpfake`, `#overlay` or `#pumpfake-overlay` instead.
+  - Both need a physical-iPhone pass before either is considered for default.
 
 ### Roadmap: test before replacing the live flow
 
